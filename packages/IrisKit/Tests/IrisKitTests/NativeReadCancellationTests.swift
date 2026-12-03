@@ -289,6 +289,63 @@ struct WorkspaceReadCancellationTests {
     }
   }
 
+  #if os(macOS)
+    @Test func editorReceivesDurableSaveWhileItsGridRefreshIsWaiting() async throws {
+      try await withReadAdmissionFixture { fixture in
+        let model = try await makeModel(fixture)
+        let context = try #require(model.editingContext)
+        let row = try #require(model.rows.first)
+        var accepted: WorkspaceRecord?
+        fixture.holdNext("rows", minimumLimit: 2)
+        let save = fixture.track(
+          Task {
+            accepted = try await model.saveFromEditor(
+              ["id": .string(row.id), "title": .string("Saved while the grid waits")],
+              original: row.record, context: context)
+          })
+        try await fixture.waitUntilHeld()
+        await waitFor(timeout: .milliseconds(300)) { accepted != nil }
+        #expect(accepted?["title"] == .string("Saved while the grid waits"))
+        await fixture.release()
+        try await save.value
+        await waitFor { model.rows.first?.label == "Saved while the grid waits" }
+        #expect(model.rows.first?.label == "Saved while the grid waits")
+      }
+    }
+
+    @Test func committedActionRemovesFilteredRowBeforeFullGridReadFinishes() async throws {
+      try await withReadAdmissionFixture { fixture in
+        let model = try await makeModel(fixture)
+        let context = try #require(model.editingContext)
+        let saved = try await fixture.workspace.saveView(
+          CoreSaveViewArgs(
+            table: "notes", name: "Only drafts",
+            definition: CoreSavedViewDefinition(
+              version: 2,
+              filters: [CoreFilter(column: "status", op: .eq, value: .string("Draft"))],
+              actions: [
+                CoreRowAction(id: "finish", label: "Finish", values: ["status": .string("Ready")])
+              ])))
+        try model.applySavedView(saved, context: context)
+        await model.reload()
+        let row = try #require(model.rows.first)
+        try #require(model.canRunRowAction)
+
+        fixture.holdNext("rows", minimumLimit: 2)
+        let action = fixture.track(
+          Task { try await model.runRowAction("finish", row: row, context: context) })
+        try await fixture.waitUntilHeld()
+        #expect(
+          !model.rows.contains { $0.byteExactID == row.byteExactID },
+          "The committed row must leave the filtered grid before its page refresh")
+        await fixture.release()
+        try await action.value
+        #expect(!model.rows.contains { $0.byteExactID == row.byteExactID })
+        #expect(model.undoAction?.rowId == row.id)
+      }
+    }
+  #endif
+
   @Test func cancelledCommittedSaveAndUndoReconcileVisibleRows() async throws {
     try await withReadAdmissionFixture { fixture in
       let model = try await makeModel(fixture)
@@ -854,12 +911,15 @@ struct ReferenceReadAdmissionTests {
       globalThis.readAdmissionIDs = [];
       globalThis.holdNextRead = false;
       globalThis.heldReadMethod = null;
+      globalThis.heldReadMinimumLimit = null;
       globalThis.releaseRead = null;
       const admissionRequest = IrisNative.request;
       IrisNative.request = function(id, method, args) {
         readAdmissionTrace.push(method);
         readAdmissionIDs.push(id);
-        if (!holdNextRead || (heldReadMethod !== null && method !== heldReadMethod)) return admissionRequest(id, method, args);
+        if (!holdNextRead || (heldReadMethod !== null && method !== heldReadMethod)
+          || (heldReadMinimumLimit !== null && (JSON.parse(args).limit ?? 0) < heldReadMinimumLimit))
+          return admissionRequest(id, method, args);
         holdNextRead = false;
         IrisSql.begin();
         globalThis.releaseRead = () => {
@@ -879,7 +939,7 @@ struct ReferenceReadAdmissionTests {
   var holding: Bool {
     runtime.context.evaluateScript("releaseRead !== null")?.toBool() == true
   }
-  func holdNext(_ method: String? = nil) {
+  func holdNext(_ method: String? = nil, minimumLimit: Int? = nil) {
     let signal = ReadAdmissionSignal()
     heldSignal = signal
     expectedMethod = method
@@ -888,6 +948,8 @@ struct ReferenceReadAdmissionTests {
     runtime.context.setObject(reached, forKeyedSubscript: "readAdmissionReached" as NSString)
     runtime.context.setObject(
       method ?? NSNull() as Any, forKeyedSubscript: "heldReadMethod" as NSString)
+    runtime.context.setObject(
+      minimumLimit ?? NSNull() as Any, forKeyedSubscript: "heldReadMinimumLimit" as NSString)
     runtime.context.evaluateScript("holdNextRead = true")
   }
   func clearTrace() {

@@ -750,7 +750,7 @@
       Group {
         if let action {
           Button(action.label) { onAction(action.id, row) }
-            .buttonStyle(.borderless)
+            .buttonStyle(.bordered).controlSize(.small)
             .disabled(!actionsEnabled || !canRunAction)
             .accessibilityIdentifier("row-action-" + action.id)
         } else if !editingText {

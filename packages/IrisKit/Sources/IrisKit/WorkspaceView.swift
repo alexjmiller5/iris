@@ -735,7 +735,7 @@ public struct WorkspaceView: View {
         properties: model.properties, original: row.record, table: context.table,
         store: context.draftStore, loaded: false, recovered: nil
       ) { patch, baseline in
-        try await model.save(patch, original: baseline, context: context)
+        try await model.saveFromEditor(patch, original: baseline, context: context)
       }
     }
     // Catalog and stored state decide editability, including immutable/derived fields.
@@ -1968,7 +1968,7 @@ private struct RecordEditor: View {
         original: original, table: context?.table ?? "", store: context?.draftStore,
         loaded: !provisional, recovered: recovered
       ) { patch, baseline in
-        try await model.save(patch, original: baseline, context: context)
+        try await model.saveFromEditor(patch, original: baseline, context: context)
       }
     if let context, source.latest == nil {
       source.latest = { [weak source] in

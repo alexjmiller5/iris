@@ -23,9 +23,13 @@ struct ReplicaDownloadContext {
 final class WorkspaceModel {
   private static let log = Logger(
     subsystem: Bundle.main.bundleIdentifier ?? "IrisKit", category: "workspace")
+  @ObservationIgnored private var editorRefresh: Task<Void, Never>?
+
   var client: NativeWorkspace? {
     didSet {
       if oldValue !== client {
+        editorRefresh?.cancel()
+        editorRefresh = nil
         stopAutomaticSync()
         localSyncRevision = 0
         uploadedSyncRevision = 0
@@ -415,10 +419,40 @@ final class WorkspaceModel {
         expectedViewUpdatedAt: viewRevision))
     guard client === context.workspace, generation == workspaceGeneration else { return }
     recordLocalChange()
-    if selectedView == viewGeneration {
-      await reloadAfterCommit(workspace: context.workspace, generation: generation, query: query)
+    if selectedView == viewGeneration, query == queryKey {
+      let retainedCount = rows.count
+      #if os(macOS)
+        await removeFilteredActionRow(row, context: context, viewGeneration: selectedView)
+      #endif
+      await reloadAfterCommit(
+        workspace: context.workspace, generation: generation, query: query,
+        retainingAtLeast: retainedCount)
     }
   }
+
+  #if os(macOS)
+    private func removeFilteredActionRow(
+      _ row: WorkspaceRow, context: WorkspaceEditingContext, viewGeneration selectedView: Int
+    ) async {
+      guard !filters.isEmpty || !filterGroups.isEmpty || !search.isEmpty,
+        let expected = loadedRowsContext, expected == currentRowsContext,
+        var view = try? currentRowsView(table: context.table),
+        MacTableSearch.exactLookup(for: view) == nil
+      else { return }
+      let request = revision
+      view.limit = 1
+      view.filters =
+        (view.filters ?? []) + [CoreFilter(column: "id", op: .eq, value: .string(row.id))]
+      guard let matching = try? await context.workspace.rows(view: view), matching.isEmpty,
+        context.workspace === client, request == revision, selectedView == viewGeneration,
+        expected == currentRowsContext, !Task.isCancelled
+      else { return }
+      // The write has committed and the canonical query excludes this row.
+      // The page refresh still supplies replacement rows and the latest Undo receipt.
+      rows.removeAll { $0.byteExactID == row.byteExactID }
+      rowsGeneration += 1
+    }
+  #endif
 
   private(set) var savedViews: [CoreSavedViewRecord] = []
   private(set) var appliedView: CoreSavedViewRecord?
@@ -1673,7 +1707,7 @@ final class WorkspaceModel {
         properties: Self.properties(in: resolved.catalog, table: entry.table),
         original: resolved.row?.record, table: entry.table, store: draftStore
       ) { patch, baseline in
-        try await self.save(patch, original: baseline, context: context)
+        try await self.saveFromEditor(patch, original: baseline, context: context)
       }
       try editor.installRejectedDraft(submitted: entry.submitted)
       return PreparedRejectionReview(
@@ -1994,7 +2028,17 @@ final class WorkspaceModel {
     try installSavedView(latest, context: context)
   }
 
-  func reload(more: Bool = false) async {
+  private func currentRowsView(table: String) throws -> CoreView {
+    let definition = try currentViewDefinition()
+    return CoreView(
+      table: table, filters: definition.filters, sort: definition.sort, trash: trash,
+      search: search,
+      groups: definition.groups,
+      calendar: hasRelativeFilters
+        ? try calendarContext(timeZone: viewTimeZone, dayStartMinutes: viewDayStartMinutes) : nil)
+  }
+
+  func reload(more: Bool = false, retainingAtLeast minimum: Int = 0) async {
     if !more {
       do { try await refreshAppliedView() } catch is CancellationError {
         return
@@ -2026,7 +2070,7 @@ final class WorkspaceModel {
     let query = queryKey
     // A refresh of the shown query (a sync pull, a write, a shared-file commit) keeps
     // every loaded page, so the list neither shrinks nor jumps back to the top.
-    let limit = append || rowsQuery != query ? 100 : max(100, rows.count)
+    let limit = append || rowsQuery != query ? 100 : max(100, rows.count, minimum)
     let exportContext = currentExportContext
     loading = true
     defer {
@@ -2034,13 +2078,7 @@ final class WorkspaceModel {
     }
     do {
       try Task.checkCancellation()
-      let definition = try currentViewDefinition()
-      var view = CoreView(
-        table: table,
-        filters: definition.filters, sort: definition.sort, trash: trash, search: search,
-        groups: definition.groups,
-        calendar: hasRelativeFilters
-          ? try calendarContext(timeZone: viewTimeZone, dayStartMinutes: viewDayStartMinutes) : nil)
+      var view = try currentRowsView(table: table)
       var result: [WorkspaceRow] = []
       #if os(macOS)
         if !append, let exact = MacTableSearch.exactLookup(for: view) {
@@ -2187,7 +2225,7 @@ final class WorkspaceModel {
       properties: properties, original: nil, table: context.table, store: context.draftStore,
       recovered: nil
     ) { [self] patch, baseline in
-      let saved = try await save(patch, original: baseline, context: context)
+      let saved = try await saveFromEditor(patch, original: baseline, context: context)
       if baseline == nil, let id = saved["id"]?.text, !id.isEmpty { onCreated(id) }
       return saved
     }
@@ -2207,10 +2245,21 @@ final class WorkspaceModel {
     return nil
   }
 
+  func saveFromEditor(
+    _ patch: WorkspaceRecord, original: WorkspaceRecord?, context: WorkspaceEditingContext?
+  ) async throws -> WorkspaceRecord {
+    #if os(macOS)
+      try await save(patch, original: original, context: context, refreshInBackground: true)
+    #else
+      try await save(patch, original: original, context: context)
+    #endif
+  }
+
   @discardableResult
-  func save(_ patch: WorkspaceRecord, original: WorkspaceRecord?, context: WorkspaceEditingContext?)
-    async throws -> WorkspaceRecord
-  {
+  func save(
+    _ patch: WorkspaceRecord, original: WorkspaceRecord?, context: WorkspaceEditingContext?,
+    refreshInBackground: Bool = false
+  ) async throws -> WorkspaceRecord {
     guard let client, let table else {
       throw WorkspaceError(message: "Open a workspace before saving.", violations: [])
     }
@@ -2218,15 +2267,15 @@ final class WorkspaceModel {
       throw WorkspaceError(
         message: "The workspace or table changed. Reopen the record before saving.", violations: [])
     }
+    // Another editor's autosave may still be landing: queue behind it.
+    while writingRecord { try await Task.sleep(for: .milliseconds(20)) }
+    guard context.workspace === self.client, context.table == self.table else {
+      throw WorkspaceError(
+        message: "The workspace or table changed. Reopen the record before saving.", violations: [])
+    }
     guard !undoing else {
       throw WorkspaceError(
         message: "Wait for the current record operation to finish.", violations: [])
-    }
-    // Another editor's autosave may still be landing: queue behind it.
-    while writingRecord { try await Task.sleep(for: .milliseconds(20)) }
-    guard context.workspace === client, context.table == table else {
-      throw WorkspaceError(
-        message: "The workspace or table changed. Reopen the record before saving.", violations: [])
     }
     let generation = workspaceGeneration
     let query = queryKey
@@ -2234,8 +2283,23 @@ final class WorkspaceModel {
     defer { if generation == workspaceGeneration { writingRecord = false } }
     let receipt = try await context.workspace.write(
       table: context.table, patch: patch, expectedUpdatedAt: original?["updated_at"]?.text)
-    if context.workspace === self.client, generation == workspaceGeneration { recordLocalChange() }
-    await reloadAfterCommit(workspace: context.workspace, generation: generation, query: query)
+    guard context.workspace === self.client, generation == workspaceGeneration else {
+      return receipt
+    }
+    recordLocalChange()
+    if refreshInBackground {
+      // A durable receipt can advance the draft while the grid and Undo catch up.
+      undoAction = nil
+      editorRefresh?.cancel()
+      editorRefresh = Task { @MainActor [weak self] in
+        guard let self, self.client === context.workspace, workspaceGeneration == generation,
+          queryKey == query, !Task.isCancelled
+        else { return }
+        await reload()
+      }
+    } else {
+      await reloadAfterCommit(workspace: context.workspace, generation: generation, query: query)
+    }
     return receipt
   }
 
@@ -2288,13 +2352,14 @@ final class WorkspaceModel {
   }
 
   /// A committed operation owns its awaited refresh even when its initiating view leaves.
-  private func reloadAfterCommit(workspace: NativeWorkspace, generation: Int, query: [String]) async
-  {
+  private func reloadAfterCommit(
+    workspace: NativeWorkspace, generation: Int, query: [String], retainingAtLeast minimum: Int = 0
+  ) async {
     await Task { @MainActor in
       guard client === workspace, workspaceGeneration == generation, queryKey == query else {
         return
       }
-      await reload()
+      await reload(retainingAtLeast: minimum)
     }.value
   }
 
