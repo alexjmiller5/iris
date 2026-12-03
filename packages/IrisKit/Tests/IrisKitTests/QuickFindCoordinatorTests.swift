@@ -54,6 +54,28 @@ struct QuickFindCoordinatorTests {
     )
   }
 
+  @Test func anExactRecordTitleTakesPrecedenceOverPartialMatches() async throws {
+    let model = QuickFindCoordinator(
+      search: search { _ in
+        [
+          hit("body-match"),
+          CoreSearchHit(
+            table: "notes", id: "exact", label: "Notes", excerpt: "Synthetic excerpt"),
+        ]
+      }, metadata: metadata([view("saved", name: "Notes to review")]),
+      resolve: { destination, _ in try resolved(destination) })
+    model.query = "notes"
+    await model.loadMetadata()
+    #expect(model.selection == NativeDestination(table: "notes"))
+    await model.reloadSearch()
+    let exact = NativeDestination(table: "notes", rowID: "exact")
+    #expect(model.entries.first?.id == exact)
+    #expect(model.selection == exact)
+    model.moveSelection(1)
+    model.reconcileSelection()
+    #expect(model.selection == NativeDestination(table: "notes"))
+  }
+
   @Test func keyboardSelectionUsesExactKindsAndSkipsUnavailableEntries() async throws {
     let first = "\u{00e9}"
     let second = "e\u{0301}"

@@ -150,8 +150,16 @@ struct FilterBar: View {
 
   private func groupChip(_ group: WorkspaceFilterGroup, index: Int) -> some View {
     let count = group.filters.count
-    let title =
-      "\(group.match == "all" ? "All" : "Any") of \(count) \(count == 1 ? "rule" : "rules")"
+    let title: String
+    if let field = group.optionField(fields: fields), let rule = group.filters.first {
+      let values = group.filters.map(\.value).filter { !$0.isEmpty }
+      title =
+        values.isEmpty
+        ? field.label
+        : "\(field.label) \(rule.operation.label.lowercased()) \(values.joined(separator: ", "))"
+    } else {
+      title = "\(group.match == "all" ? "All" : "Any") of \(count) \(count == 1 ? "rule" : "rules")"
+    }
     return Chip(
       title: title, active: group.activeCore(fields: fields) != nil,
       removeLabel: "Remove filter group", identifier: "group-chip-\(index)"
@@ -228,7 +236,11 @@ private struct AddFilterPopover: View {
   var body: some View {
     NavigationStack(path: $path) {
       PropertyPicker(fields: model.viewFields, title: "Filter by") { field in
-        path.append(.edit(.filter(model.addFilter(column: field.id))))
+        if ["select", "multi_select"].contains(field.type) {
+          path.append(.edit(.group(model.addFilterGroup(column: field.id))))
+        } else {
+          path.append(.edit(.filter(model.addFilter(column: field.id))))
+        }
       } footer: {
         // A Button, not a NavigationLink: the Mac list exposes a link row without a role.
         Button {
@@ -482,11 +494,20 @@ struct FilterGroupEditor: View {
   let id: UUID
   let fields: [CatalogField]
   @Environment(\.dismiss) private var dismiss
+  @State private var showsRules = false
 
   private var index: Int? { model.filterGroups.firstIndex { $0.id == id } }
 
   var body: some View {
-    if let index {
+    if let index, !showsRules, let field = model.filterGroups[index].optionField(fields: fields) {
+      OptionFilterGroupEditor(
+        model: model, group: $model.filterGroups[index], field: field,
+        showRules: { showsRules = true },
+        remove: {
+          model.removeFilterGroup(id)
+          dismiss()
+        })
+    } else if let index {
       Form {
         Section {
           Picker("Match", selection: $model.filterGroups[index].match) {
@@ -560,6 +581,81 @@ struct FilterGroupEditor: View {
   private func removeRule(_ rule: UUID) {
     guard let group = model.filterGroups.firstIndex(where: { $0.id == id }) else { return }
     model.filterGroups[group].filters.removeAll { $0.id == rule }
+  }
+}
+
+private struct OptionFilterGroupEditor: View {
+  let model: WorkspaceModel
+  @Binding var group: WorkspaceFilterGroup
+  let field: CatalogField
+  let showRules: () -> Void
+  let remove: () -> Void
+  @State private var dynamicOptions: [String] = []
+
+  private var operation: CoreFilterOp { group.filters.first?.operation ?? .eq }
+  private var selected: [String] { group.filters.map(\.value).filter { !$0.isEmpty } }
+  private var operations: [CoreFilterOp] { field.type == "select" ? [.eq, .ne] : [.contains] }
+
+  var body: some View {
+    Form {
+      if operations.count > 1 {
+        Picker(
+          "Condition",
+          selection: Binding(
+            get: { operation }, set: { group.setOptions(selected, column: field.id, operation: $0) }
+          )
+        ) {
+          ForEach(operations, id: \.self) { Text($0.label).tag($0) }
+        }
+        .accessibilityIdentifier("filter-operation")
+      }
+      Section {
+        let choices = uniqueOptions
+        ForEach(choices, id: \.key) { choice in
+          let checked = selected.contains { Data($0.utf8) == choice.key }
+          Button {
+            var values = selected
+            if checked {
+              values.removeAll { Data($0.utf8) == choice.key }
+            } else {
+              values.append(choice.value)
+            }
+            group.setOptions(values, column: field.id, operation: operation)
+          } label: {
+            HStack {
+              OptionChip(value: choice.value, color: field.optionColor(choice.value))
+              Spacer()
+              if checked { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            }.contentShape(.rect)
+          }
+          .buttonStyle(.plain)
+          .disabled(!checked && selected.count >= 64)
+          .accessibilityAddTraits(checked ? .isSelected : [])
+          .accessibilityIdentifier("filter-option-" + choice.value)
+        }
+        if choices.isEmpty { Text("No options").foregroundStyle(.secondary) }
+      } footer: {
+        Text(operation == .ne ? "Exclude every selected option." : "Match any selected option.")
+      }
+      Section {
+        Button("Advanced rules", action: showRules)
+        Button("Remove filter", role: .destructive, action: remove)
+      }
+    }
+    .formStyle(.grouped)
+    .navigationTitle(field.label)
+    .task(id: field.id) {
+      guard let table = model.table, let workspace = model.client else { return }
+      dynamicOptions = (try? await workspace.options(table: table, column: field.id)) ?? []
+    }
+  }
+
+  private var uniqueOptions: [(key: Data, value: String)] {
+    var seen = Set<Data>()
+    return (field.options + dynamicOptions + selected).compactMap { value in
+      let key = Data(value.utf8)
+      return !value.isEmpty && seen.insert(key).inserted ? (key, value) : nil
+    }
   }
 }
 

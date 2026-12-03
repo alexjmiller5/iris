@@ -27,6 +27,26 @@ struct FilterBarTests {
     await model.close()
   }
 
+  @Test func oneOptionGroupIncludesAnyAndExcludesAll() async throws {
+    let model = WorkspaceModel()
+    await model.open(demo: true)
+    _ = try await notes(model)
+    _ = model.addFilterGroup(column: "status")
+    model.filterGroups[0].setOptions(["Draft", "Ready"], column: "status", operation: .eq)
+    await model.reload()
+    #expect(model.rows.count == 3)
+    #expect(try model.currentViewDefinition().groups?.first?.match == "any")
+    model.filterGroups[0].setOptions(["Draft", "Ready"], column: "status", operation: .ne)
+    await model.reload()
+    #expect(model.rows.isEmpty)
+    let stored = try #require(model.currentViewDefinition().groups?.first)
+    #expect(stored.match == "all")
+    let restored = WorkspaceFilterGroup(stored, fields: model.viewFields)
+    #expect(restored.optionField(fields: model.viewFields)?.id == "status")
+    #expect(restored.filters.map(\.value) == ["Draft", "Ready"])
+    await model.close()
+  }
+
   @Test func chipsApplyImmediatelyAndIncompleteChipsNeitherFilterNorSave() async throws {
     let model = WorkspaceModel()
     await model.open(demo: true)
@@ -79,7 +99,8 @@ struct FilterBarTests {
     let saved = try #require(model.appliedView)
     #expect(saved.byteExactID == opened.byteExactID)
     #expect(saved.updatedAt != opened.updatedAt)
-    #expect(saved.definition?.filters == [CoreFilter(column: "status", op: .eq, value: .string("Ready"))])
+    #expect(
+      saved.definition?.filters == [CoreFilter(column: "status", op: .eq, value: .string("Ready"))])
     #expect(saved.definition?.sort == [CoreSort(column: "title", direction: .desc)])
     #expect(!model.viewModified)
     let stored = try await context.workspace.listViews(table: "notes").views.first {
@@ -176,4 +197,3 @@ struct FilterBarTests {
     await model.close()
   }
 }
-

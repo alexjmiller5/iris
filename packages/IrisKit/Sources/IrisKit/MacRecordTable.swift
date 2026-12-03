@@ -14,6 +14,7 @@
     let actionsEnabled: Bool
     let onOpen: (WorkspaceRow) -> Void
     let onEdit: (WorkspaceRow, String) -> Void
+    var onOpenFullWidth: ((WorkspaceRow) -> Void)? = nil
     var onDuplicate: ((WorkspaceRow) -> Bool)? = nil
     var duplicatedRow: Data? = nil
     var selection: Binding<Set<Data>>? = nil
@@ -100,6 +101,9 @@
       header.fitColumn = { [weak coordinator = context.coordinator] index in
         Task { await coordinator?.fitColumn(index) }
       }
+      header.onResizeTracking = { [weak coordinator = context.coordinator] tracking in
+        coordinator?.setResizeTracking(tracking)
+      }
       context.coordinator.presentHeaderMenu = { [weak header] menu, column in
         guard let header, header.window != nil else { return }
         let rect = header.headerRect(ofColumn: column)
@@ -113,6 +117,13 @@
         keyEquivalent: "")
       open.target = context.coordinator
       menu.addItem(open)
+      if onOpenFullWidth != nil {
+        let full = NSMenuItem(
+          title: "Open full width", action: #selector(Coordinator.openFullWidth(_:)),
+          keyEquivalent: "")
+        full.target = context.coordinator
+        menu.addItem(full)
+      }
       let copyIDs = NSMenuItem(
         title: "Copy row IDs", action: #selector(Coordinator.copySelectedRecordIDs(_:)),
         keyEquivalent: "")
@@ -201,7 +212,8 @@
         }
       } else {
         // Replacing existing roots preserves an active field's focus and draft.
-        for row in rows.indices {
+        table.enumerateAvailableRowViews { _, row in
+          guard rows.indices.contains(row) else { return }
           for column in table.tableColumns.indices {
             if let cell = table.view(atColumn: column, row: row, makeIfNecessary: false),
               let host = cell.subviews.first as? NSHostingView<MacRecordCell>
@@ -322,6 +334,8 @@
       var presentHeaderMenu: ((NSMenu, Int) -> Void)?
       /// Measured heights of wrapped cells by row and property.
       var wrapHeights: [Data: [String: CGFloat]] = [:]
+      private var trackingResize = false
+      private var pendingWrapHeights: [Data: [String: CGFloat]] = [:]
       var applyingColumns = false
       var items: [NativeGridItem]
       var columnOffset: Int { parent.selection == nil ? 0 : 1 }
@@ -404,8 +418,33 @@
         updateEditor()
       }
 
+      func setResizeTracking(_ tracking: Bool) {
+        trackingResize = tracking
+        guard !tracking, let table else { return }
+        publishColumnWidths(table)
+        updateEditor()
+        let measured = pendingWrapHeights
+        pendingWrapHeights.removeAll()
+        var changed = IndexSet()
+        for (row, columns) in measured {
+          guard let index = parent.rows.firstIndex(where: { $0.byteExactID == row }) else {
+            continue
+          }
+          for (column, height) in columns where parent.wrapped.contains(column) {
+            wrapHeights[row, default: [:]][column] = height
+            changed.insert(index)
+          }
+        }
+        if !changed.isEmpty { table.noteHeightOfRows(withIndexesChanged: changed) }
+      }
+
       func tableViewColumnDidResize(_ notification: Notification) {
-        guard !applyingColumns, let table = notification.object as? NSTableView else { return }
+        guard !trackingResize, let table = notification.object as? NSTableView else { return }
+        publishColumnWidths(table)
+      }
+
+      private func publishColumnWidths(_ table: NSTableView) {
+        guard !applyingColumns else { return }
         for column in table.tableColumns {
           guard
             let item = items.first(where: { parent.identifier($0) == column.identifier.rawValue })
@@ -468,8 +507,12 @@
             let index = parent.rows.firstIndex(where: { $0.byteExactID == row }),
             abs((wrapHeights[row]?[column] ?? 0) - height) > 0.5
           else { return }
-          wrapHeights[row, default: [:]][column] = height
-          table?.noteHeightOfRows(withIndexesChanged: IndexSet(integer: index))
+          if trackingResize {
+            pendingWrapHeights[row, default: [:]][column] = height
+          } else {
+            wrapHeights[row, default: [:]][column] = height
+            table?.noteHeightOfRows(withIndexesChanged: IndexSet(integer: index))
+          }
         }
       }
       func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int)
@@ -570,6 +613,13 @@
         guard let text = NativeRecordIDCopy.text(ids) else { return false }
         CopyDraftButton.copy(text)
         return true
+      }
+
+      @objc func openFullWidth(_ sender: NSMenuItem) {
+        guard parent.actionsEnabled, let table, table.selectedRowIndexes.count == 1,
+          parent.rows.indices.contains(table.selectedRow)
+        else { return }
+        parent.onOpenFullWidth?(parent.rows[table.selectedRow])
       }
 
       @objc func openSelectedRecord(_ sender: NSMenuItem) {
@@ -786,15 +836,19 @@
       makeMenu?(column(at: convert(event.locationInWindow, from: nil)))
     }
     var fitColumn: ((Int) -> Void)?
+    var onResizeTracking: ((Bool) -> Void)?
+
     override func mouseDown(with event: NSEvent) {
       let point = convert(event.locationInWindow, from: nil)
-      if event.clickCount == 2, let tableView {
-        for index in tableView.tableColumns.indices
-        where abs(headerRect(ofColumn: index).maxX - point.x) <= 5 {
-          fitColumn?(index)
-          return
-        }
+      let resize = tableView?.tableColumns.indices.first {
+        abs(headerRect(ofColumn: $0).maxX - point.x) <= 5
       }
+      if event.clickCount == 2, let resize {
+        fitColumn?(resize)
+        return
+      }
+      if resize != nil { onResizeTracking?(true) }
+      defer { if resize != nil { onResizeTracking?(false) } }
       super.mouseDown(with: event)
     }
   }

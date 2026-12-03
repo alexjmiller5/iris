@@ -7,6 +7,7 @@ struct NativePropertyValue: View {
   let workspace: NativeWorkspace?
   let transport: HubTransport?
   var imageSize: CGFloat = 32
+  var expandsStructuredValues = false
 
   var body: some View {
     let images = ImageReference.previews(type: field.type, value: value)
@@ -32,6 +33,10 @@ struct NativePropertyValue: View {
           .accessibilityLabel(on ? "Yes" : "No")
       } else if let values = Self.choiceValues(type: field.type, value: value) {
         OptionChips(field: field, values: values)
+      } else if expandsStructuredValues, field.type == "json",
+        let items = Self.structuredItems(value)
+      {
+        StructuredPropertyList(items: items)
       } else {
         Text(Self.text(type: field.type, value: value))
       }
@@ -49,7 +54,8 @@ struct NativePropertyValue: View {
     if type == "markdown" { return String(NativeMarkdownPreview.render(value).characters) }
     if ["ref", "multi_ref"].contains(type) { return "Unavailable" }
     if let kind = type == "date_or_datetime"
-      ? NativeDateValue.mixedKind(value) : ["date", "datetime"].contains(type)
+      ? NativeDateValue.mixedKind(value)
+      : ["date", "datetime"].contains(type)
         ? NativeDateKind(rawValue: type) : nil,
       let date = NativeDateValue.parse(value, kind: kind)
     {
@@ -91,6 +97,23 @@ struct NativePropertyValue: View {
       !values.isEmpty
     else { return nil }
     return values
+  }
+
+  nonisolated static func structuredItems(_ value: String) -> [String]? {
+    guard
+      case .array(let items)? = try? JSONDecoder().decode(JSONValue.self, from: Data(value.utf8)),
+      items.contains(where: { !$0.isScalar })
+    else { return nil }
+    return items.map { item in
+      if case .object(let fields) = item {
+        if let title = fields["name"]?.text.nonempty ?? fields["title"]?.text.nonempty {
+          return title
+        }
+        return fields.filter { $0.value != .null }.sorted { $0.key < $1.key }
+          .map { "\($0.key): \($0.value.text)" }.joined(separator: ", ")
+      }
+      return item.text
+    }
   }
 
   /// Other json as readable text: objects as `key: value`, lists of records as a count.
@@ -213,5 +236,23 @@ extension View {
   /// A blank value is still announced: the element carrying it reads "Empty" to VoiceOver.
   @ViewBuilder func emptyValueAccessibility(_ empty: Bool) -> some View {
     if empty { accessibilityValue(Text("Empty")) } else { self }
+  }
+}
+
+private struct StructuredPropertyList: View {
+  let items: [String]
+  @State private var limit = 30
+
+  var body: some View {
+    DisclosureGroup("\(items.count) \(items.count == 1 ? "item" : "items")") {
+      VStack(alignment: .leading, spacing: 4) {
+        ForEach(Array(items.prefix(limit).enumerated()), id: \.offset) { _, item in
+          Text(item).textSelection(.enabled)
+        }
+        if limit < items.count {
+          Button("Show more") { limit += 30 }
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading)
+    }
   }
 }

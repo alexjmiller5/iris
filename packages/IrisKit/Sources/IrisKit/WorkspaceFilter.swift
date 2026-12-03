@@ -135,6 +135,27 @@ struct WorkspaceFilterGroup: Identifiable, Equatable {
       WorkspaceFilter(filter, field: fields.first { $0.id == filter.column })
     }
   }
+  func optionField(fields: [CatalogField]) -> CatalogField? {
+    guard let first = filters.first,
+      let field = fields.first(where: { Data($0.id.utf8) == Data(first.column.utf8) }),
+      field.type == "select" && [.eq, .ne].contains(first.operation)
+        || field.type == "multi_select" && first.operation == .contains,
+      match == (first.operation == .ne ? "all" : "any"),
+      filters.allSatisfy({
+        Data($0.column.utf8) == Data(first.column.utf8) && $0.operation == first.operation
+          && $0.relative == nil
+      })
+    else { return nil }
+    return field
+  }
+
+  mutating func setOptions(_ values: [String], column: String, operation: CoreFilterOp) {
+    match = operation == .ne ? "all" : "any"
+    filters = (values.isEmpty ? [""] : values).map {
+      WorkspaceFilter(column: column, operation: operation, value: $0)
+    }
+  }
+
   func activeCore(fields: [CatalogField]) -> CoreFilterGroup? {
     let active = filters.compactMap { filter in
       filter.activeCoreFilter(field: fields.first { $0.id == filter.column })

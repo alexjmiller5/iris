@@ -56,6 +56,7 @@ final class WorkspaceModel {
   }
   private(set) var workspaceGeneration = 0
   var quickFindRequest = 0
+  var tableFindRequest = 0
   private(set) var linkBinding: NativeWorkspaceBinding?
   private(set) var linkError: String?
   private var linkIdentityStore: NativeLinkIdentityStore?
@@ -2030,15 +2031,8 @@ final class WorkspaceModel {
         if page.count < view.limit ?? 0 { break }
       } while result.count < limit
       try Task.checkCancellation()
-      let status = isReplica ? try await client.status() : nil
-      let undo = try await client.undoStatus()
-      try Task.checkCancellation()
       guard request == revision, self.client === client, query == queryKey else { return }
       error = nil
-      syncStatus = status
-      if !append { considerDownloadPrompt() }
-      undoAction = undo.action
-      widgets?.scheduleRefresh(partial: isReplica)
       rows = append ? rows + result : result
       rowsGeneration += 1
       rowsQuery = query
@@ -2048,6 +2042,23 @@ final class WorkspaceModel {
       if exportContext == currentExportContext {
         loadedRowsContext = exportContext.rows
         loadedExportContext = exportContext
+      }
+
+      // Paint the canonical sorted/filtered rows before reading the status and Undo receipt.
+      // An ancillary read failure cannot erase rows that already loaded successfully.
+      do {
+        let status = isReplica ? try await client.status() : nil
+        let undo = try await client.undoStatus()
+        try Task.checkCancellation()
+        guard request == revision, self.client === client, query == queryKey else { return }
+        syncStatus = status
+        if !append { considerDownloadPrompt() }
+        undoAction = undo.action
+        widgets?.scheduleRefresh(partial: isReplica)
+      } catch {
+        guard !Task.isCancelled, request == revision, self.client === client, query == queryKey
+        else { return }
+        self.error = error.localizedDescription
       }
     } catch is CancellationError {
       // A superseded read does not invalidate the last visible data or error.

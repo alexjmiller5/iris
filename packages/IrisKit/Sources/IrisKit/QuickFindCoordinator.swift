@@ -19,6 +19,7 @@ final class QuickFindCoordinator: Identifiable {
       guard oldValue != query else { return }
       search.query = query
       metadata.query = query
+      movedSelection = false
       invalidateActivation()
       reconcileSelection()
     }
@@ -26,6 +27,7 @@ final class QuickFindCoordinator: Identifiable {
   private(set) var selection: NativeDestination?
   private(set) var opening: NativeDestination?
   private(set) var error: String?
+  private var movedSelection = false
   private var active = true
   private var revision = 0
   private let resolve:
@@ -48,14 +50,22 @@ final class QuickFindCoordinator: Identifiable {
 
   var entries: [Entry] {
     guard isCurrent else { return [] }
-    return metadata.filteredEntries.map {
+    let destinations = metadata.filteredEntries.map {
       Entry(id: $0.destination, label: $0.label, excerpt: "", unavailable: $0.unavailable)
     }
-      + search.results.map {
-        Entry(
-          id: NativeDestination(table: $0.table, rowID: $0.id), label: $0.label,
-          excerpt: $0.excerpt, unavailable: nil, status: search.status(of: $0))
-      }
+    let records = search.results.map {
+      Entry(
+        id: NativeDestination(table: $0.table, rowID: $0.id), label: $0.label,
+        excerpt: $0.excerpt, unavailable: nil, status: search.status(of: $0))
+    }
+    return records.filter { exactTitle($0) } + destinations + records.filter { !exactTitle($0) }
+  }
+
+  private func exactTitle(_ entry: Entry) -> Bool {
+    let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    return !text.isEmpty && entry.id.rowID != nil
+      && text.compare(entry.label, options: [.caseInsensitive, .diacriticInsensitive])
+        == .orderedSame
   }
 
   var enabledIDs: [NativeDestination] {
@@ -82,14 +92,19 @@ final class QuickFindCoordinator: Identifiable {
   }
 
   func reconcileSelection() {
-    let enabled = enabledIDs
-    if let selection, enabled.contains(selection) { return }
-    selection = enabled.first
+    let entries = entries
+    let enabled = entries.filter { $0.unavailable == nil }
+    if !movedSelection, let first = enabled.first, exactTitle(first) {
+      selection = first.id
+    } else if selection == nil || !enabled.contains(where: { $0.id == selection }) {
+      selection = enabled.first?.id
+    }
   }
 
   func moveSelection(_ direction: Int) {
     let enabled = enabledIDs
     guard opening == nil, !enabled.isEmpty else { return }
+    movedSelection = true
     if let selection, let index = enabled.firstIndex(of: selection) {
       self.selection = enabled[(index + direction + enabled.count) % enabled.count]
     } else {

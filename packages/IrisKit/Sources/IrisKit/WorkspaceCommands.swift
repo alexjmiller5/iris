@@ -49,6 +49,11 @@ public struct WorkspaceCommands: Commands {
       Button("Find records") { quickFindWorkspace?.quickFindRequest += 1 }
         .keyboardShortcut("k", modifiers: .command)
         .disabled(quickFindWorkspace == nil)
+      #if os(macOS)
+        Button("Find in table") { quickFindWorkspace?.tableFindRequest += 1 }
+          .keyboardShortcut("f", modifiers: .command)
+          .disabled(quickFindWorkspace?.table == nil)
+      #endif
     }
     CommandGroup(replacing: .sidebar) {
       Button("Toggle Sidebar") { toggleSidebar?.perform() }

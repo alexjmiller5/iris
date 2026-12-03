@@ -173,7 +173,11 @@ public struct WorkspaceView: View {
           #endif
         } detail: {
           #if os(macOS)
-            if showingGraph, let catalog = model.catalog {
+            if let target = editor, target.fullWidth {
+              recordEditor(target)
+                .id(target.id)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if showingGraph, let catalog = model.catalog {
               SchemaGraphView(
                 catalog: catalog, groups: model.groups,
                 openTable: { table in
@@ -193,6 +197,11 @@ public struct WorkspaceView: View {
         .focusedSceneValue(\.toggleSidebar, sidebarToggle)
         .focusedSceneValue(\.quickFindWorkspace, canFind ? model : nil)
         .onChange(of: model.quickFindRequest) { showQuickFind() }
+        .onChange(of: model.tableFindRequest) {
+          guard canFind, model.table != nil else { return }
+          showingGraph = false
+          tableSearchPresented = true
+        }
       }
     }
     .task { await model.restoreAtLaunch(demo: demo) }
@@ -246,7 +255,7 @@ public struct WorkspaceView: View {
     #endif
     .sheet(
       item: Binding(
-        get: { editor?.inlineField == nil ? editor : nil },
+        get: { editor?.inlineField == nil && editor?.fullWidth != true ? editor : nil },
         set: { editor = $0 }), onDismiss: finishEditorDismissal
     ) { target in
       recordEditor(target)
@@ -414,7 +423,8 @@ public struct WorkspaceView: View {
     return RecordEditor(
       model: model, original: target.row, context: target.context, recovered: target.recovered,
       preparedEditor: target.preparedEditor, inlineField: target.inlineField,
-      provisional: target.provisional, inlineCloseRequest: inlineCloseRequest,
+      provisional: target.provisional, fullWidth: target.fullWidth,
+      inlineCloseRequest: inlineCloseRequest,
       onExpand: { prepared in
         editor = EditorTarget(row: target.row, context: target.context, preparedEditor: prepared)
       }, linkWaiting: pendingLink.request != nil,
@@ -472,7 +482,7 @@ public struct WorkspaceView: View {
     guard editor?.id == target.id else { return }
     target.preparedEditor?.endInlineMarkdown()
     editor = nil
-    if target.inlineField != nil { finishEditorDismissal() }
+    if target.inlineField != nil || target.fullWidth { finishEditorDismissal() }
   }
 
   private var canFind: Bool {
@@ -663,7 +673,9 @@ public struct WorkspaceView: View {
   /// A listed row opens in the same frame: the editor paints it at once and reads the
   /// fresh full row itself (a listed row can be projected, truncated or stale), so
   /// nothing awaits the database before the first paint.
-  private func openListed(_ row: WorkspaceRow, inlineField: String? = nil) {
+  private func openListed(
+    _ row: WorkspaceRow, inlineField: String? = nil, fullWidth: Bool = false
+  ) {
     guard canFind, let context = model.editingContext else { return }
     // Supersedes a queued destination; its late result no longer applies.
     navigationRequest += 1
@@ -689,7 +701,8 @@ public struct WorkspaceView: View {
     preferredColumn = .detail
     editor = EditorTarget(
       row: row.record, context: context, preparedEditor: prepared,
-      inlineField: editable ? inlineField : nil, inlineUndo: model.undoAction, provisional: true)
+      inlineField: editable ? inlineField : nil, inlineUndo: model.undoAction, provisional: true,
+      fullWidth: fullWidth)
     model.error = nil
     recordNavigationSucceeded(
       NativeDestination(table: context.table, viewID: model.appliedView?.id, rowID: row.id),
@@ -1035,9 +1048,12 @@ public struct WorkspaceView: View {
 
   @ViewBuilder private var recordNotices: some View {
     #if os(macOS)
-      Button(action: showRejections) {
-        Label("Issues", systemImage: "exclamationmark.bubble")
-      }.disabled(!canFind).accessibilityIdentifier("workspace-issues")
+      HStack(spacing: 8) {
+        Button(action: showRejections) {
+          Label("Issues", systemImage: "exclamationmark.bubble")
+        }.disabled(!canFind).accessibilityIdentifier("workspace-issues")
+        undoNotice
+      }.controlSize(.small)
     #else
       if let message = model.partialTableNotice {
         PartialReplicaNotice(model: model, message: message)
@@ -1047,28 +1063,9 @@ public struct WorkspaceView: View {
           .accessibilityIdentifier("editing-availability")
       }
     #endif
-    // Autosave may create an Undo receipt while a finger is targeting a cell
-    // action. Keep this notice stable until the inline presentation closes.
-    if let action = editor?.inlineField == nil ? model.undoAction : editor?.inlineUndo {
-      Button {
-        let context = model.editingContext
-        let inline = editor?.inlineField != nil
-        Task {
-          do {
-            // Outside inline editing, a pending view save lands first so Undo reverts it.
-            if inline {
-              try await model.undo(action, context: context)
-            } else {
-              try await model.undoLatest(context: context)
-            }
-          } catch {
-            model.error = error.localizedDescription
-          }
-        }
-      } label: {
-        Label("Undo last saved change", systemImage: "arrow.uturn.backward")
-      }.disabled(model.undoing || !canFind).accessibilityIdentifier("undo-saved-change")
-    }
+    #if os(iOS)
+      undoNotice
+    #endif
     #if os(iOS)
       ForEach(model.recoverableDrafts.filter { $0.table == model.table }) { saved in
         Button {
@@ -1105,6 +1102,31 @@ public struct WorkspaceView: View {
       .text.nonempty
     {
       Text(purpose).font(.callout).foregroundStyle(.secondary)
+    }
+  }
+
+  @ViewBuilder private var undoNotice: some View {
+    // Autosave may create an Undo receipt while a finger is targeting a cell
+    // action. Keep this notice stable until the inline presentation closes.
+    if let action = editor?.inlineField == nil ? model.undoAction : editor?.inlineUndo {
+      Button {
+        let context = model.editingContext
+        let inline = editor?.inlineField != nil
+        Task {
+          do {
+            // Outside inline editing, a pending view save lands first so Undo reverts it.
+            if inline {
+              try await model.undo(action, context: context)
+            } else {
+              try await model.undoLatest(context: context)
+            }
+          } catch {
+            model.error = error.localizedDescription
+          }
+        }
+      } label: {
+        Label("Undo last saved change", systemImage: "arrow.uturn.backward")
+      }.disabled(model.undoing || !canFind).accessibilityIdentifier("undo-saved-change")
     }
   }
 
@@ -1347,6 +1369,7 @@ public struct WorkspaceView: View {
                 openListed(row, inlineField: column)
               }
             },
+            onOpenFullWidth: { openListed($0, fullWidth: true) },
             onDuplicate: duplicateListed, duplicatedRow: duplicatedRow, selection: gridSelection,
             onDismissEditor: { inlineCloseRequest += 1 },
             onSort: { column, ascending in
@@ -1450,7 +1473,8 @@ public struct WorkspaceView: View {
 
   private var macRecordNotices: some View {
     VStack(alignment: .leading, spacing: 10) { recordNotices }
-      .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, 12).padding(.vertical, 5)
+      .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   /// The one sync status: rejected edits open the inbox, everything else the details.
@@ -1801,11 +1825,13 @@ private struct EditorTarget: Identifiable {
   var inlineUndo: CoreUndoAction? = nil
   /// Painted from the listed row; the editor reads the fresh full row itself.
   var provisional = false
+  var fullWidth = false
 }
 
 private struct RecordEditor: View {
   let inlineField: String?
   let inlineCloseRequest: Int
+  let fullWidth: Bool
   let onExpand: (RecordEditorModel) -> Void
   let model: WorkspaceModel
   let context: WorkspaceEditingContext?
@@ -1851,7 +1877,8 @@ private struct RecordEditor: View {
   init(
     model: WorkspaceModel, original: WorkspaceRecord?, context: WorkspaceEditingContext?,
     recovered: StoredEditorDraft?, preparedEditor: RecordEditorModel? = nil,
-    inlineField: String? = nil, provisional: Bool = false, inlineCloseRequest: Int = 0,
+    inlineField: String? = nil, provisional: Bool = false, fullWidth: Bool = false,
+    inlineCloseRequest: Int = 0,
     onExpand: @escaping (RecordEditorModel) -> Void = { _ in },
     linkWaiting: Bool = false, isCurrent: @escaping @MainActor () -> Bool,
     onReference: @escaping (ReferenceDestination) -> Void,
@@ -1862,6 +1889,7 @@ private struct RecordEditor: View {
   ) {
     self.onView = onView
     self.inlineField = inlineField
+    self.fullWidth = fullWidth
     self.inlineCloseRequest = inlineCloseRequest
     self.onExpand = onExpand
     self.model = model
@@ -2328,6 +2356,11 @@ private struct RecordEditor: View {
           Button("Close record") { if helpField != nil { helpField = nil } else { done() } }
           .keyboardShortcut(.cancelAction)
           .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+          if fullWidth {
+            Button("Back to table", action: done)
+            .keyboardShortcut("[", modifiers: .command)
+            .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+          }
         }
       #endif
       .onChange(of: editor.recovery == nil) { _, ready in
@@ -2501,7 +2534,8 @@ private struct RecordEditor: View {
         } else {
           NativePropertyValue(
             field: field, value: editor.draft.original?[field.id]?.text ?? "",
-            workspace: context?.workspace, transport: model.imageTransport, imageSize: 96
+            workspace: context?.workspace, transport: model.imageTransport, imageSize: 96,
+            expandsStructuredValues: inlineField == nil
           )
           .textSelection(.enabled)
         }
