@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      skip_ios:
+        description: Skip iPhone UI suites for a Mac-only verification run
+        type: boolean
+        default: false
   pull_request:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -137,7 +142,7 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
       - name: Catalog record iOS XCUI acceptance (private simulator)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && !inputs.skip_ios
         timeout-minutes: 25
         run: |
           set -euo pipefail
@@ -214,14 +219,14 @@ jobs:
           PYVERIFY
           done
       - name: Keep the synthetic iOS due-time screenshots
-        if: github.event_name == 'workflow_dispatch' && (success())
+        if: github.event_name == 'workflow_dispatch' && !inputs.skip_ios && success()
         uses: actions/upload-artifact@v4
         with:
           name: due-time-ios-screens
           path: ${{ runner.temp }}/catalog-ios-due-ui.xcresult
           retention-days: 3
       - name: Preserve synthetic iOS catalog failure evidence
-        if: github.event_name == 'workflow_dispatch' && (failure())
+        if: github.event_name == 'workflow_dispatch' && !inputs.skip_ios && failure()
         uses: actions/upload-artifact@v4
         with:
           name: catalog-ios-xcui-failure
@@ -278,7 +283,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Accessibility audit XCUI (iPhone, AX5 text)
-        if: github.event_name == 'workflow_dispatch' && (!cancelled())
+        if: github.event_name == 'workflow_dispatch' && !inputs.skip_ios && !cancelled()
         timeout-minutes: 30
         run: |
           set -euo pipefail

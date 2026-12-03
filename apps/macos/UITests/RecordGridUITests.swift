@@ -200,8 +200,10 @@ final class RecordGridUITests: XCTestCase {
     status.rightClick()
     app.menuItems["Hide column"].click()
     XCTAssertTrue(status.waitForNonExistence(timeout: 5))
-    title.rightClick()
-    app.menuItems["Show columns"].hover()
+    title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+    let show = app.menuItems["Show columns"]
+    XCTAssertTrue(show.waitForExistence(timeout: 5))
+    show.hover()
     app.menuItems["Status"].click()
     XCTAssertTrue(status.waitForExistence(timeout: 5))
     XCTAssertEqual(status.frame.width, snugWidth, accuracy: 2)
