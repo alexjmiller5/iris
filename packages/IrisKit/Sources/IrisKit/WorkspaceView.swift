@@ -1453,7 +1453,8 @@ public struct WorkspaceView: View {
               model.setWrap(column: column, wrap)
               model.scheduleViewSave()
             },
-            availableFields: model.properties.map(CatalogField.init),
+            availableFields: model.properties.filter { $0["deprecated"]?.isTrue != true }
+              .map(CatalogField.init),
             icons: macGridIcons.table(model.table),
             columnWidths: model.columnWidths,
             onColumnVisibility: { column, visible in
@@ -2261,14 +2262,16 @@ private struct RecordEditor: View {
           }
           #if os(macOS)
             let isNewLayout = openedAsNew
+            let separateDeprecated = true
           #else
             let isNewLayout = editor.isNew
+            let separateDeprecated = false
           #endif
           let layout = NativeEditorFields(
             fields: presentedFields,
             visibleColumns: model.visibleRecordColumns, titleColumn: model.titleProperty?.id,
             isNew: isNewLayout, invalidColumns: editor.violations.compactMap(\.col),
-            emptyColumns: emptyColumns)
+            emptyColumns: emptyColumns, separateDeprecated: separateDeprecated)
           ForEach(layout.primary.filter { $0.type != "markdown" }) { field in
             presentedFieldRow(field)
           }
@@ -2288,6 +2291,11 @@ private struct RecordEditor: View {
           // Explicitly hidden Markdown properties stay in More properties.
           ForEach((layout.primary + layout.empty).filter { $0.type == "markdown" }) { field in
             Section { presentedFieldRow(field) }
+          }
+          if !layout.deprecated.isEmpty {
+            DisclosureGroup("Deprecated columns") {
+              ForEach(layout.deprecated) { field in presentedFieldRow(field) }
+            }
           }
           if let action = model.undoAction {
             Section {

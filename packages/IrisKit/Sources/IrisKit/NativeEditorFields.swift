@@ -4,10 +4,11 @@ struct NativeEditorFields {
   let primary: [CatalogField]
   let empty: [CatalogField]
   let additional: [CatalogField]
+  let deprecated: [CatalogField]
 
   init(
     fields: [CatalogField], visibleColumns: [String]?, titleColumn: String?, isNew: Bool,
-    invalidColumns: [String], emptyColumns: Set<Data> = []
+    invalidColumns: [String], emptyColumns: Set<Data> = [], separateDeprecated: Bool = false
   ) {
     let selected = visibleColumns.map { Set($0.map { Data($0.utf8) }) }
     let invalid = Set(invalidColumns.map { Data($0.utf8) })
@@ -22,9 +23,15 @@ struct NativeEditorFields {
     func collapsed(_ field: CatalogField) -> Bool {
       !isNew && !pinned(field) && emptyColumns.contains(Data(field.id.utf8))
     }
-    primary = fields.filter { visible($0) && !collapsed($0) }
-    empty = fields.filter { visible($0) && collapsed($0) }
-    additional = fields.filter { !visible($0) }
+    func retired(_ field: CatalogField) -> Bool {
+      separateDeprecated && Data(field.id.utf8) != title
+        && field.property["deprecated"]?.isTrue == true
+    }
+    let active = fields.filter { !retired($0) }
+    primary = active.filter { visible($0) && !collapsed($0) }
+    empty = active.filter { visible($0) && collapsed($0) }
+    additional = active.filter { !visible($0) }
+    deprecated = fields.filter(retired)
   }
 
   static func emptyColumns(fields: [CatalogField], values: [String: String]) -> Set<Data> {

@@ -4,6 +4,7 @@ struct PropertyLayoutView: View {
   let model: WorkspaceModel
   private let context: WorkspaceEditingContext?
   private let generation: Int
+  private let previouslySelectedDeprecated: [String]
   @Environment(\.dismiss) private var dismiss
   @State private var fields: [CatalogField]
   @State private var selected: Set<String>
@@ -14,8 +15,15 @@ struct PropertyLayoutView: View {
     self.model = model
     context = model.editingContext
     generation = model.workspaceGeneration
-    let fields = model.orderedRecordFields(model.properties.map(CatalogField.init))
-      .filter { $0.id != model.titleProperty?.id }
+    let catalogFields = model.orderedRecordFields(model.properties.map(CatalogField.init))
+    let fields = Self.choices(catalogFields, title: model.titleProperty?.id)
+    let available = Set(fields.map { Data($0.id.utf8) })
+    previouslySelectedDeprecated = (model.visibleRecordColumns ?? []).filter { column in
+      column != model.titleProperty?.id && !available.contains(Data(column.utf8))
+        && catalogFields.contains { field in
+          Data(field.id.utf8) == Data(column.utf8) && field.property["deprecated"]?.isTrue == true
+        }
+    }
     _fields = State(initialValue: fields)
     _selected = State(initialValue: Set(model.visibleRecordColumns ?? fields.map(\.id)))
     _useDefault = State(initialValue: model.visibleRecordColumns == nil)
@@ -28,8 +36,8 @@ struct PropertyLayoutView: View {
           LabeledContent("Title", value: title.label)
         }
         Button("Show all columns") {
-          fields = model.properties.map(CatalogField.init)
-            .filter { $0.id != model.titleProperty?.id }
+          fields = Self.choices(
+            model.properties.map(CatalogField.init), title: model.titleProperty?.id)
           selected = Set(fields.map(\.id))
           useDefault = true
         }.accessibilityIdentifier("properties-show-all")
@@ -82,12 +90,26 @@ struct PropertyLayoutView: View {
           do {
             guard generation == model.workspaceGeneration else { throw CancellationError() }
             try model.applyPropertyLayout(
-              columns: useDefault ? nil : fields.filter { selected.contains($0.id) }.map(\.id),
+              columns: useDefault
+                ? nil
+                : fields.filter { selected.contains($0.id) }.map(\.id)
+                  + previouslySelectedDeprecated.filter { selected.contains($0) },
               context: context)
             dismiss()
           } catch { self.error = error.localizedDescription }
         }.accessibilityIdentifier("apply-property-layout")
       }
+    }
+  }
+
+  static func choices(_ fields: [CatalogField], title: String?) -> [CatalogField] {
+    fields.filter { field in
+      guard field.id != title else { return false }
+      #if os(macOS)
+        return field.property["deprecated"]?.isTrue != true
+      #else
+        return true
+      #endif
     }
   }
 

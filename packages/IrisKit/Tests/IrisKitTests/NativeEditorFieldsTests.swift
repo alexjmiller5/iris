@@ -23,6 +23,16 @@ struct NativeEditorFieldsTests {
     #expect(layout.additional.map(\.id) == ["summary", "detail"])
   }
 
+  @Test func deprecatedColumnsStayInTheirOwnGroupEvenInAnOlderSavedProjection() {
+    let old = CatalogField(property: ["col": .string("legacy"), "deprecated": .bool(true)])
+    let layout = NativeEditorFields(
+      fields: fields + [old], visibleColumns: ["title", "legacy"], titleColumn: "title",
+      isNew: false, invalidColumns: [], separateDeprecated: true)
+    #expect(layout.primary.map(\.id) == ["title"])
+    #expect(layout.additional.map(\.id) == ["summary", "detail"])
+    #expect(layout.deprecated.map(\.id) == ["legacy"])
+  }
+
   @Test func newRequiredAndInvalidFieldsCannotBeHidden() {
     let layout = NativeEditorFields(
       fields: fields, visibleColumns: ["title"], titleColumn: "title", isNew: true,

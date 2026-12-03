@@ -6,6 +6,17 @@ import Testing
 
 @MainActor
 struct PropertyLayoutTests {
+  #if os(macOS)
+    @Test func macLayoutPickerOffersActiveColumnsOnly() {
+      let fields = [
+        CatalogField(property: ["col": .string("title")]),
+        CatalogField(property: ["col": .string("legacy"), "deprecated": .bool(true)]),
+        CatalogField(property: ["col": .string("status")]),
+      ]
+      #expect(PropertyLayoutView.choices(fields, title: "title").map(\.id) == ["status"])
+    }
+  #endif
+
   @Test func propertyLayoutPersistsAndNeverProjectsEditableRows() async throws {
     let model = WorkspaceModel()
     await model.open(demo: true)

@@ -872,7 +872,9 @@ still leaves the record-opening column. Keep notices and recovery actions bounde
 and scrollable so they cannot consume the grid. Native column resizing is temporary;
 persisted layout comes from the saved-view definition. The AppKit grid supports
 macOS 14 onward. One click opens the property editor directly; Return edits the
-selected row's title. Mac and web cell editors show choices immediately and save
+selected row's title. Mac record editors group retired fields under Deprecated
+columns. Column pickers offer active fields and preserve retired fields already
+in an explicit saved layout unless the user resets the selection. Mac and web cell editors show choices immediately and save
 on selection or click-away, without Done, Undo or Open record controls. An outside
 click only saves and dismisses; it never activates the control underneath. The explicit open action and row
 menu retain the full editor. Column header menus sort (saved like the Sort popover)
