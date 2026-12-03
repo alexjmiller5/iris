@@ -7,6 +7,7 @@
     public let preferences: UserDefaults
     public let suiteName: String
     private let root: URL
+    private let gridIcons: MacGridIcons
 
     public convenience init(root: URL) throws {
       try self.init(root: root, preferencesFactory: { UserDefaults(suiteName: $0) })
@@ -43,6 +44,15 @@
       }
       self.preferences = preferences
       self.root = canonical
+      let iconFile = canonical.appendingPathComponent("grid-icons.json")
+      if FileManager.default.fileExists(atPath: iconFile.path) {
+        let attributes = try iconFile.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard attributes.isRegularFile == true, let size = attributes.fileSize, size <= 64 * 1024
+        else { throw CocoaError(.fileReadNoPermission) }
+        gridIcons = try JSONDecoder().decode(MacGridIcons.self, from: Data(contentsOf: iconFile))
+      } else {
+        gridIcons = MacGridIcons()
+      }
     }
 
     func makeWorkspaceModel() -> WorkspaceModel {
@@ -105,7 +115,9 @@
     }
 
     public func workspace(demo: Bool) -> some View {
-      WorkspaceView(model: makeWorkspaceModel(), demo: demo).defaultAppStorage(preferences)
+      WorkspaceView(model: makeWorkspaceModel(), demo: demo)
+        .defaultAppStorage(preferences)
+        .environment(\.macGridIcons, gridIcons)
     }
   }
 

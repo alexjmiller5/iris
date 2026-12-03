@@ -62,10 +62,16 @@ struct OptionChip: View {
   let value: String
   let color: String?
   var trailingSymbol: String?
+  #if os(macOS)
+    var leadingIcon: MacGridIcon?
+  #endif
 
   var body: some View {
     let tint = OptionPalette.background(color)
     HStack(spacing: 4) {
+      #if os(macOS)
+        if let leadingIcon { MacGridGlyph(icon: leadingIcon, size: 12) }
+      #endif
       Text(value.isEmpty ? "Empty value" : value).lineLimit(1)
       if let trailingSymbol {
         Image(systemName: trailingSymbol).imageScale(.small).accessibilityHidden(true)
@@ -91,11 +97,19 @@ struct OptionChip: View {
 struct OptionChips: View {
   let field: CatalogField
   let values: [String]
+  #if os(macOS)
+    @Environment(\.macGridOptionIcons) private var icons
+  #endif
 
   var body: some View {
     ChipFlow(spacing: 4) {
       ForEach(Array(values.enumerated()), id: \.offset) { _, value in
-        OptionChip(value: value, color: field.optionColor(value))
+        #if os(macOS)
+          OptionChip(
+            value: value, color: field.optionColor(value), leadingIcon: icons[Data(value.utf8)])
+        #else
+          OptionChip(value: value, color: field.optionColor(value))
+        #endif
       }
     }
     .accessibilityRepresentation { Text(values.joined(separator: ", ")) }

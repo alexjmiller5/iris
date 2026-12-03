@@ -5,6 +5,7 @@ public struct WorkspaceView: View {
   @Environment(\.scenePhase) private var scenePhase
   #if os(macOS)
     @Environment(\.macWorkspaceTab) private var macWorkspaceTab
+    @Environment(\.macGridIcons) private var macGridIcons
   #endif
   #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -1453,6 +1454,7 @@ public struct WorkspaceView: View {
               model.scheduleViewSave()
             },
             availableFields: model.properties.map(CatalogField.init),
+            icons: macGridIcons.table(model.table),
             columnWidths: model.columnWidths,
             onColumnVisibility: { column, visible in
               guard canFind else { return }

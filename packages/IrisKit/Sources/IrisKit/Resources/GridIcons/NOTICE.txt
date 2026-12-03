@@ -1,0 +1,5 @@
+list-details and circle-check are from Tabler Icons under the MIT license.
+https://github.com/tabler/tabler-icons
+
+Sparkles is from Noto Emoji under the Apache License 2.0.
+https://github.com/googlefonts/noto-emoji

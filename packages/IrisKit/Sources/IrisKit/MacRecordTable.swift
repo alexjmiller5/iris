@@ -47,6 +47,7 @@
     var wrapped: Set<String> = []
     var onWrap: (String, Bool) -> Void = { _, _ in }
     var availableFields: [CatalogField] = []
+    var icons = MacGridIcons.Table()
     var columnWidths: [String: Double] = [:]
     var onColumnVisibility: (String, Bool) -> Void = { _, _ in }
     var onColumnOrder: ([CoreViewLayoutItem]) -> Void = { _ in }
@@ -180,6 +181,7 @@
         || previous.wrapped != wrapped
         || previous.columnWidths != columnWidths
         || previous.layout != layout
+        || previous.icons != icons
         || previous.columns.map(\.width) != columns.map(\.width)
       let wrappingChanged = previous.wrapped != wrapped || columnsChanged
       if wrappingChanged { coordinator.wrapHeights = [:] }
@@ -235,9 +237,20 @@
       }
       for (index, column) in table.tableColumns.enumerated() {
         guard let index = coordinator.itemIndex(index) else { continue }
+        let glyph = items[index].column.flatMap { icons.column($0.id) }
+        if let header = column.headerCell as? MacGridHeaderCell {
+          header.glyph = glyph
+        } else if let glyph {
+          let header = MacGridHeaderCell(textCell: items[index].label)
+          header.font = column.headerCell.font
+          header.alignment = column.headerCell.alignment
+          header.glyph = glyph
+          column.headerCell = header
+        }
         column.title = items[index].label
         if abs(column.width - items[index].width) > 0.5 { column.width = items[index].width }
       }
+      if previous.icons != icons { table.headerView?.needsDisplay = true }
       if columnsChanged || rowsChanged {
         table.reloadData()
         if selection == nil, let selected,
@@ -622,7 +635,9 @@
           },
           action: columnItem.action, canRunAction: parent.canRunAction, onAction: parent.onAction,
           actionsEnabled: parent.actionsEnabled,
-          onOpen: parent.onOpen, workspace: parent.workspace, transport: parent.transport)
+          onOpen: parent.onOpen, workspace: parent.workspace, transport: parent.transport,
+          icon: title ? parent.icons.record(item.byteExactID) : nil,
+          optionIcons: field.map { parent.icons.options(for: $0.id) } ?? [:])
       }
 
       @objc func editSelectedCell(_ table: NSTableView) {
@@ -775,6 +790,8 @@
     let onOpen: (WorkspaceRow) -> Void
     let workspace: NativeWorkspace?
     let transport: HubTransport?
+    var icon: MacGridIcon?
+    var optionIcons: [Data: MacGridIcon] = [:]
 
     var body: some View {
       Group {
@@ -787,13 +804,17 @@
           HStack(spacing: 6) {
             Group {
               if isTitle {
-                Text(row.label)
+                HStack(spacing: 5) {
+                  if let icon { MacGridGlyph(icon: icon) }
+                  Text(row.label)
+                }
               } else if let field {
                 let value = field.formValue(row.record[field.id])
                 NativePropertyValue(
                   field: field, value: value, workspace: workspace, transport: transport,
                   imageSize: 20
                 )
+                .environment(\.macGridOptionIcons, optionIcons)
                 .accessibilityElement(children: .combine)
                 .emptyValueAccessibility(NativePropertyValue.isEmpty(value))
               }

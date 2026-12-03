@@ -15,6 +15,7 @@ let package = Package(
         .copy("Resources/soma-core.js"), .copy("Resources/graph.html"),
         .copy("Resources/editor.html"),
         .copy("Resources/record-export.js"),
+        .copy("Resources/GridIcons"),
       ]),
     .testTarget(name: "IrisKitTests", dependencies: ["IrisKit", "IrisExtensionSupport", "IrisWidgetSupport"], resources: [.copy("Fixtures")]),
   ]
