@@ -1632,7 +1632,7 @@ public struct WorkspaceView: View {
         Button {
           savedViews = true
         } label: {
-          Label("Manage views", systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
+          Label("Manage views", systemImage: "rectangle.stack").labelStyle(.iconOnly)
         }
         .disabled(!canFind || model.client == nil)
         .accessibilityIdentifier("saved-views")
@@ -1848,6 +1848,7 @@ private struct RecordEditor: View {
   @Environment(\.openURL) private var openURL
   /// The record page's Markdown editor grows with Dynamic Type, up to a cap.
   @ScaledMetric(relativeTo: .body) private var markdownHeight: CGFloat = 320
+  @State private var editorViewportHeight: CGFloat = 0
   @Environment(\.dynamicTypeSize) private var textSize
   @State private var editor: RecordEditorModel
   @State private var inlineMarkdown: InlineMarkdownEditor?
@@ -1950,6 +1951,9 @@ private struct RecordEditor: View {
     }
     #if os(macOS)
       .frame(minWidth: inlineField == nil ? 520 : nil, minHeight: inlineField == nil ? 560 : nil)
+      .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
+        if fullWidth { editorViewportHeight = height }
+      }
     #endif
   }
 
@@ -2564,13 +2568,19 @@ private struct RecordEditor: View {
     }
   }
 
+  private var documentEditorHeight: CGFloat {
+    let defaultHeight = min(markdownHeight, 640)
+    guard fullWidth else { return defaultHeight }
+    return max(defaultHeight, editorViewportHeight * 0.72)
+  }
+
   @ViewBuilder private func fieldRow(_ field: CatalogField) -> some View {
     VStack(alignment: .leading, spacing: 4) {
       if field.type == "markdown" {
         fieldLabel(field).font(.subheadline).foregroundStyle(.secondary)
         if editor.recovery == nil {
           let markdown = editor.markdownEditor(for: field)
-          InlineMarkdownField(editor: markdown, height: min(markdownHeight, 640))
+          InlineMarkdownField(editor: markdown, height: documentEditorHeight)
             .onAppear { configureMarkdownActions(markdown) }
             .accessibilityIdentifier("field-\(field.id)")
           Text(editor.status).font(.caption).foregroundStyle(.secondary)

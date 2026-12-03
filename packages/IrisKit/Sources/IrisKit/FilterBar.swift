@@ -33,7 +33,7 @@ struct FilterBar: View {
         Button {
           adding = true
         } label: {
-          Label("Filter", systemImage: "line.3.horizontal.decrease")
+          Label("Filter", systemImage: "line.3.horizontal.decrease.circle")
         }
         .accessibilityIdentifier("filter-bar-filter")
         .accessibilityHint("Adds a filter to this view")
