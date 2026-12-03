@@ -201,6 +201,23 @@ public struct WorkspaceView: View {
             records
           #endif
         }
+        #if os(macOS)
+          .toolbar(removing: .sidebarToggle)
+          .toolbar {
+            ToolbarItem(placement: .navigation) {
+              Button {
+                // The AppKit toolbar click can supply a non-animated transaction.
+                // Start the shared transition after that event has returned.
+                Task { @MainActor in toggleSidebar() }
+              } label: {
+                Label(sidebarHidden ? "Show Sidebar" : "Hide Sidebar", systemImage: "sidebar.left")
+                .labelStyle(.iconOnly)
+              }
+              .accessibilityIdentifier("toggle-sidebar-toolbar")
+              .help(sidebarHidden ? "Show Sidebar" : "Hide Sidebar")
+            }
+          }
+        #endif
         .onChange(of: model.table) { showingGraph = false }
         .focusedSceneValue(\.toggleSidebar, sidebarToggle)
         .focusedSceneValue(\.quickFindWorkspace, canFind ? model : nil)

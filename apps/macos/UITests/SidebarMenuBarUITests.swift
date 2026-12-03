@@ -62,9 +62,15 @@ final class SidebarMenuBarUITests: XCTestCase {
     XCTAssertFalse(app.buttons["sync-now"].exists)
     capture("mac-sidebar-visible")
 
-    app.typeKey("\\", modifierFlags: .command)
-    XCTAssertTrue(wait(pill, visible: false), "Cmd+\\ hides the sidebar")
+    let toggle = app.buttons["toggle-sidebar-toolbar"]
+    XCTAssertTrue(wait(toggle, visible: true))
+    toggle.click()
+    XCTAssertTrue(wait(pill, visible: false), "The toolbar button hides the sidebar")
     capture("mac-sidebar-hidden")
+    app.typeKey("\\", modifierFlags: .command)
+    XCTAssertTrue(wait(pill, visible: true), "Cmd+\\ restores the sidebar")
+    toggle.click()
+    XCTAssertTrue(wait(pill, visible: false), "The toolbar action and shortcut share visibility")
     app.menuBars.menuBarItems["View"].click()
     app.menuItems["Toggle Sidebar"].click()
     XCTAssertTrue(wait(pill, visible: true), "View > Toggle Sidebar restores it")
