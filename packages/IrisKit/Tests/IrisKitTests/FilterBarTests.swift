@@ -27,6 +27,25 @@ struct FilterBarTests {
     await model.close()
   }
 
+  @Test func sameTableNavigationKeepsTheSavedViewChoices() async throws {
+    let model = WorkspaceModel()
+    await model.open(demo: true)
+    let context = try #require(model.editingContext)
+    let start = try #require(model.appliedView)
+    try await model.saveCurrentView(name: "Second view", update: false, context: context)
+    let second = try #require(model.appliedView)
+    let resolver = NativeDestinationResolver(workspace: context.workspace)
+    let destination = NativeDestination(table: context.table, viewID: start.id)
+    let resolved = try await resolver.resolve(destination, isCurrent: { true })
+    let generation = model.workspaceGeneration
+    _ = try model.activateDestination(
+      resolved, workspace: context.workspace, generation: generation)
+    #expect(model.savedViews.map(\.byteExactID).contains(second.byteExactID))
+    await model.reload()
+    #expect(model.savedViews.map(\.byteExactID).contains(second.byteExactID))
+    await model.close()
+  }
+
   @Test func oneOptionGroupIncludesAnyAndExcludesAll() async throws {
     let model = WorkspaceModel()
     await model.open(demo: true)

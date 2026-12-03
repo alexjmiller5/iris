@@ -857,17 +857,19 @@ final class WorkspaceModel {
     return key
   }
 
-  private func resetView() {
+  private func resetView(retainingSavedViews: Bool = false) {
     invalidateWriteability()
     revision += 1
     viewGeneration += 1
     viewsRequest += 1
-    savedViews = []
+    if !retainingSavedViews {
+      savedViews = []
+      savedViewsUnavailable = nil
+    }
     appliedView = nil
     visibleRecordColumns = nil
     columnWidths = [:]
     wrapColumns = []
-    savedViewsUnavailable = nil
     viewDefault = nil
     relatedViewDefault = nil
     defaultViewNotice = nil
@@ -1696,7 +1698,7 @@ final class WorkspaceModel {
     // Resolution validates the destination. Recheck the host before installing
     // it synchronously, including resetting settings for the same table.
     catalog = resolved.catalog
-    if table == target { resetView() } else { table = target }
+    if table == target { resetView(retainingSavedViews: true) } else { table = target }
     // An explicit open is a new visit, even of the current table (iPhone's sidebar).
     promptVisit = nil
     let context = WorkspaceEditingContext(
@@ -1960,15 +1962,20 @@ final class WorkspaceModel {
   }
 
   private func refreshAppliedView() async throws {
-    guard let context = editingContext, let applied = appliedView,
+    guard let context = editingContext,
       !viewModified, !savingView, !writingRecord, !undoing, !hasPendingViewSave
     else { return }
     let generation = viewGeneration
     let workspace = workspaceGeneration
+    let request = viewsRequest
     let result = try await context.workspace.listViews(table: context.table)
-    guard context.workspace === client, context.table == table,
+    guard context.workspace === client, context.table == table, request == viewsRequest,
       workspace == workspaceGeneration, generation == viewGeneration,
-      !viewModified, !savingView, !writingRecord, !undoing, !hasPendingViewSave,
+      !viewModified, !savingView, !writingRecord, !undoing, !hasPendingViewSave
+    else { return }
+    savedViews = result.views
+    savedViewsUnavailable = result.unavailable
+    guard let applied = appliedView,
       let latest = result.views.first(where: { $0.byteExactID == applied.byteExactID }),
       latest.updatedAt != applied.updatedAt, latest.unavailable == nil,
       latest.definition != nil, latest.view != nil
