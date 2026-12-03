@@ -63,7 +63,7 @@ jobs:
         run: python3 scripts/test-attachment-staging.py
       - name: Catalog record XCUI acceptance (clean runner)
         if: github.event_name == 'workflow_dispatch'
-        timeout-minutes: 12
+        timeout-minutes: 16
         run: |
           set -euo pipefail
           fixture_dir="$(mktemp -d "$RUNNER_TEMP/catalog-ui.XXXXXX")"

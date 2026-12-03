@@ -162,8 +162,12 @@ final class RecordGridUITests: XCTestCase {
     app.launch()
     app.activate()
     defer { app.terminate() }
+    if !app.windows.firstMatch.waitForExistence(timeout: 2) {
+      app.menuBars.menuBarItems["File"].click()
+      app.menuItems["New Window"].click()
+    }
     let grid = app.descendants(matching: .any).matching(identifier: "record-grid").firstMatch
-    XCTAssertTrue(grid.waitForExistence(timeout: 15))
+    XCTAssertTrue(grid.waitForExistence(timeout: 15), app.debugDescription)
     func header(_ title: String) -> XCUIElement {
       grid.buttons.matching(NSPredicate(format: "title == %@", title)).firstMatch
     }
