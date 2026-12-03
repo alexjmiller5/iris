@@ -1,7 +1,7 @@
 { lib, stdenvNoCC, fetchurl, unzip
-, version ? "1.6.0"
+, version ? "1.6.1"
 , url ? "https://github.com/alexjmiller5/iris/releases/download/v${version}/Iris-v${version}.zip"
-, hash ? "sha256-ZKtzN2+hmbQYH2vmFvvC+1uz0hyKrz6Q8ujlu3rZmIE="
+, hash ? "sha256-ifbFk5a+1T5SgjNfVIBZxffx4+8+T0X+THo/nAcrGGY="
 }:
 stdenvNoCC.mkDerivation {
   pname = "iris";
