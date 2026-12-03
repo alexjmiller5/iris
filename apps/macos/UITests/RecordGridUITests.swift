@@ -49,6 +49,32 @@ final class RecordGridUITests: XCTestCase {
     capture(app, name: "single-click-cell-editing")
   }
 
+  func testNewRecordKeepsItsFieldsAfterTitleAutosave() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
+    app.launch()
+    app.activate()
+    if !app.windows.firstMatch.waitForExistence(timeout: 2) {
+      app.menuBars.menuBarItems["File"].click()
+      app.menuItems["New Window"].click()
+    }
+    defer { app.terminate() }
+
+    let newRecord = app.buttons["new-record"].firstMatch
+    XCTAssertTrue(newRecord.waitForExistence(timeout: 15))
+    newRecord.click()
+    let sheet = app.sheets.firstMatch
+    let title = sheet.textFields["field-title"]
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    let topic = sheet.buttons["field-topic"]
+    XCTAssertTrue(topic.exists)
+    title.click()
+    title.typeText("New note fixture")
+    XCTAssertTrue(sheet.staticTexts["Saved on this device"].waitForExistence(timeout: 10))
+    XCTAssertTrue(topic.exists, "A title autosave must not collapse creation fields")
+  }
+
   func testPropertyHelpAppearsBesideItsButton() throws {
     continueAfterFailure = false
     let app = XCUIApplication()

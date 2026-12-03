@@ -1761,6 +1761,10 @@ private struct RecordEditor: View {
   @State private var pageCapture: PageCapturePresentation?
   @State private var captureFailure: String?
   @State private var emptyColumns: Set<Data>
+  #if os(macOS)
+    // Keep the opening layout after the first autosave gives the draft a row ID.
+    @State private var openedAsNew: Bool
+  #endif
   /// The field whose help popover is open; Mac Escape closes it before the record.
   @State private var helpField: String?
   @State private var backgroundFlush: Task<Void, Never>?
@@ -1811,6 +1815,9 @@ private struct RecordEditor: View {
       }
     }
     _editor = State(initialValue: source)
+    #if os(macOS)
+      _openedAsNew = State(initialValue: source.isNew)
+    #endif
     if let field = source.draft.fields.first(where: {
       $0.id == inlineField && $0.type == "markdown"
     }) {
@@ -2002,10 +2009,15 @@ private struct RecordEditor: View {
           if let reason = model.editingUnavailable {
             Section { Text(reason).foregroundStyle(.secondary) }
           }
+          #if os(macOS)
+            let isNewLayout = openedAsNew
+          #else
+            let isNewLayout = editor.isNew
+          #endif
           let layout = NativeEditorFields(
             fields: presentedFields,
             visibleColumns: model.visibleRecordColumns, titleColumn: model.titleProperty?.id,
-            isNew: editor.isNew, invalidColumns: editor.violations.compactMap(\.col),
+            isNew: isNewLayout, invalidColumns: editor.violations.compactMap(\.col),
             emptyColumns: emptyColumns)
           ForEach(layout.primary.filter { $0.type != "markdown" }) { field in
             presentedFieldRow(field)
