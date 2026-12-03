@@ -33,17 +33,27 @@ final class QuickFindCoordinator: Identifiable {
   private let resolve:
     @MainActor (NativeDestination, () -> Bool) async throws -> NativeResolvedDestination
   private let current: () -> Bool
+  private let recentRecords: [NativeDestination: Int]
 
   init(
     search: QuickFindModel, metadata: NativePaletteModel,
     resolve:
       @escaping @MainActor (NativeDestination, () -> Bool) async throws -> NativeResolvedDestination,
+    recentDestinations: [NativeDestination] = [],
     isCurrent: @escaping () -> Bool = { true }
   ) {
     self.search = search
     self.metadata = metadata
     self.resolve = resolve
     current = isCurrent
+    var recentRecords: [NativeDestination: Int] = [:]
+    for (index, destination) in recentDestinations.enumerated() {
+      let record = NativeDestination(table: destination.table, rowID: destination.rowID)
+      if record.rowID != nil, recentRecords[record] == nil {
+        recentRecords[record] = index
+      }
+    }
+    self.recentRecords = recentRecords
   }
 
   var isCurrent: Bool { active && current() }
@@ -58,7 +68,17 @@ final class QuickFindCoordinator: Identifiable {
         id: NativeDestination(table: $0.table, rowID: $0.id), label: $0.label,
         excerpt: $0.excerpt, unavailable: nil, status: search.status(of: $0))
     }
-    return records.filter { exactTitle($0) } + destinations + records.filter { !exactTitle($0) }
+    var exact: [Entry] = []
+    var remaining: [Entry] = []
+    for record in records {
+      if exactTitle(record) {
+        exact.append(record)
+      } else {
+        remaining.append(record)
+      }
+    }
+    exact.sort { (recentRecords[$0.id] ?? .max) < (recentRecords[$1.id] ?? .max) }
+    return exact + destinations + remaining
   }
 
   private func exactTitle(_ entry: Entry) -> Bool {

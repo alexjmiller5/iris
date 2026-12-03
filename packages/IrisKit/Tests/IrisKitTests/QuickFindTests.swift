@@ -120,6 +120,37 @@ struct QuickFindTests {
     #expect(!model.loading && !model.canLoadMore)
   }
 
+  @Test func exactTitlesUseRecentVisitsOnlyToBreakTiesAndRespectKeyboardSelection() async {
+    let search = QuickFindModel(
+      search: { _ in
+        [
+          hit("partial", label: "Iris Notes archive"),
+          hit("older", label: "Iris Notes"),
+          hit("recent", label: "Íris Notes"),
+          hit("other", label: "Iris Notes draft"),
+        ]
+      }, read: { _ in [] })
+    let recent = NativeDestination(table: "notes", rowID: "recent")
+    let coordinator = QuickFindCoordinator(
+      search: search,
+      metadata: NativePaletteModel(
+        catalog: { try WorkspaceCatalog(CoreCatalog(tables: [], properties: [], rules: [])) },
+        listViews: { _ in CoreSavedViewList(views: [], unavailable: nil) }),
+      resolve: { _, _ in throw CancellationError() },
+      recentDestinations: [NativeDestination(table: "notes", rowID: "other"), recent])
+
+    coordinator.query = "iris notes"
+    await coordinator.reloadSearch()
+    #expect(
+      coordinator.entries.compactMap { $0.id.rowID } == ["recent", "older", "partial", "other"])
+    #expect(coordinator.selection == recent)
+    coordinator.moveSelection(1)
+    let manuallySelected = NativeDestination(table: "notes", rowID: "older")
+    #expect(coordinator.selection == manuallySelected)
+    await coordinator.reloadSearch()
+    #expect(coordinator.selection == manuallySelected)
+  }
+
   @Test func changingQueryRejectsLatePagesBeforeAnotherRequestStarts() async {
     var response: CheckedContinuation<[CoreSearchHit], Error>?
     let model = QuickFindModel(

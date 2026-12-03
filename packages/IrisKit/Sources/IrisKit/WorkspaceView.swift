@@ -19,6 +19,9 @@ public struct WorkspaceView: View {
   @State private var catalogEditor: CatalogEditorModel?
   @State private var filterEditing: FilterBarTarget?
   @State private var savedViews = false
+  #if os(macOS)
+    @State private var showingTableInfo = false
+  #endif
   @State private var showingGraph = false
   @State private var showingStatus = false
   @State private var widgetSettings = false
@@ -278,6 +281,9 @@ public struct WorkspaceView: View {
     .onChange(of: model.table) {
       online?.cancel()
       online = nil
+      #if os(macOS)
+        showingTableInfo = false
+      #endif
     }
     .onChange(of: model.isReplica) {
       online?.cancel()
@@ -1047,14 +1053,7 @@ public struct WorkspaceView: View {
   }
 
   @ViewBuilder private var recordNotices: some View {
-    #if os(macOS)
-      HStack(spacing: 8) {
-        Button(action: showRejections) {
-          Label("Issues", systemImage: "exclamationmark.bubble")
-        }.disabled(!canFind).accessibilityIdentifier("workspace-issues")
-        undoNotice
-      }.controlSize(.small)
-    #else
+    #if os(iOS)
       if let message = model.partialTableNotice {
         PartialReplicaNotice(model: model, message: message)
       }
@@ -1098,11 +1097,15 @@ public struct WorkspaceView: View {
     // Rejections and skipped tables live in the pill and its status sheet; the current
     // table's own incompleteness is PartialReplicaNotice above.
     if let error = model.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
-    if let purpose = model.tables.first(where: { $0["id"]?.text == model.table })?["purpose"]?
-      .text.nonempty
-    {
-      Text(purpose).font(.callout).foregroundStyle(.secondary)
-    }
+    #if os(iOS)
+      if let purpose = tablePurpose {
+        Text(purpose).font(.callout).foregroundStyle(.secondary)
+      }
+    #endif
+  }
+
+  private var tablePurpose: String? {
+    model.tables.first(where: { $0["id"]?.text == model.table })?["purpose"]?.text.nonempty
   }
 
   @ViewBuilder private var undoNotice: some View {
@@ -1346,11 +1349,12 @@ public struct WorkspaceView: View {
     } else {
       #if os(macOS)
         VStack(alignment: .leading, spacing: 0) {
-          // Size to the notices, scrolling only beyond 180 points.
-          ScrollView { macRecordNotices }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: 180)
-            .fixedSize(horizontal: false, vertical: true)
+          if model.error != nil {
+            ScrollView { recordNotices.padding(.horizontal).padding(.vertical, 5) }
+              .scrollBounceBehavior(.basedOnSize)
+              .frame(maxHeight: 180)
+              .fixedSize(horizontal: false, vertical: true)
+          }
           MacRecordTable(
             rows: displayedRows,
             columns: macRecordColumns,
@@ -1469,12 +1473,6 @@ public struct WorkspaceView: View {
         recordList
       #endif
     }
-  }
-
-  private var macRecordNotices: some View {
-    VStack(alignment: .leading, spacing: 10) { recordNotices }
-      .padding(.horizontal, 12).padding(.vertical, 5)
-      .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   /// The one sync status: rejected edits open the inbox, everything else the details.
@@ -1638,6 +1636,23 @@ public struct WorkspaceView: View {
         .accessibilityIdentifier("saved-views")
         .help("Manage views")
         catalogEditorButton.labelStyle(.iconOnly).help("Edit catalog")
+        if let purpose = tablePurpose {
+          Button {
+            showingTableInfo = true
+          } label: {
+            Label("About this table", systemImage: "info.circle").labelStyle(.iconOnly)
+          }
+          .help("About this table")
+          .popover(isPresented: $showingTableInfo) {
+            Text(purpose).textSelection(.enabled)
+              .padding().frame(idealWidth: 280, maxWidth: 320, alignment: .leading)
+          }
+        }
+        undoNotice.labelStyle(.iconOnly).help("Undo last saved change")
+        Button(action: showRejections) {
+          Label("Issues", systemImage: "exclamationmark.bubble").labelStyle(.iconOnly)
+        }
+        .disabled(!canFind).accessibilityIdentifier("workspace-issues").help("Issues")
         Button {
           guard let table = model.table else { return }
           do {

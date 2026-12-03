@@ -1721,7 +1721,7 @@ final class WorkspaceModel {
       metadata: NativePaletteModel(workspace: client, isCurrent: current),
       resolve: { destination, isCurrent in
         try await resolver.resolve(destination, isCurrent: isCurrent)
-      }, isCurrent: current)
+      }, recentDestinations: recents?.destinations ?? [], isCurrent: current)
   }
 
   func makeQuickFind() -> QuickFindModel? {
