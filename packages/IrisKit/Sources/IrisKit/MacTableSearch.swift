@@ -5,8 +5,18 @@
     /// An external video ID can be the local record's primary key. Use the current
     /// table and filters, without waiting for matching words in a full-text index.
     static func exactLookup(for view: CoreView) -> CoreView? {
-      guard let query = view.search?.trimmingCharacters(in: .whitespacesAndNewlines),
-        let url = URLComponents(string: query), let scheme = url.scheme?.lowercased(),
+      guard let search = view.search, let id = videoID(in: search) else { return nil }
+      var exact = view
+      exact.filters = (view.filters ?? []) + [CoreFilter(column: "id", op: .eq, value: .string(id))]
+      exact.search = nil
+      exact.limit = 1
+      exact.offset = nil
+      return exact
+    }
+
+    static func videoID(in query: String) -> String? {
+      let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard let url = URLComponents(string: query), let scheme = url.scheme?.lowercased(),
         scheme == "https" || scheme == "http", url.user == nil, url.password == nil,
         url.port == nil, let host = url.host?.lowercased()
       else { return nil }
@@ -34,12 +44,7 @@
         })
       else { return nil }
 
-      var exact = view
-      exact.filters = (view.filters ?? []) + [CoreFilter(column: "id", op: .eq, value: .string(id))]
-      exact.search = nil
-      exact.limit = 1
-      exact.offset = nil
-      return exact
+      return id
     }
   }
 #endif

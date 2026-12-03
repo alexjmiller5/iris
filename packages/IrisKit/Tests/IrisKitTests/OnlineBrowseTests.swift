@@ -5,6 +5,28 @@ import Testing
 
 @MainActor
 struct OnlineBrowseTests {
+  @Test func anExplicitLookupOpensTheExactRecordWithoutLoadingAPage() async {
+    var lookups: [String] = []
+    var pages = 0
+    let model = OnlineBrowseModel(
+      table: "notes", initialRecordID: "video-id",
+      load: { _ in
+        pages += 1
+        return CoreRemoteRowsPage(rows: [], nextCursor: nil)
+      },
+      read: { id in
+        lookups.append(id)
+        return CoreRemoteRowResult(row: row(id))
+      })
+    await model.start()
+    #expect(lookups == ["video-id"])
+    #expect(model.selected?.id == "video-id")
+    #expect(model.recordID == "video-id")
+    #expect(pages == 0)
+    await model.reload()
+    #expect(pages == 1)
+  }
+
   @Test func exactIDOutsideLoadedPagePreservesWhitespaceAndAcceptsCoreCollatedIdentity()
     async throws
   {

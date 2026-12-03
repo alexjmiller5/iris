@@ -1505,9 +1505,22 @@ public struct WorkspaceView: View {
           .id(selectionScope)
           .overlay {
             if displayedRows.isEmpty && !model.loading {
-              ContentUnavailableView(
-                model.trash ? "Trash is empty" : "No records", systemImage: "tray",
-                description: Text("Create a record or try a different search or filter."))
+              if model.isReplica, !model.trash, let id = MacTableSearch.videoID(in: model.search) {
+                ContentUnavailableView {
+                  Label("No local match", systemImage: "tray")
+                } actions: {
+                  Button("Look up video online") {
+                    guard canFind else { return }
+                    tableSearchPresented = false
+                    online = model.makeOnlineBrowser(recordID: id)
+                  }
+                  .disabled(!canFind).accessibilityIdentifier("lookup-video-online")
+                }
+              } else {
+                ContentUnavailableView(
+                  model.trash ? "Trash is empty" : "No records", systemImage: "tray",
+                  description: Text("Create a record or try a different search or filter."))
+              }
             } else if displayedRows.isEmpty {
               SkeletonRows(count: 8).padding(.horizontal).padding(.top, 36)
                 .frame(maxHeight: .infinity, alignment: .top)

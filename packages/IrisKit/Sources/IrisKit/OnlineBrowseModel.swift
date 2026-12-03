@@ -26,6 +26,7 @@ final class OnlineBrowseModel: Identifiable {
       openError = nil
     }
   }
+  private var initialRecordID: String?
   private var active = true
   private var pageRevision = 0
   private var openRevision = 0
@@ -34,14 +35,26 @@ final class OnlineBrowseModel: Identifiable {
   private let read: (String) async throws -> CoreRemoteRowResult
 
   init(
-    table: String, load: @escaping (String?) async throws -> CoreRemoteRowsPage,
+    table: String, initialRecordID: String? = nil,
+    load: @escaping (String?) async throws -> CoreRemoteRowsPage,
     read: @escaping (String) async throws -> CoreRemoteRowResult,
     isCurrent: @escaping () -> Bool = { true }
   ) {
     self.table = table
+    self.initialRecordID = initialRecordID
     self.load = load
     self.read = read
     self.isCurrent = isCurrent
+  }
+
+  func start() async {
+    if let initialRecordID {
+      self.initialRecordID = nil
+      recordID = initialRecordID
+      await open(id: initialRecordID)
+    } else {
+      await reload()
+    }
   }
 
   func reload(more: Bool = false) async {

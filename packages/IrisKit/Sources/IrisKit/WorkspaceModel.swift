@@ -1843,12 +1843,12 @@ final class WorkspaceModel {
       }, statusFields: statusFields)
   }
 
-  func makeOnlineBrowser() -> OnlineBrowseModel? {
+  func makeOnlineBrowser(recordID: String? = nil) -> OnlineBrowseModel? {
     guard isReplica, let client, let transport, let table else { return nil }
     let workspace = workspaceGeneration
     let view = viewGeneration
     return OnlineBrowseModel(
-      table: table,
+      table: table, initialRecordID: recordID,
       load: { cursor in
         try await client.remoteRows(using: transport, table: table, cursor: cursor)
       },
