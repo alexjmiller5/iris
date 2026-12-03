@@ -74,8 +74,7 @@
   public struct WorkspaceMenuBarLabel: View {
     public init() {}
     public var body: some View {
-      let menu = WorkspaceMenuBar.shared.menu
-      Image(systemName: menu.symbol).accessibilityLabel("Iris: \(menu.status)")
+      Image(systemName: "eye").accessibilityLabel("Iris")
     }
   }
 
@@ -86,7 +85,7 @@
 
     public var body: some View {
       let menu = bar.menu
-      Text(menu.status)
+      Label(menu.status, systemImage: menu.symbol)
       Divider()
       Button("Open Iris") { showWindow() }
       Button("Quick Find…") {

@@ -24,6 +24,7 @@ public struct WorkspaceView: View {
   @State private var widgetSettings = false
   @State private var pendingGraphTable: (table: String, generation: Int)?
   @State private var preferredColumn: NavigationSplitViewColumn = .detail
+  @State private var navigationHistory = NativeNavigationHistory()
   @State private var navigationRequest = 0
   @State private var openingDestination = false
   @State private var navigationError: String?
@@ -378,6 +379,7 @@ public struct WorkspaceView: View {
       .onDisappear { inbox.dispose() }
     }
     .onChange(of: model.workspaceGeneration) {
+      navigationHistory = NativeNavigationHistory()
       navigationRequest += 1
       openingDestination = false
       navigationError = nil
@@ -555,8 +557,14 @@ public struct WorkspaceView: View {
   /// Records a committed visit with the label this window shows for it, so the
   /// recent paints its title at once; a view or table names itself.
   private func recordNavigationSucceeded(
-    _ destination: NativeDestination, label: String? = nil, record: WorkspaceRecord? = nil
+    _ destination: NativeDestination, label: String? = nil, record: WorkspaceRecord? = nil,
+    historyOffset: Int? = nil, rememberVisit: Bool = true
   ) {
+    if let historyOffset {
+      navigationHistory.arrive(at: destination, offset: historyOffset)
+    } else if rememberVisit {
+      navigationHistory.visit(destination)
+    }
     guard let recents = model.recents else { return }
     let generation = model.workspaceGeneration
     var label = label
@@ -577,9 +585,12 @@ public struct WorkspaceView: View {
     }
   }
 
-  private func recordNavigationSucceeded(_ resolved: NativeResolvedDestination) {
+  private func recordNavigationSucceeded(
+    _ resolved: NativeResolvedDestination, historyOffset: Int? = nil
+  ) {
     recordNavigationSucceeded(
-      resolved.destination, label: resolved.label, record: resolved.row?.record)
+      resolved.destination, label: resolved.label, record: resolved.row?.record,
+      historyOffset: historyOffset)
   }
 
   private var selectionScope: NativeRowSelection.Scope? {
@@ -682,14 +693,17 @@ public struct WorkspaceView: View {
     model.error = nil
     recordNavigationSucceeded(
       NativeDestination(table: context.table, viewID: model.appliedView?.id, rowID: row.id),
-      label: row.label, record: row.record)
+      label: row.label, record: row.record, rememberVisit: !editable)
   }
 
   private func openDestination(
-    _ destination: NativeDestination,
+    _ destination: NativeDestination, historyOffset: Int? = nil,
     onOpened: (() -> Void)? = nil, onFailed: ((String) -> Void)? = nil
   ) {
     guard canFind, let workspace = model.client else { return }
+    if navigationHistory.isEmpty, let table = model.table {
+      navigationHistory.visit(NativeDestination(table: table, viewID: model.appliedView?.id))
+    }
     let generation = model.workspaceGeneration
     let query = model.queryKey
     navigationRequest += 1
@@ -720,7 +734,7 @@ public struct WorkspaceView: View {
           editor = EditorTarget(row: row.record, context: context)
         }
         model.error = nil
-        recordNavigationSucceeded(resolved)
+        recordNavigationSucceeded(resolved, historyOffset: historyOffset)
         onOpened?()
       } catch is CancellationError {
         // A closed or superseded workspace owns the next UI state.
@@ -1055,33 +1069,35 @@ public struct WorkspaceView: View {
         Label("Undo last saved change", systemImage: "arrow.uturn.backward")
       }.disabled(model.undoing || !canFind).accessibilityIdentifier("undo-saved-change")
     }
-    ForEach(model.recoverableDrafts.filter { $0.table == model.table }) { saved in
-      Button {
-        guard let context = model.editingContext else { return }
-        Task {
-          do {
-            let current = try await model.recoveryRecord(saved, context: context)
-            editor = EditorTarget(row: current, context: context, recovered: saved)
-            if let id = current?["id"]?.text {
-              recordNavigationSucceeded(
-                NativeDestination(
-                  table: context.table, viewID: model.appliedView?.id, rowID: id),
-                label: model.recordTitle(current), record: current)
-            }
-          } catch { model.error = error.localizedDescription }
-        }
-      } label: {
-        VStack(alignment: .leading) {
-          Label("Resume unsaved draft", systemImage: "square.and.pencil")
-          if let field = saved.draft.fields.first,
-            let value = saved.draft.values[field.id]?.nonempty
-          {
-            Text(value).lineLimit(1)
+    #if os(iOS)
+      ForEach(model.recoverableDrafts.filter { $0.table == model.table }) { saved in
+        Button {
+          guard let context = model.editingContext else { return }
+          Task {
+            do {
+              let current = try await model.recoveryRecord(saved, context: context)
+              editor = EditorTarget(row: current, context: context, recovered: saved)
+              if let id = current?["id"]?.text {
+                recordNavigationSucceeded(
+                  NativeDestination(
+                    table: context.table, viewID: model.appliedView?.id, rowID: id),
+                  label: model.recordTitle(current), record: current)
+              }
+            } catch { model.error = error.localizedDescription }
           }
-          Text(saved.modifiedAt.formatted(date: .abbreviated, time: .standard)).font(.caption)
-        }
-      }.disabled(!canFind).accessibilityIdentifier("resume-unsaved-draft")
-    }
+        } label: {
+          VStack(alignment: .leading) {
+            Label("Resume unsaved draft", systemImage: "square.and.pencil")
+            if let field = saved.draft.fields.first,
+              let value = saved.draft.values[field.id]?.nonempty
+            {
+              Text(value).lineLimit(1)
+            }
+            Text(saved.modifiedAt.formatted(date: .abbreviated, time: .standard)).font(.caption)
+          }
+        }.disabled(!canFind).accessibilityIdentifier("resume-unsaved-draft")
+      }
+    #endif
     // Rejections and skipped tables live in the pill and its status sheet; the current
     // table's own incompleteness is PartialReplicaNotice above.
     if let error = model.error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
@@ -1547,6 +1563,89 @@ public struct WorkspaceView: View {
     }
   #endif
 
+  #if os(macOS)
+    private var macTableHeader: some View {
+      HStack(spacing: 10) {
+        HStack(spacing: 3) {
+          historyButton(offset: -1, title: "Back", icon: "chevron.left", key: "[")
+          historyButton(offset: 1, title: "Forward", icon: "chevron.right", key: "]")
+        }
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 4) {
+            if model.savedViews.isEmpty {
+              Text(model.appliedView?.name ?? "All records")
+                .font(.callout.weight(.medium)).padding(.vertical, 5)
+            }
+            ForEach(model.savedViews, id: \.byteExactID) { view in
+              let active = model.appliedView?.byteExactID == view.byteExactID
+              Button {
+                guard let table = model.table, !active else { return }
+                openDestination(NativeDestination(table: table, viewID: view.id))
+              } label: {
+                HStack(spacing: 5) {
+                  Text(view.name).fontWeight(active ? .semibold : .regular)
+                  if active && model.viewModified {
+                    Circle().fill(Color.indigo).frame(width: 5, height: 5)
+                  }
+                }
+                .padding(.horizontal, 9).padding(.vertical, 5)
+                .background(
+                  active ? Color.indigo.opacity(0.14) : .clear, in: .rect(cornerRadius: 5)
+                )
+                .contentShape(.rect)
+              }
+              .buttonStyle(.plain)
+              .disabled(!canFind || view.unavailable != nil)
+              .accessibilityAddTraits(active ? .isSelected : [])
+              .accessibilityValue(active && model.viewModified ? "Modified" : "")
+              .accessibilityIdentifier("saved-view-tab-" + view.id)
+              .help(view.unavailable ?? view.name)
+            }
+          }.font(.callout)
+        }
+        Button {
+          savedViews = true
+        } label: {
+          Label("Manage views", systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
+        }
+        .disabled(!canFind || model.client == nil)
+        .accessibilityIdentifier("saved-views")
+        .help("Manage views")
+        catalogEditorButton.labelStyle(.iconOnly).help("Edit catalog")
+        Button {
+          guard let table = model.table else { return }
+          do {
+            try copyLink(
+              NativeDestination(table: table, viewID: model.appliedView?.id),
+              context: model.editingContext)
+          } catch { model.error = error.localizedDescription }
+        } label: {
+          Label("Copy link", systemImage: "link").labelStyle(.iconOnly)
+        }
+        .disabled(!canFind || !model.canCopyLink || model.table == nil)
+        .accessibilityIdentifier("copy-workspace-link")
+        .help("Copy link")
+        Button(action: showQuickFind) {
+          Label("Find", systemImage: "magnifyingglass").labelStyle(.iconOnly)
+        }
+        .disabled(!canFind).accessibilityIdentifier("quick-find").help("Find")
+      }.controlSize(.small)
+    }
+    private func historyButton(offset: Int, title: String, icon: String, key: KeyEquivalent)
+      -> some View
+    {
+      Button {
+        guard let destination = navigationHistory.destination(offset: offset) else { return }
+        openDestination(destination, historyOffset: offset)
+      } label: {
+        Label(title, systemImage: icon).labelStyle(.iconOnly)
+      }
+      .disabled(!canFind || navigationHistory.destination(offset: offset) == nil)
+      .keyboardShortcut(key, modifiers: .command)
+      .help(title)
+    }
+  #endif
+
   private var records: some View {
     recordContent
       .safeAreaInset(edge: .top, spacing: 0) {
@@ -1563,55 +1662,19 @@ public struct WorkspaceView: View {
       }
       .safeAreaInset(edge: .top, spacing: 0) {
         #if os(macOS)
-          VStack(alignment: .leading, spacing: 8) {
-            if model.isReplica { SyncSummary(model: model) }
+          VStack(alignment: .leading, spacing: 4) {
             if let message = model.partialTableNotice {
               PartialReplicaNotice(model: model, message: message)
-            }
-            if model.isReplica, model.table != nil {
-              Button {
-                guard canFind else { return }
-                tableSearchPresented = false
-                online = model.makeOnlineBrowser()
-              } label: {
-                Label("Browse online", systemImage: "cloud")
-              }.disabled(!canFind).accessibilityIdentifier("browse-online")
             }
             if let reason = model.editingRefusal, model.writeability?.reason?.rule != "not_synced" {
               Text(reason).font(.caption).foregroundStyle(.secondary).lineLimit(3)
                 .accessibilityIdentifier("editing-availability")
             }
-            HStack {
-              Button {
-                savedViews = true
-              } label: {
-                Label("Views", systemImage: "rectangle.stack")
-              }.disabled(editor != nil || model.client == nil)
-                .accessibilityIdentifier("saved-views")
-              catalogEditorButton
-              Spacer()
-              Button {
-                guard let table = model.table else { return }
-                do {
-                  try copyLink(
-                    NativeDestination(table: table, viewID: model.appliedView?.id),
-                    context: model.editingContext)
-                } catch { model.error = error.localizedDescription }
-              } label: {
-                Label("Copy link", systemImage: "link").labelStyle(.iconOnly)
-              }.disabled(!canFind || !model.canCopyLink || model.table == nil)
-                .accessibilityIdentifier("copy-workspace-link")
-              Button(action: showQuickFind) { Label("Find", systemImage: "magnifyingglass") }
-                .disabled(!canFind).accessibilityIdentifier("quick-find")
-            }
-            if let applied = model.appliedView {
-              Text(applied.name + (model.viewModified ? " · Modified" : ""))
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
+            macTableHeader
           }
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal).padding(.vertical, 8)
-          .background(.regularMaterial)
+          .padding(.horizontal).padding(.vertical, 5)
+          .background(Color(nsColor: .windowBackgroundColor))
         #else
           if let applied = model.appliedView {
             Text(applied.name + (model.viewModified ? " · Modified" : ""))
@@ -1668,6 +1731,16 @@ public struct WorkspaceView: View {
         #else
           ToolbarItemGroup(placement: .primaryAction) {
             Menu {
+              if model.isReplica, model.table != nil {
+                Button {
+                  guard canFind else { return }
+                  tableSearchPresented = false
+                  online = model.makeOnlineBrowser()
+                } label: {
+                  Label("Browse online", systemImage: "cloud")
+                }
+                .disabled(!canFind).accessibilityIdentifier("browse-online")
+              }
               Button {
                 settings = true
               } label: {

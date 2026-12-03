@@ -70,7 +70,9 @@
       table.rowHeight = 28
       table.intercellSpacing = NSSize(width: 12, height: 4)
       table.usesAutomaticRowHeights = false
-      table.usesAlternatingRowBackgroundColors = true
+      table.backgroundColor = .textBackgroundColor
+      table.gridStyleMask = .solidHorizontalGridLineMask
+      table.gridColor = .separatorColor.withAlphaComponent(0.35)
       table.allowsColumnReordering = true
       table.allowsColumnResizing = true
       table.columnAutoresizingStyle = .noColumnAutoresizing
@@ -111,6 +113,14 @@
         keyEquivalent: "")
       open.target = context.coordinator
       menu.addItem(open)
+      let copyIDs = NSMenuItem(
+        title: "Copy row IDs", action: #selector(Coordinator.copySelectedRecordIDs(_:)),
+        keyEquivalent: "")
+      copyIDs.target = context.coordinator
+      menu.addItem(copyIDs)
+      table.copySelectionIDs = { [weak coordinator = context.coordinator] in
+        coordinator?.copySelectedRecordIDs() ?? false
+      }
       table.menu = menu
       scroll.documentView = table
       return scroll
@@ -126,7 +136,7 @@
       coordinator.items = gridItems
       let items = coordinator.items
       table.selectionHighlightStyle = editorID == nil ? .regular : .none
-      table.menu?.items.first?.isEnabled = actionsEnabled
+      for item in table.menu?.items ?? [] { item.isEnabled = actionsEnabled }
       table.allowsMultipleSelection = selection != nil
       let identifiers = (selection == nil ? [] : ["selection"]) + items.map(identifier)
       let columnsChanged = table.tableColumns.map { $0.identifier.rawValue } != identifiers
@@ -236,6 +246,8 @@
         outsideClickMonitor = nil
         popover.close()
         popover.contentViewController = nil
+        (table as? RecordTableView)?.inlineEditorAccessibilityView = nil
+        editorHost?.view.removeFromSuperview()
         editorHost = nil
         presentedEditorID = nil
       }
@@ -245,43 +257,67 @@
           closeEditor()
           return
         }
-        let content = MacCellEditor(content: parent.editor())
-        if presentedEditorID == id, let editorHost {
-          editorHost.rootView = content
-          return
-        }
         guard let table, table.window != nil,
           let row = parent.rows.firstIndex(where: { $0.byteExactID == parent.editingRow }),
           let column = items.firstIndex(where: { $0.column?.id == parent.editingColumn })
-        else { return }
+        else {
+          closeEditor()
+          return
+        }
+        let embedded = items[column].column?.field.type == "text"
+        let cell = table.frameOfCell(atColumn: column + columnOffset, row: row)
+        let content = MacCellEditor(content: parent.editor(), embedded: embedded)
+        if presentedEditorID == id, let editorHost {
+          editorHost.rootView = content
+          if embedded { placeEditor(editorHost.view, at: cell) }
+          return
+        }
         closeEditor()
         let host = NSHostingController(rootView: content)
-        host.sizingOptions = [.preferredContentSize]
         editorHost = host
         presentedEditorID = id
-        popover.contentViewController = host
-        popover.behavior = .transient
-        popover.delegate = self
-        // Table ownership keeps the live editor stable through row recycling.
-        popover.show(
-          relativeTo: table.frameOfCell(atColumn: column + columnOffset, row: row), of: table,
-          preferredEdge: .maxY
-        )
+        if embedded {
+          host.sizingOptions = []
+          placeEditor(host.view, at: cell)
+          table.addSubview(host.view, positioned: .above, relativeTo: nil)
+          (table as? RecordTableView)?.inlineEditorAccessibilityView = host.view
+        } else {
+          host.sizingOptions = [.preferredContentSize]
+          popover.contentViewController = host
+          popover.behavior = .transient
+          popover.animates = false
+          popover.delegate = self
+          popover.show(relativeTo: cell, of: table, preferredEdge: .maxY)
+        }
         outsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [
           .leftMouseDown, .rightMouseDown, .otherMouseDown,
         ]) {
           [weak self] event in
-          guard let self, let editorWindow = self.editorHost?.view.window else { return event }
-          // Child windows include native pickers and property-help popovers.
-          var window = event.window
-          while let candidate = window {
-            if candidate === editorWindow { return event }
-            window = candidate.parent
+          guard let self, let editorView = self.editorHost?.view,
+            let editorWindow = editorView.window
+          else { return event }
+          if embedded, event.window === editorWindow {
+            if editorView.bounds.contains(editorView.convert(event.locationInWindow, from: nil)) {
+              return event
+            }
+          } else {
+            // Child windows include native pickers and property-help popovers.
+            var window = event.window
+            while let candidate = window {
+              if candidate === editorWindow { return event }
+              window = candidate.parent
+            }
           }
           self.parent.onDismissEditor()
           return nil  // Dismiss only; the underlying control must not receive this click.
         }
       }
+      private func placeEditor(_ view: NSView, at cell: NSRect) {
+        view.frame = NSRect(
+          x: cell.minX, y: cell.minY, width: cell.width,
+          height: max(cell.height, view.fittingSize.height))
+      }
+
       weak var table: NSTableView?
       var presentHeaderMenu: ((NSMenu, Int) -> Void)?
       /// Measured heights of wrapped cells by row and property.
@@ -485,7 +521,9 @@
         let wraps = field.map { parent.wrapped.contains($0.id) } ?? false
         return MacRecordCell(
           row: item, field: field, isTitle: title,
-          duplicated: title && parent.duplicatedRow == item.byteExactID, wraps: wraps,
+          duplicated: title && parent.duplicatedRow == item.byteExactID,
+          editingText: parent.editingRow == item.byteExactID && parent.editingColumn == field?.id
+            && field?.type == "text", wraps: wraps,
           onWrapHeight: { [weak self, id = item.byteExactID, column = field?.id ?? ""] height in
             self?.resizeWrapped(height, row: id, column: column)
           },
@@ -518,6 +556,20 @@
           parent.rows.indices.contains(table.selectedRow), let duplicate = parent.onDuplicate
         else { return false }
         return duplicate(parent.rows[table.selectedRow])
+      }
+
+      @objc func copySelectedRecordIDs(_ sender: NSMenuItem) {
+        _ = copySelectedRecordIDs()
+      }
+
+      func copySelectedRecordIDs() -> Bool {
+        guard parent.actionsEnabled, parent.editorID == nil, let table else { return false }
+        let ids = table.selectedRowIndexes.compactMap { index in
+          parent.rows.indices.contains(index) ? parent.rows[index].id : nil
+        }
+        guard let text = NativeRecordIDCopy.text(ids) else { return false }
+        CopyDraftButton.copy(text)
+        return true
       }
 
       @objc func openSelectedRecord(_ sender: NSMenuItem) {
@@ -589,8 +641,16 @@
 
   private struct MacCellEditor<Content: View>: View {
     let content: Content
+    let embedded: Bool
+
     var body: some View {
-      content.padding(10).frame(width: 340).fixedSize(horizontal: false, vertical: true)
+      if embedded {
+        content.padding(.horizontal, 3)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+          .background(Color(nsColor: .textBackgroundColor))
+      } else {
+        content.padding(10).frame(width: 340).fixedSize(horizontal: false, vertical: true)
+      }
     }
   }
 
@@ -599,6 +659,7 @@
     let field: CatalogField?
     let isTitle: Bool
     var duplicated = false
+    var editingText = false
     let wraps: Bool
     let onWrapHeight: (CGFloat) -> Void
     let action: CoreRowAction?
@@ -616,7 +677,7 @@
             .buttonStyle(.borderless)
             .disabled(!actionsEnabled || !canRunAction)
             .accessibilityIdentifier("row-action-" + action.id)
-        } else {
+        } else if !editingText {
           HStack(spacing: 6) {
             Group {
               if isTitle {
@@ -663,6 +724,14 @@
   }
 
   final class RecordTableView: NSTableView {
+    weak var inlineEditorAccessibilityView: NSView?
+
+    override func accessibilityChildren() -> [Any]? {
+      let children = super.accessibilityChildren() ?? []
+      guard let inlineEditorAccessibilityView else { return children }
+      return children + NSAccessibility.unignoredChildren(from: [inlineEditorAccessibilityView])
+    }
+
     var didAttach: (() -> Void)?
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
@@ -678,10 +747,20 @@
       guard responder === self, Self.acceptsDuplicate(event) else { return false }
       return duplicateSelection?() ?? false
     }
+    var copySelectionIDs: (() -> Bool)?
     var editSelection: (() -> Void)?
     override func keyDown(with event: NSEvent) {
       if let window, window.isKeyWindow, event.window === window,
         handleDuplicateShortcut(event, responder: window.firstResponder)
+      {
+        return
+      }
+      if let window, window.isKeyWindow, event.window === window, window.firstResponder === self,
+        !event.isARepeat, event.charactersIgnoringModifiers?.lowercased() == "c",
+        event.modifierFlags.intersection([.command, .shift, .control, .option]) == [
+          .command, .shift,
+        ],
+        copySelectionIDs?() == true
       {
         return
       }

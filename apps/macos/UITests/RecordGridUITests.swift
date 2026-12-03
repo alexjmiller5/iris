@@ -15,10 +15,13 @@ final class RecordGridUITests: XCTestCase {
     defer { app.terminate() }
     let grid = app.descendants(matching: .any).matching(identifier: "record-grid").firstMatch
     XCTAssertTrue(grid.waitForExistence(timeout: 15))
-    grid.staticTexts.matching(NSPredicate(format: "value == %@", "A place to start")).firstMatch
-      .click()
+    let title = grid.staticTexts.matching(NSPredicate(format: "value == %@", "A place to start"))
+      .firstMatch
+    let cellFrame = title.frame
+    title.click()
     let field = app.textFields["field-title"]
     XCTAssertTrue(field.waitForExistence(timeout: 5))
+    XCTAssertTrue(cellFrame.intersects(field.frame), "The editor must stay inside the clicked row")
     XCTAssertFalse(app.buttons["inline-done"].exists)
     XCTAssertFalse(app.buttons["inline-open-record"].exists)
     XCTAssertFalse(app.buttons["undo-inline"].exists)

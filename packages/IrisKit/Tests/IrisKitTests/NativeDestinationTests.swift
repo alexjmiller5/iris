@@ -6,6 +6,24 @@ import Testing
 
 @MainActor
 struct NativeDestinationTests {
+  @Test func historyPreservesForwardUntilAnotherDestinationSucceeds() throws {
+    let start = NativeDestination(table: "notes", viewID: "start")
+    let next = NativeDestination(table: "topics", rowID: "topic")
+    let alternative = NativeDestination(table: "notes", viewID: "alternate")
+    var history = NativeNavigationHistory()
+    history.visit(start)
+    history.visit(next)
+    #expect(history.destination(offset: -1) == start)
+    #expect(history.destination(offset: -2) == nil)
+    history.arrive(at: start, offset: -1)
+    #expect(history.destination(offset: 1) == next)
+    history.visit(start)
+    #expect(history.destination(offset: 1) == next)
+    history.visit(alternative)
+    #expect(history.destination(offset: -1) == start)
+    #expect(history.destination(offset: 1) == nil)
+  }
+
   private func catalog() throws -> WorkspaceCatalog {
     try WorkspaceCatalog(CoreCatalog(tables: [["id": .string("notes")]], properties: [], rules: []))
   }

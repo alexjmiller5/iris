@@ -14,7 +14,8 @@ struct NativeDestination: Codable, Hashable, Sendable {
   }
 
   var identity: [Data?] {
-    [Data(table.utf8), viewID.map { Data($0.utf8) }, rowID.map { Data($0.utf8) }] + (state.map { [Data($0.utf8)] } ?? [])
+    [Data(table.utf8), viewID.map { Data($0.utf8) }, rowID.map { Data($0.utf8) }]
+      + (state.map { [Data($0.utf8)] } ?? [])
   }
 
   static func == (lhs: Self, rhs: Self) -> Bool { lhs.identity == rhs.identity }
@@ -52,7 +53,8 @@ struct NativeDestinationResolver {
   private let catalog: () async throws -> WorkspaceCatalog
   private let listViews: (String) async throws -> CoreSavedViewList
   private let preferred: ((String) async throws -> CoreViewDefault)?
-  private let resolveDefinition: ((String, WorkspaceRecord) async throws -> CoreResolvedViewDefinition)?
+  private let resolveDefinition:
+    ((String, WorkspaceRecord) async throws -> CoreResolvedViewDefinition)?
   private let rows: (CoreView) async throws -> [WorkspaceRow]
 
   init(workspace: NativeWorkspace) {
@@ -109,7 +111,9 @@ struct NativeDestinationResolver {
         view = found
       }
       var defaultNotice: String?
-      if destination.viewID == nil, destination.rowID == nil, destination.state == nil, let preferred {
+      if destination.viewID == nil, destination.rowID == nil, destination.state == nil,
+        let preferred
+      {
         let selection = try await preferred(destination.table)
         try checkCurrent()
         view = selection.view
@@ -119,9 +123,12 @@ struct NativeDestinationResolver {
       if let state = destination.state {
         var definition = try NativeDeepLink.viewState(state)
         if let actions = view?.definition?.actions {
-          definition["actions"] = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(actions))
+          definition["actions"] = try JSONDecoder().decode(
+            JSONValue.self, from: JSONEncoder().encode(actions))
         }
-        guard let resolveDefinition else { throw WorkspaceError(message: "View settings are unavailable.", violations: []) }
+        guard let resolveDefinition else {
+          throw WorkspaceError(message: "View settings are unavailable.", violations: [])
+        }
         transient = try await resolveDefinition(destination.table, definition).definition
         try checkCurrent()
       }
@@ -151,5 +158,29 @@ struct NativeDestinationResolver {
       try checkCurrent()
       throw error
     }
+  }
+}
+
+/// Window-local visits. Only a successfully resolved destination moves the cursor.
+struct NativeNavigationHistory {
+  private var visits: [NativeDestination] = []
+  private var index = -1
+
+  var isEmpty: Bool { visits.isEmpty }
+
+  func destination(offset: Int) -> NativeDestination? {
+    let target = index + offset
+    return visits.indices.contains(target) ? visits[target] : nil
+  }
+
+  mutating func visit(_ destination: NativeDestination) {
+    guard self.destination(offset: 0) != destination else { return }
+    visits = Array((visits.prefix(index + 1) + [destination]).suffix(100))
+    index = visits.count - 1
+  }
+
+  mutating func arrive(at destination: NativeDestination, offset: Int) {
+    guard self.destination(offset: offset) == destination else { return }
+    index += offset
   }
 }

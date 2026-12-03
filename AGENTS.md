@@ -862,6 +862,8 @@ menu retain the full editor. Column header menus sort (saved like the Sort popov
 or add a property's filter chip and open its editor, or toggle Wrap text.
 Keep active drafts mounted through catalog/row refreshes. The Mac table owns the
 editor popover independently of recycled cells; editing does not expand the row.
+The Mac cell popover appears without animation. The Mac grid does not list
+recovery journals; the ordinary record or creation editor reads its own journal.
 Inline reference pickers use their own search field. Navigation search and toolbar
 items belong to the full record picker; publishing them from an AppKit table
 popover can cause AppKit to throw during toolbar layout. Disable workspace replacement and
