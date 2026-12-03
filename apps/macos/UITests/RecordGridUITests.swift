@@ -7,13 +7,19 @@ final class RecordGridUITests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
     app.launchEnvironment["IRIS_TEST_APPEARANCE"] = "dark"
+    let profile = FileManager.default.temporaryDirectory.appendingPathComponent(
+      "iris-ui-" + UUID().uuidString.lowercased())
+    app.launchEnvironment["IRIS_UI_TEST_PROFILE_ROOT"] = profile.path
     app.launch()
     app.activate()
     if !app.windows.firstMatch.waitForExistence(timeout: 2) {
       app.menuBars.menuBarItems["File"].click()
       app.menuItems["New Window"].click()
     }
-    defer { app.terminate() }
+    defer {
+      app.terminate()
+      try? FileManager.default.removeItem(at: profile)
+    }
     let grid = app.descendants(matching: .any).matching(identifier: "record-grid").firstMatch
     XCTAssertTrue(grid.waitForExistence(timeout: 15))
     let title = grid.staticTexts.matching(NSPredicate(format: "value == %@", "A place to start"))

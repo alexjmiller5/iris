@@ -78,7 +78,7 @@
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-      let scroll = NSScrollView()
+      let scroll = RecordGridScrollView()
       scroll.hasVerticalScroller = true
       scroll.hasHorizontalScroller = true
       scroll.autohidesScrollers = true
@@ -312,7 +312,7 @@
         outsideClickMonitor = nil
         popover.close()
         popover.contentViewController = nil
-        (table as? RecordTableView)?.inlineEditorAccessibilityView = nil
+        (table?.enclosingScrollView as? RecordGridScrollView)?.inlineEditor = nil
         editorHost?.view.removeFromSuperview()
         editorHost = nil
         presentedEditorID = nil
@@ -336,10 +336,7 @@
         if presentedEditorID == id, let editorHost {
           editorHost.rootView = content
           if embedded {
-            placeEditor(editorHost.view, at: cell)
-            if editorHost.view.superview !== table {
-              table.addSubview(editorHost.view, positioned: .above, relativeTo: nil)
-            }
+            placeEditor(editorHost.view, at: cell, in: table)
           }
           return
         }
@@ -350,9 +347,7 @@
         if embedded {
           host.sizingOptions = []
           host.view.setAccessibilityIdentifier("mac-inline-cell-editor")
-          placeEditor(host.view, at: cell)
-          table.addSubview(host.view, positioned: .above, relativeTo: nil)
-          (table as? RecordTableView)?.inlineEditorAccessibilityView = host.view
+          placeEditor(host.view, at: cell, in: table)
         } else {
           host.sizingOptions = [.preferredContentSize]
           popover.contentViewController = host
@@ -386,10 +381,18 @@
           return nil  // Dismiss only; the underlying control must not receive this click.
         }
       }
-      private func placeEditor(_ view: NSView, at cell: NSRect) {
+      private func placeEditor(_ view: NSView, at cell: NSRect, in table: NSTableView) {
+        guard let scroll = table.enclosingScrollView as? RecordGridScrollView else { return }
+        let clip = scroll.contentView
+        let rect = clip.convert(cell, from: table)
         view.frame = NSRect(
-          x: cell.minX, y: cell.minY, width: cell.width,
-          height: max(cell.height, view.fittingSize.height))
+          x: rect.minX, y: rect.minY, width: rect.width,
+          height: max(rect.height, view.fittingSize.height))
+        if view.superview !== clip {
+          clip.addSubview(view, positioned: .above, relativeTo: table)
+          view.setAccessibilityParent(scroll)
+          scroll.inlineEditor = view
+        }
       }
 
       weak var table: NSTableView?
@@ -850,15 +853,19 @@
     }
   }
 
-  final class RecordTableView: NSTableView {
-    weak var inlineEditorAccessibilityView: NSView?
+  /// The inline editor is a sibling of the table so the table's specialized
+  /// accessibility model cannot omit its field from the window's UI hierarchy.
+  final class RecordGridScrollView: NSScrollView {
+    weak var inlineEditor: NSView?
 
     override func accessibilityChildren() -> [Any]? {
       let children = super.accessibilityChildren() ?? []
-      guard let inlineEditorAccessibilityView else { return children }
-      return children + NSAccessibility.unignoredChildren(from: [inlineEditorAccessibilityView])
+      guard let inlineEditor else { return children }
+      return children + NSAccessibility.unignoredChildren(from: [inlineEditor])
     }
+  }
 
+  final class RecordTableView: NSTableView {
     var didAttach: (() -> Void)?
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()

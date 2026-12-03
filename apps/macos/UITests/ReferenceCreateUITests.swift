@@ -24,8 +24,7 @@ final class ReferenceCreateUITests: XCTestCase {
     }
     defer { app.terminate() }
     // The clean runner can retain the preceding test's synthetic file selection.
-    let previous = app.buttons["Close workspace"]
-    if previous.waitForExistence(timeout: 3) { previous.click() }
+    workspaceMenuItem("Close workspace", in: app)?.click()
     // Never replace the app's local replica: open the external fixture file.
     let open = app.buttons["Open a local database…"]
     XCTAssertTrue(open.waitForExistence(timeout: 10))

@@ -16,7 +16,7 @@ final class BackupUITests: XCTestCase {
     continueAfterFailure = false
     let app = launch(["--demo"])
     defer { app.terminate() }
-    openBackup(app)
+    try openBackup(app)
     XCTAssertFalse(app.buttons["backup-copy-replica"].exists, "The sample has no file to copy")
     capture(app, "mac-backup-sample")
 
@@ -61,12 +61,12 @@ final class BackupUITests: XCTestCase {
     let app = launch(["--demo"])
     defer { app.terminate() }
     // The supported external-file picker on the welcome screen; never the app's own replica.
-    click(app.buttons["Close workspace"])
+    try XCTUnwrap(workspaceMenuItem("Close workspace", in: app)).click()
     click(app.buttons["Open a local database…"])
     XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
     goTo(app, database)
     confirmPanel(app)
-    openBackup(app)
+    try openBackup(app)
     let path = app.descendants(matching: .any)["backup-shared-path"].firstMatch
     XCTAssertTrue(path.waitForExistence(timeout: 10), app.debugDescription)
     XCTAssertFalse(app.buttons["backup-copy-replica"].exists)
@@ -86,9 +86,9 @@ final class BackupUITests: XCTestCase {
     return app
   }
 
-  /// On the Mac, Hub connection sits in the sidebar's bottom bar beside the sync pill.
-  private func openBackup(_ app: XCUIApplication) {
-    click(app.buttons["Hub connection"])
+  /// On the Mac, Hub connection is in the workspace toolbar menu.
+  private func openBackup(_ app: XCUIApplication) throws {
+    try XCTUnwrap(workspaceMenuItem("Hub connection", in: app)).click()
     click(app.descendants(matching: .any)["backup-settings"].firstMatch)
     XCTAssertTrue(app.buttons["backup-export-sql"].waitForExistence(timeout: 10))
   }
@@ -124,7 +124,11 @@ final class BackupUITests: XCTestCase {
     for _ in 0..<3 where !location.waitForNonExistence(timeout: 2) {
       let go = app.sheets.buttons.matching(NSPredicate(format: "title == 'Go' OR label == 'Go'"))
         .firstMatch
-      if go.exists, go.isHittable { go.click() } else { location.typeKey(.return, modifierFlags: []) }
+      if go.exists, go.isHittable {
+        go.click()
+      } else {
+        location.typeKey(.return, modifierFlags: [])
+      }
     }
   }
 

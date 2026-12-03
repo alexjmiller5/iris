@@ -877,8 +877,10 @@ on selection or click-away, without Done, Undo or Open record controls. An outsi
 click only saves and dismisses; it never activates the control underneath. The explicit open action and row
 menu retain the full editor. Column header menus sort (saved like the Sort popover)
 or add a property's filter chip and open its editor, or toggle Wrap text.
-Keep active drafts mounted through catalog/row refreshes. The Mac table owns the
-editor popover independently of recycled cells; editing does not expand the row.
+Keep active drafts mounted through catalog/row refreshes. The Mac grid owns the
+editor independently of recycled cells; editing does not expand the row.
+The inline text host scrolls alongside the table and appears separately in the
+scroll view's accessibility tree. A native table can omit its own overlay from that tree.
 The Mac cell popover appears without animation. The Mac grid does not list
 recovery journals; the ordinary record or creation editor reads its own journal.
 Inline reference pickers use their own search field. Navigation search and toolbar

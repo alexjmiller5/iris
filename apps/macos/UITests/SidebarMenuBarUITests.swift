@@ -7,6 +7,7 @@ final class SidebarMenuBarUITests: XCTestCase {
   func testCommandKFindsRecordsWithTheSidebarHidden() throws {
     continueAfterFailure = false
     let app = XCUIApplication()
+    app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
     app.launch()
     defer { app.terminate() }
     XCTAssertTrue(app.buttons["new-record"].waitForExistence(timeout: 15))
@@ -40,6 +41,7 @@ final class SidebarMenuBarUITests: XCTestCase {
   func testCommandBackslashTogglesPersistedSidebarAndMenuBarItemOpensQuickFind() throws {
     continueAfterFailure = false
     var app = XCUIApplication()
+    app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
     app.launch()
     defer { app.terminate() }
     let pill = app.buttons["workspace-status"]
@@ -51,7 +53,8 @@ final class SidebarMenuBarUITests: XCTestCase {
     XCTAssertTrue(wait(notes, visible: true))
     XCTAssertFalse(app.buttons["quick-find-sidebar"].exists)
     XCTAssertLessThanOrEqual(notes.frame.height, 36)
-    XCTAssertTrue(app.buttons["sidebar-table-related_views"].label.contains("related views"))
+    XCTAssertTrue(
+      app.buttons["sidebar-table-related_view_defaults"].label.contains("related view defaults"))
     // The background search index may still be catching up right after launch.
     let localOnly = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "label == 'Local only'"), object: pill)
@@ -70,6 +73,7 @@ final class SidebarMenuBarUITests: XCTestCase {
     XCTAssertTrue(wait(pill, visible: false))
     app.terminate()
     app = XCUIApplication()
+    app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
     app.launch()
     XCTAssertTrue(app.buttons["new-record"].waitForExistence(timeout: 15))
     XCTAssertTrue(

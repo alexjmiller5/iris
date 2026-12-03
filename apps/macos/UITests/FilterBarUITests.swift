@@ -18,8 +18,7 @@ final class FilterBarUITests: XCTestCase {
     defer { app.terminate() }
     window(app)
     // The clean runner can retain the preceding test's synthetic file selection.
-    let previous = app.buttons["Close workspace"]
-    if previous.waitForExistence(timeout: 3) { previous.click() }
+    workspaceMenuItem("Close workspace", in: app)?.click()
     let open = app.buttons["Open a local database…"]
     XCTAssertTrue(open.waitForExistence(timeout: 10))
     open.click()
@@ -85,7 +84,7 @@ final class FilterBarUITests: XCTestCase {
     XCTAssertFalse(app.buttons["sort-chip"].exists)
     XCTAssertTrue(app.staticTexts["No records"].waitForExistence(timeout: 5))
     capture(app, "mac-6-relaunch-saved-filter")
-    app.buttons["Close workspace"].click()
+    try XCTUnwrap(workspaceMenuItem("Close workspace", in: app)).click()
   }
 
   private func window(_ app: XCUIApplication) {
