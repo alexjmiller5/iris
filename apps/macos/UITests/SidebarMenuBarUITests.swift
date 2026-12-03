@@ -8,7 +8,7 @@ final class SidebarMenuBarUITests: XCTestCase {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
-    app.launch()
+    launchWindow(app)
     defer { app.terminate() }
     XCTAssertTrue(app.buttons["new-record"].waitForExistence(timeout: 15))
     let sidebar = app.buttons["sidebar-table-notes"]
@@ -17,7 +17,7 @@ final class SidebarMenuBarUITests: XCTestCase {
     app.typeKey("\\", modifierFlags: .command)
     XCTAssertTrue(wait(sidebar, visible: false))
     app.terminate()
-    app.launch()
+    launchWindow(app)
     XCTAssertTrue(app.buttons["new-record"].waitForExistence(timeout: 15))
     XCTAssertTrue(wait(sidebar, visible: false), "Start with the persisted hidden sidebar")
 
@@ -42,7 +42,7 @@ final class SidebarMenuBarUITests: XCTestCase {
     continueAfterFailure = false
     var app = XCUIApplication()
     app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
-    app.launch()
+    launchWindow(app)
     defer { app.terminate() }
     let pill = app.buttons["workspace-status"]
     XCTAssertTrue(app.buttons["new-record"].waitForExistence(timeout: 15))
@@ -80,7 +80,7 @@ final class SidebarMenuBarUITests: XCTestCase {
     app.terminate()
     app = XCUIApplication()
     app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
-    app.launch()
+    launchWindow(app)
     XCTAssertTrue(app.buttons["new-record"].waitForExistence(timeout: 15))
     XCTAssertTrue(
       wait(app.buttons["workspace-status"], visible: false), "The hidden sidebar persists")
@@ -99,6 +99,16 @@ final class SidebarMenuBarUITests: XCTestCase {
       app.textFields["quick-find-query"].waitForExistence(timeout: 10),
       "Quick Find from the menu bar opens in the window")
     app.typeKey(.escape, modifierFlags: [])
+  }
+
+  private func launchWindow(_ app: XCUIApplication) {
+    app.launch()
+    app.activate()
+    if !app.windows.firstMatch.waitForExistence(timeout: 3) {
+      app.menuBars.menuBarItems["File"].click()
+      app.menuItems["New Window"].click()
+    }
+    XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
   }
 
   /// A collapsed column may keep its views offscreen; hit-testing is what users see.
