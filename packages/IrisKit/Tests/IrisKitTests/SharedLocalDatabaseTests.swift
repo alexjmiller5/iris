@@ -1,5 +1,6 @@
 #if os(macOS)
   import AppKit
+  import GRDB
   import Foundation
   import JavaScriptCore
   import SwiftUI
@@ -72,6 +73,44 @@
         return value
       }
       return String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    @Test func appOwnedSaveCommitsWhileAnotherConnectionReads() async throws {
+      let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: root) }
+      let file = root.appendingPathComponent("local.sqlite")
+      let seed = try await NativeWorkspace(path: file.path)
+      try await seed.createSample()
+      try await seed.close()
+
+      let model = WorkspaceModel(
+        localURL: { file }, credentialStore: MemoryHubCredentials(nil))
+      await model.open()
+      await model.searchIndexSettled()
+      let original = try #require(model.rows.first?.record)
+      let context = try #require(model.editingContext)
+
+      var configuration = Configuration()
+      configuration.allowsUnsafeTransactions = true
+      let reader = try DatabaseQueue(path: file.path, configuration: configuration)
+      let previousTitle = try await reader.writeWithoutTransaction { db in
+        try db.beginTransaction(.deferred)
+        return try String.fetchOne(db, sql: "SELECT title FROM notes")
+      }
+      defer { try? reader.writeWithoutTransaction { try $0.rollback() } }
+
+      _ = try await model.save(
+        ["id": original["id"]!, "title": .string("Saved during an independent read")],
+        original: original, context: context)
+      #expect(
+        try await reader.unsafeRead { try String.fetchOne($0, sql: "SELECT title FROM notes") }
+          == previousTitle)
+      try await reader.writeWithoutTransaction { try $0.commit() }
+      #expect(
+        try await reader.read { try String.fetchOne($0, sql: "SELECT title FROM notes") }
+          == "Saved during an independent read")
+      await model.close()
     }
 
     @Test func separateProcessWriteLetsAnAdmittedUITransactionFinish() async throws {

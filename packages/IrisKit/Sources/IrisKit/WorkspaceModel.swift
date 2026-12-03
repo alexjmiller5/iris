@@ -1888,7 +1888,11 @@ final class WorkspaceModel {
         : NativeRecentsStore(
           root: try resolveLocalURL().deletingLastPathComponent(),
           workspace: URL(fileURLWithPath: path))
-      let workspace = try await NativeWorkspace(path: path)
+      #if os(macOS)
+        let workspace = try await NativeWorkspace(path: path, preferWAL: !demo && url == nil)
+      #else
+        let workspace = try await NativeWorkspace(path: path)
+      #endif
       do {
         localObserver = demo ? nil : try LocalDatabaseObserver(path: path)
         if seed { try await workspace.createSample() }

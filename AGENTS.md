@@ -1196,6 +1196,11 @@ height is a `@ScaledMetric`.
 
 ## Shared local Mac workspace
 
+Iris-owned local Mac databases prefer WAL so an independent read snapshot
+cannot block a record commit. Journal preparation runs through the file gate.
+If a concurrent connection holds the file during conversion, reopen later to
+retry. Explicitly selected databases keep their current journal policy.
+
 An explicitly opened database is remembered in a private security-scoped bookmark.
 Reopening a missing selection fails visibly rather than creating a replacement or
 falling back to a different replica. The supported Soma CLI file contract shares

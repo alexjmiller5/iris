@@ -194,7 +194,11 @@ public final class NativeWorkspace {
     try self.init(path: path, runtime: IrisCoreRuntime())
   }
 
-  init(path: String, runtime: IrisCoreRuntime) throws {
+  convenience init(path: String, preferWAL: Bool) throws {
+    try self.init(path: path, runtime: IrisCoreRuntime(), preferWAL: preferWAL)
+  }
+
+  init(path: String, runtime: IrisCoreRuntime, preferWAL: Bool = false) throws {
     guard
       runtime.context.objectForKeyedSubscript("IrisNative")?.forProperty("contractHash")?.toString()
         == CoreContract.hash
@@ -202,7 +206,7 @@ public final class NativeWorkspace {
       throw WorkspaceError(
         message: "Core contract does not match the bundled runtime.", violations: [])
     }
-    let opened = try WorkspaceFileGate.open(path)
+    let opened = try WorkspaceFileGate.open(path, preferWAL: preferWAL)
     self.path = opened.gate.path
     self.runtime = runtime
     database = opened.database
@@ -1205,7 +1209,9 @@ private final class WorkspaceFileGate {
 
   private init(path: String) { self.path = path }
 
-  static func open(_ path: String) throws -> (gate: WorkspaceFileGate, database: SQLiteBridge) {
+  static func open(_ path: String, preferWAL: Bool) throws -> (
+    gate: WorkspaceFileGate, database: SQLiteBridge
+  ) {
     if path.isEmpty || path == ":memory:" {
       return (
         WorkspaceFileGate(path: path), try SQLiteBridge(path: path, deferredPreparation: true)
@@ -1221,9 +1227,13 @@ private final class WorkspaceFileGate {
           message: "The workspace file moved or changed. Close its other windows and reopen it.",
           violations: [])
       }
-      return (existing, try SQLiteBridge(path: existing.path, deferredPreparation: true))
+      return (
+        existing,
+        try SQLiteBridge(path: existing.path, deferredPreparation: true, preferWAL: preferWAL)
+      )
     }
-    let database = try SQLiteBridge(path: canonical, deferredPreparation: true)
+    let database = try SQLiteBridge(
+      path: canonical, deferredPreparation: true, preferWAL: preferWAL)
     let key = try identity(canonical)
     files = files.filter { $0.value.value != nil }
     let gate = WorkspaceFileGate(path: canonical)

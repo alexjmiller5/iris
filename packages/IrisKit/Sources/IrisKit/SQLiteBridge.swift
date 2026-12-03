@@ -7,6 +7,7 @@ import JavaScriptCore
 @IrisCoreActor
 public final class SQLiteBridge {
   private let database: DatabaseQueue
+  private let preferWAL: Bool
   private var prepared = false
   /// Aggregate execution/encoding duration only; never receives SQL or parameters.
   var onExecution: ((Double) -> Void)?
@@ -84,7 +85,8 @@ public final class SQLiteBridge {
     try self.init(path: path, deferredPreparation: false)
   }
 
-  init(path: String, deferredPreparation: Bool) throws {
+  init(path: String, deferredPreparation: Bool, preferWAL: Bool = false) throws {
+    self.preferWAL = preferWAL
     var configuration = Configuration()
     configuration.allowsUnsafeTransactions = true
     configuration.prepareDatabase { db in
@@ -99,6 +101,18 @@ public final class SQLiteBridge {
   // NativeWorkspace admits this write through the same file gate as normal work.
   func prepareForRequests() throws {
     guard !prepared else { return }
+    if preferWAL {
+      do {
+        try database.writeWithoutTransaction { db in
+          try db.execute(sql: "PRAGMA journal_mode = WAL")
+        }
+      } catch let error as DatabaseError
+        where error.resultCode == .SQLITE_BUSY || error.resultCode == .SQLITE_LOCKED
+      {
+        // A reader can temporarily prevent conversion of an existing database.
+        // Keep it openable and try again on the next open.
+      }
+    }
     try database.write { db in try Self.repairLegacyTimestampRenames(db) }
     prepared = true
   }
