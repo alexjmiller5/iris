@@ -5,6 +5,33 @@ import XCTest
 /// Key events go through the window server, so Cmd+K and Return are real input.
 @MainActor
 final class MacNavigationUITests: XCTestCase {
+  func testQuickFindArrowsMoveSelectionWhileSearchFieldHasFocus() {
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
+    app.launch()
+    app.activate()
+    defer { app.terminate() }
+    if !app.windows.firstMatch.waitForExistence(timeout: 2) {
+      app.typeKey("n", modifierFlags: .command)
+    }
+    XCTAssertTrue(app.buttons["quick-find"].waitForExistence(timeout: 15))
+    app.typeKey("k", modifierFlags: .command)
+    let query = app.textFields["quick-find-query"]
+    XCTAssertTrue(query.waitForExistence(timeout: 5))
+    query.typeText("notes")
+    let table = app.descendants(matching: .any)["quick-find-table-notes"].firstMatch
+    let selected = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND selected == true", "quick-find-"))
+      .firstMatch
+    XCTAssertTrue(table.waitForExistence(timeout: 5))
+    XCTAssertTrue(selected.waitForExistence(timeout: 5))
+    let initiallySelected = selected.identifier
+    app.typeKey(.downArrow, modifierFlags: [])
+    XCTAssertNotEqual(selected.identifier, initiallySelected)
+    app.typeKey(.upArrow, modifierFlags: [])
+    XCTAssertEqual(selected.identifier, initiallySelected)
+  }
+
   func testCommandKReturnAndReceivedLinkStayInTheOpenWindow() throws {
     try XCTSkipIf(
       ProcessInfo.processInfo.environment["IRIS_TEST_MAC_LOCAL"] != "1",

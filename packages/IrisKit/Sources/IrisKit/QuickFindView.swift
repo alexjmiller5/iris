@@ -92,11 +92,18 @@ private struct QuickFindQuery: View {
             await model.activateSelection(commit: onOpen)
           }
         }
-        .onKeyPress(keys: [.upArrow, .downArrow]) { press in
-          guard press.modifiers.isEmpty else { return .ignored }
-          model.moveSelection(press.key == .upArrow ? -1 : 1)
-          return .handled
-        }
+        #if os(macOS)
+          .background {
+            QuickFindArrowKeys(enabled: focused, move: model.moveSelection)
+            .frame(width: 0, height: 0)
+          }
+        #else
+          .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+            guard press.modifiers.isEmpty else { return .ignored }
+            model.moveSelection(press.key == .upArrow ? -1 : 1)
+            return .handled
+          }
+        #endif
       // At accessibility sizes the notes follow the results (QuickFindNotes) so the
       // results keep their room above the keyboard.
       if !textSize.isAccessibilitySize {
@@ -107,6 +114,52 @@ private struct QuickFindQuery: View {
     .task { focused = true }
   }
 }
+
+#if os(macOS)
+  private struct QuickFindArrowKeys: NSViewRepresentable {
+    let enabled: Bool
+    let move: (Int) -> Void
+
+    func makeNSView(context: Context) -> KeyView { KeyView() }
+
+    func updateNSView(_ view: KeyView, context: Context) {
+      view.move = enabled ? move : nil
+    }
+
+    static func dismantleNSView(_ view: KeyView, coordinator: ()) { view.stop() }
+
+    final class KeyView: NSView {
+      var move: ((Int) -> Void)?
+      private var monitor: Any?
+
+      override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        stop()
+        guard window != nil else { return }
+        // The AppKit field editor handles vertical arrows before SwiftUI's onKeyPress.
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+          guard let self, let window = self.window, window.isKeyWindow,
+            event.window === window, let move = self.move,
+            let text = window.firstResponder as? NSTextView, text.isFieldEditor,
+            !text.hasMarkedText(),
+            event.modifierFlags.intersection([.shift, .control, .option, .command]).isEmpty
+          else { return event }
+          switch event.specialKey {
+          case .upArrow: move(-1)
+          case .downArrow: move(1)
+          default: return event
+          }
+          return nil
+        }
+      }
+
+      func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+      }
+    }
+  }
+#endif
 
 private struct QuickFindNotes: View {
   let incomplete: Bool

@@ -405,6 +405,7 @@
         if !ids.insert(id).inserted { ids.remove(id) }
         selection.wrappedValue = ids
         restoreSelection()
+        if let table { table.window?.makeFirstResponder(table) }
       }
       init(_ parent: MacRecordTable) {
         self.parent = parent
