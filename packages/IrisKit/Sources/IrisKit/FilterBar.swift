@@ -594,18 +594,22 @@ private struct OptionFilterGroupEditor: View {
 
   private var operation: CoreFilterOp { group.filters.first?.operation ?? .eq }
   private var selected: [String] { group.filters.map(\.value).filter { !$0.isEmpty } }
-  private var operations: [CoreFilterOp] { field.type == "select" ? [.eq, .ne] : [.contains] }
-
   var body: some View {
     Form {
-      if operations.count > 1 {
+      if field.type == "multi_select" {
+        Picker("Match", selection: $group.match) {
+          Text("Any selected").tag("any")
+          Text("All selected").tag("all")
+        }
+        .accessibilityIdentifier("filter-option-match")
+      } else {
         Picker(
           "Condition",
           selection: Binding(
             get: { operation }, set: { group.setOptions(selected, column: field.id, operation: $0) }
           )
         ) {
-          ForEach(operations, id: \.self) { Text($0.label).tag($0) }
+          ForEach([CoreFilterOp.eq, .ne], id: \.self) { Text($0.label).tag($0) }
         }
         .accessibilityIdentifier("filter-operation")
       }
@@ -635,7 +639,9 @@ private struct OptionFilterGroupEditor: View {
         }
         if choices.isEmpty { Text("No options").foregroundStyle(.secondary) }
       } footer: {
-        Text(operation == .ne ? "Exclude every selected option." : "Match any selected option.")
+        if field.type == "select" {
+          Text(operation == .ne ? "Exclude every selected option." : "Match any selected option.")
+        }
       }
       Section {
         Button("Advanced rules", action: showRules)

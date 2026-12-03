@@ -66,6 +66,23 @@ struct FilterBarTests {
     await model.close()
   }
 
+  @Test func multiselectContainsAllStaysInTheOptionPickerAfterChangingValues() throws {
+    let column = CatalogField(property: ["col": .string("tags"), "type": .string("multi_select")])
+    let saved = CoreFilterGroup(
+      match: "all",
+      filters: [
+        CoreFilter(column: "tags", op: .contains, value: .string("One")),
+        CoreFilter(column: "tags", op: .contains, value: .string("Two")),
+      ])
+    var restored = WorkspaceFilterGroup(saved, fields: [column])
+    #expect(restored.optionField(fields: [column])?.id == "tags")
+    restored.setOptions(["One", "Three"], column: "tags", operation: .contains)
+    let updated = try restored.core(fields: [column])
+    #expect(updated.match == "all")
+    #expect(updated.filters.map(\.value) == [.string("One"), .string("Three")])
+    #expect(restored.optionField(fields: [column])?.id == "tags")
+  }
+
   @Test func chipsApplyImmediatelyAndIncompleteChipsNeitherFilterNorSave() async throws {
     let model = WorkspaceModel()
     await model.open(demo: true)
