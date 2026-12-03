@@ -2041,15 +2041,22 @@ final class WorkspaceModel {
         groups: definition.groups,
         calendar: hasRelativeFilters
           ? try calendarContext(timeZone: viewTimeZone, dayStartMinutes: viewDayStartMinutes) : nil)
-      // Core reads at most 200 rows at a time, so a kept refresh can take a few reads.
       var result: [WorkspaceRow] = []
-      repeat {
-        view.offset = (append ? rows.count : 0) + result.count
-        view.limit = min(200, limit - result.count)
-        let page = try await client.rows(view: view)
-        result += page
-        if page.count < view.limit ?? 0 { break }
-      } while result.count < limit
+      #if os(macOS)
+        if !append, let exact = MacTableSearch.exactLookup(for: view) {
+          result = try await client.rows(view: exact)
+        }
+      #endif
+      if result.isEmpty {
+        // Core reads at most 200 rows at a time, so a kept refresh can take a few reads.
+        repeat {
+          view.offset = (append ? rows.count : 0) + result.count
+          view.limit = min(200, limit - result.count)
+          let page = try await client.rows(view: view)
+          result += page
+          if page.count < view.limit ?? 0 { break }
+        } while result.count < limit
+      }
       try Task.checkCancellation()
       guard request == revision, self.client === client, query == queryKey else { return }
       error = nil
