@@ -2,6 +2,22 @@
   import AppKit
   import SwiftUI
 
+  enum MacWorkspacePalette {
+    static let canvas = adaptive(light: (252, 251, 255), dark: (20, 21, 31))
+    static let controls = adaptive(light: (245, 243, 252), dark: (30, 29, 44))
+    static let accent = adaptive(light: (80, 62, 171), dark: (187, 172, 255))
+
+    private static func adaptive(light: (Int, Int, Int), dark: (Int, Int, Int)) -> NSColor {
+      NSColor(name: nil) { appearance in
+        let darkMode = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let (red, green, blue) = darkMode ? dark : light
+        return NSColor(
+          srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255,
+          blue: CGFloat(blue) / 255, alpha: 1)
+      }
+    }
+  }
+
   /// AppKit owns cell clicks and header menus. SwiftUI retains the shared
   /// field controls, validation, and recovery draft inside the selected cell.
   struct MacRecordTable<Editor: View>: NSViewRepresentable {
@@ -71,7 +87,7 @@
       table.rowHeight = 28
       table.intercellSpacing = NSSize(width: 12, height: 4)
       table.usesAutomaticRowHeights = false
-      table.backgroundColor = .textBackgroundColor
+      table.backgroundColor = MacWorkspacePalette.canvas
       table.gridStyleMask = .solidHorizontalGridLineMask
       table.gridColor = .separatorColor.withAlphaComponent(0.35)
       table.allowsColumnReordering = true
@@ -697,7 +713,7 @@
       if embedded {
         content.padding(.horizontal, 3)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-          .background(Color(nsColor: .textBackgroundColor))
+          .background(Color(nsColor: MacWorkspacePalette.canvas))
       } else {
         content.padding(10).frame(width: 340).fixedSize(horizontal: false, vertical: true)
       }

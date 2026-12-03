@@ -39,11 +39,34 @@ struct IrisApp: App {
         #else
           WorkspaceView(demo: demo)
         #endif
-      }.frame(minWidth: 760, minHeight: 560)
+      }
+      .frame(minWidth: 760, minHeight: 560)
+      .background(InitialWorkspaceFrame().frame(width: 0, height: 0))
     }
     .defaultSize(width: 1000, height: 720)
     .commands { WorkspaceCommands() }
     .defaultAppStorage(scenePreferences)
     IrisMenuBar().defaultAppStorage(scenePreferences)
+  }
+}
+
+private struct InitialWorkspaceFrame: NSViewRepresentable {
+  func makeNSView(context: Context) -> WorkspaceFrameView { WorkspaceFrameView() }
+  func updateNSView(_ view: WorkspaceFrameView, context: Context) {}
+}
+
+private final class WorkspaceFrameView: NSView {
+  private weak var placedWindow: NSWindow?
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    guard let window, placedWindow !== window else { return }
+    placedWindow = window
+    DispatchQueue.main.async { [weak self, weak window] in
+      guard let self, let window, self.window === window, !window.styleMask.contains(.fullScreen),
+        let usable = (window.screen ?? NSScreen.main)?.visibleFrame
+      else { return }
+      window.setFrame(usable, display: true)
+    }
   }
 }

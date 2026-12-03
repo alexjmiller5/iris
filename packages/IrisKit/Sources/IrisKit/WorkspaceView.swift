@@ -1609,12 +1609,14 @@ public struct WorkspaceView: View {
                 HStack(spacing: 5) {
                   Text(view.name).fontWeight(active ? .semibold : .regular)
                   if active && model.viewModified {
-                    Circle().fill(Color.indigo).frame(width: 5, height: 5)
+                    Circle().fill(Color(nsColor: MacWorkspacePalette.accent)).frame(
+                      width: 5, height: 5)
                   }
                 }
                 .padding(.horizontal, 9).padding(.vertical, 5)
                 .background(
-                  active ? Color.indigo.opacity(0.14) : .clear, in: .rect(cornerRadius: 5)
+                  active ? Color(nsColor: MacWorkspacePalette.accent).opacity(0.15) : .clear,
+                  in: .rect(cornerRadius: 5)
                 )
                 .contentShape(.rect)
               }
@@ -1698,7 +1700,7 @@ public struct WorkspaceView: View {
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal).padding(.vertical, 5)
-          .background(Color(nsColor: .windowBackgroundColor))
+          .background(Color(nsColor: MacWorkspacePalette.controls))
         #else
           if let applied = model.appliedView {
             Text(applied.name + (model.viewModified ? " · Modified" : ""))
