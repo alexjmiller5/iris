@@ -63,6 +63,15 @@ final class WorkspaceModel {
   private(set) var widgets: NativeWidgetSettings?
   /// Spotlight, Shortcuts lookup and daily-section choices for the same workspace.
   private(set) var integrations: NativeIntegrationSettings?
+  #if os(macOS)
+    func tabScope(sample: Bool) -> MacWorkspaceTabState.Scope? {
+      guard client != nil else { return nil }
+      if case .replica = linkBinding, let linkBinding { return .replica(linkBinding) }
+      if let stamp = linkIdentityStore?.openedFileStamp { return .file(stamp) }
+      if sample && databaseFile == nil { return .sample }
+      return nil
+    }
+  #endif
   private let widgetLibrary: WidgetLibrary?
   private var widgetWorkspaceURL: URL?
 
@@ -1962,13 +1971,14 @@ final class WorkspaceModel {
   }
 
   private func refreshAppliedView() async throws {
-    guard let context = editingContext,
+    guard let context = editingContext, appliedView != nil,
       !viewModified, !savingView, !writingRecord, !undoing, !hasPendingViewSave
     else { return }
     let generation = viewGeneration
     let workspace = workspaceGeneration
     let request = viewsRequest
     let result = try await context.workspace.listViews(table: context.table)
+    try Task.checkCancellation()
     guard context.workspace === client, context.table == table, request == viewsRequest,
       workspace == workspaceGeneration, generation == viewGeneration,
       !viewModified, !savingView, !writingRecord, !undoing, !hasPendingViewSave
@@ -1986,7 +1996,10 @@ final class WorkspaceModel {
 
   func reload(more: Bool = false) async {
     if !more {
-      do { try await refreshAppliedView() } catch {
+      do { try await refreshAppliedView() } catch is CancellationError {
+        return
+      } catch {
+        guard !Task.isCancelled else { return }
         self.error = error.localizedDescription
         return
       }

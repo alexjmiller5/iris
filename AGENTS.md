@@ -419,6 +419,10 @@ Order, visibility and widths remain separate per saved view and sync through ord
 do not trigger header edits; moved columns retain their property/action identity.
 Startup reopens the most recently visited table from the workspace's device-local recents,
 falling back to the normal initial table if it no longer exists. Demo launches stay temporary.
+Mac workspace tabs use AppKit window groups. Cmd+N opens a separate window, Cmd+T
+adds a tab and Cmd+Shift+[ or ] cycles the group. A closed tab can reopen with its
+navigation history for the same workspace. The bounded tab history stays in memory
+and holds navigation IDs; editor journals continue to own unfinished input.
 The configured table display column stays prominent, while hidden fields remain
 in the editor draft and are reachable through More columns. New required
 fields and validation failures stay visible. A title-only saved view keeps a

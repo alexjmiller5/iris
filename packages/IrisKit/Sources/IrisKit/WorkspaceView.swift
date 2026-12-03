@@ -3,6 +3,9 @@ import UniformTypeIdentifiers
 
 public struct WorkspaceView: View {
   @Environment(\.scenePhase) private var scenePhase
+  #if os(macOS)
+    @Environment(\.macWorkspaceTab) private var macWorkspaceTab
+  #endif
   #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
   #endif
@@ -207,7 +210,15 @@ public struct WorkspaceView: View {
         }
       }
     }
-    .task { await model.restoreAtLaunch(demo: demo) }
+    .task {
+      await model.restoreAtLaunch(demo: demo)
+      #if os(macOS)
+        restoreClosedTab()
+      #endif
+    }
+    #if os(macOS)
+      .onChange(of: tabSnapshot, initial: true) { macWorkspaceTab?.update(tabSnapshot) }
+    #endif
     .task(id: "\(model.services.generation)|\(scenePhase == .active)") {
       guard scenePhase == .active else { return }
       await model.services.poll()
@@ -608,6 +619,38 @@ public struct WorkspaceView: View {
       resolved.destination, label: resolved.label, record: resolved.row?.record,
       historyOffset: historyOffset)
   }
+
+  #if os(macOS)
+    private var tabSnapshot: MacWorkspaceTabState.Snapshot? {
+      guard macWorkspaceTab != nil, let scope = model.tabScope(sample: demo),
+        let table = model.table
+      else { return nil }
+      // A cell editor belongs to its grid. Reopening a tab restores navigation,
+      // while the draft journal remains responsible for unfinished edits.
+      let row = editor.flatMap { $0.inlineField == nil ? $0.row?["id"]?.text : nil }
+      let destination = NativeDestination(table: table, viewID: model.appliedView?.id, rowID: row)
+      var history = navigationHistory
+      let current = history.destination(offset: 0)
+      let matchesCurrent =
+        current?.table == table && current?.rowID == row
+        && (current?.viewID == nil || current?.viewID == destination.viewID)
+      if !matchesCurrent { history.visit(destination) }
+      return .init(scope: scope, destination: destination, history: history)
+    }
+
+    private func restoreClosedTab() {
+      guard let snapshot = macWorkspaceTab?.takeRestoration() else { return }
+      guard snapshot.scope == model.tabScope(sample: demo) else {
+        navigationError = "The closed tab belonged to a different workspace."
+        return
+      }
+      let destination =
+        demo ? NativeDestination(table: snapshot.destination.table) : snapshot.destination
+      openDestination(destination) {
+        navigationHistory = snapshot.history
+      }
+    }
+  #endif
 
   private var selectionScope: NativeRowSelection.Scope? {
     guard let client = model.client, let table = model.table else { return nil }

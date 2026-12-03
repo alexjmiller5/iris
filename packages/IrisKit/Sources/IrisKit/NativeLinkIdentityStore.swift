@@ -6,7 +6,7 @@ struct NativeLinkIdentityStore {
   private let workspace: URL
   private var openedStamp: FileStamp?
 
-  private struct FileStamp: Codable, Equatable {
+  struct FileStamp: Codable, Equatable {
     let volume: UUID
     let inode: UInt64
     let created: Date
@@ -45,6 +45,9 @@ struct NativeLinkIdentityStore {
     retained.openedStamp = try currentStamp()
     return retained
   }
+
+  /// A window-tab snapshot may remember the same open file without granting links.
+  var openedFileStamp: FileStamp? { openedStamp }
 
   func create() throws -> NativeWorkspaceBinding {
     let stamp = try currentStamp()

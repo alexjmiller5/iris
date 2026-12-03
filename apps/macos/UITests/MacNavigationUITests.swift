@@ -32,6 +32,38 @@ final class MacNavigationUITests: XCTestCase {
     XCTAssertEqual(selected.identifier, initiallySelected)
   }
 
+  func testWorkspaceTabsKeepSeparateTablesAndSupportKeyboardSwitching() {
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
+    app.launch()
+    app.activate()
+    defer { app.terminate() }
+    if !app.windows.firstMatch.waitForExistence(timeout: 2) {
+      app.typeKey("n", modifierFlags: .command)
+    }
+    let notes = app.windows["notes"]
+    XCTAssertTrue(notes.waitForExistence(timeout: 15))
+    app.typeKey("t", modifierFlags: .command)
+    let topicsButton = app.buttons["sidebar-table-topics"].firstMatch
+    XCTAssertTrue(topicsButton.waitForExistence(timeout: 10))
+    topicsButton.click()
+    let topics = app.windows["topics"]
+    XCTAssertTrue(topics.waitForExistence(timeout: 5))
+    app.typeKey("[", modifierFlags: [.command, .shift])
+    XCTAssertTrue(notes.waitForExistence(timeout: 5))
+    XCTAssertTrue(notes.isHittable)
+    app.typeKey("]", modifierFlags: [.command, .shift])
+    XCTAssertTrue(topics.waitForExistence(timeout: 5))
+    XCTAssertTrue(topics.isHittable)
+    app.typeKey("w", modifierFlags: .command)
+    XCTAssertTrue(topics.waitForNonExistence(timeout: 5))
+    app.typeKey("t", modifierFlags: [.command, .shift])
+    XCTAssertTrue(
+      topics.waitForExistence(timeout: 5), "Reopening returns to the closed tab’s table")
+    app.typeKey("[", modifierFlags: .command)
+    XCTAssertTrue(notes.waitForExistence(timeout: 5), "The reopened tab retains its own history")
+  }
+
   func testCommandKReturnAndReceivedLinkStayInTheOpenWindow() throws {
     try XCTSkipIf(
       ProcessInfo.processInfo.environment["IRIS_TEST_MAC_LOCAL"] != "1",

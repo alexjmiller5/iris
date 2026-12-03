@@ -28,7 +28,7 @@ struct IrisApp: App {
   }
 
   var body: some Scene {
-    WindowGroup(id: WorkspaceMenuBar.windowID) {
+    WindowGroup(id: WorkspaceMenuBar.windowID, for: UUID.self) { ticket in
       Group {
         #if DEBUG
           if let testProfile {
@@ -40,30 +40,64 @@ struct IrisApp: App {
           WorkspaceView(demo: demo)
         #endif
       }
-      .frame(minWidth: 760, minHeight: 560)
-      .background(InitialWorkspaceFrame().frame(width: 0, height: 0))
+      .modifier(WorkspaceWindowChrome(ticket: ticket.wrappedValue))
     }
     .defaultSize(width: 1000, height: 720)
-    .commands { WorkspaceCommands() }
+    .commands {
+      WorkspaceCommands()
+      WorkspaceTabCommands()
+    }
     .defaultAppStorage(scenePreferences)
     IrisMenuBar().defaultAppStorage(scenePreferences)
   }
 }
 
+private struct WorkspaceWindowChrome: ViewModifier {
+  let ticket: UUID?
+  @State private var tab: MacWorkspaceTabState
+
+  init(ticket: UUID?) {
+    self.ticket = ticket
+    _tab = State(
+      initialValue: MacWorkspaceTabState(
+        restoring: WorkspaceTabWindows.shared.restoration(for: ticket)))
+  }
+
+  func body(content: Content) -> some View {
+    content.workspaceTabState(tab)
+      .frame(minWidth: 760, minHeight: 560)
+      .background(InitialWorkspaceFrame(tabTicket: ticket, tab: tab).frame(width: 0, height: 0))
+  }
+}
+
 private struct InitialWorkspaceFrame: NSViewRepresentable {
-  func makeNSView(context: Context) -> WorkspaceFrameView { WorkspaceFrameView() }
+  let tabTicket: UUID?
+  let tab: MacWorkspaceTabState
+
+  func makeNSView(context: Context) -> WorkspaceFrameView {
+    let view = WorkspaceFrameView()
+    view.tabTicket = tabTicket
+    view.tab = tab
+    return view
+  }
+
   func updateNSView(_ view: WorkspaceFrameView, context: Context) {}
 }
 
 private final class WorkspaceFrameView: NSView {
+  var tabTicket: UUID?
+  var tab: MacWorkspaceTabState?
   private weak var placedWindow: NSWindow?
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     guard let window, placedWindow !== window else { return }
     placedWindow = window
+    window.tabbingMode = WorkspaceTabWindows.shared.tabbingMode(for: tabTicket)
     DispatchQueue.main.async { [weak self, weak window] in
-      guard let self, let window, self.window === window, !window.styleMask.contains(.fullScreen),
+      guard let self, let window, self.window === window else { return }
+      if WorkspaceTabWindows.shared.attach(window, ticket: tabTicket, tab: tab) { return }
+      guard !window.styleMask.contains(.fullScreen),
         let usable = (window.screen ?? NSScreen.main)?.visibleFrame
       else { return }
       window.setFrame(usable, display: true)

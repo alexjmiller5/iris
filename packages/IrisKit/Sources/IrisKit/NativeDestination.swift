@@ -162,7 +162,7 @@ struct NativeDestinationResolver {
 }
 
 /// Window-local visits. Only a successfully resolved destination moves the cursor.
-struct NativeNavigationHistory {
+struct NativeNavigationHistory: Equatable {
   private var visits: [NativeDestination] = []
   private var index = -1
 
