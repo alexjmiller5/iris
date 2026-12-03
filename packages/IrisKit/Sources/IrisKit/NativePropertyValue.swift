@@ -106,9 +106,7 @@ struct NativePropertyValue: View {
     else { return nil }
     return items.map { item in
       if case .object(let fields) = item {
-        if let title = fields["name"]?.text.nonempty ?? fields["title"]?.text.nonempty {
-          return title
-        }
+        if let title = structuredTitle(item) { return title }
         return fields.filter { $0.value != .null }.sorted { $0.key < $1.key }
           .map { "\($0.key): \($0.value.text)" }.joined(separator: ", ")
       }
@@ -116,7 +114,15 @@ struct NativePropertyValue: View {
     }
   }
 
-  /// Other json as readable text: objects as `key: value`, lists of records as a count.
+  nonisolated private static func structuredTitle(_ item: JSONValue) -> String? {
+    guard case .object(let fields) = item else { return nil }
+    for key in ["name", "title"] {
+      if case .string(let title) = fields[key], let value = title.nonempty { return value }
+    }
+    return nil
+  }
+
+  /// JSON previews use names where available and a count for unnamed records.
   nonisolated static func jsonText(_ value: String) -> String {
     guard let json = try? JSONDecoder().decode(JSONValue.self, from: Data(value.utf8)) else {
       return value
@@ -125,7 +131,11 @@ struct NativePropertyValue: View {
     case .array(let items) where items.isEmpty: return ""
     case .array(let items) where items.allSatisfy(\.isScalar):
       return items.map(\.text).joined(separator: ", ")
-    case .array(let items): return "\(items.count) \(items.count == 1 ? "item" : "items")"
+    case .array(let items):
+      let titles = items.prefix(2).compactMap(structuredTitle)
+      if titles.isEmpty { return "\(items.count) \(items.count == 1 ? "item" : "items")" }
+      let rest = items.count - titles.count
+      return titles.joined(separator: " · ") + (rest > 0 ? " +\(rest)" : "")
     case .object(let fields):
       return fields.filter { $0.value != .null }.sorted { $0.key < $1.key }
         .map { "\($0.key): \($0.value.text)" }

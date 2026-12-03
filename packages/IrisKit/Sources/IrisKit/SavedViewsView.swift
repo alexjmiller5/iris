@@ -56,6 +56,13 @@ struct SavedViewsView: View {
           Text("Changes apply now and save to the current view when you close this sheet.")
         }
         Section {
+          #if os(macOS)
+            if let recents = model.recents, recents.supportsViewActivity {
+              NavigationLink("View activity") {
+                NativeViewActivity(views: model.savedViews, recents: recents)
+              }
+            }
+          #endif
           // Tables open on a saved view; the transient catalog view is only a fallback.
           if !model.savedViews.contains(where: { $0.unavailable == nil }) {
             Button("All records") { choose(nil) }

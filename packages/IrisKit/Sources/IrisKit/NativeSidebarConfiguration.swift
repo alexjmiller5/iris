@@ -59,7 +59,9 @@ struct NativeSidebarConfiguration: Decodable, Sendable {
       let data = try handle.read(upToCount: maxBytes + 1) ?? Data()
       guard data.count <= maxBytes else { throw CocoaError(.fileReadTooLarge) }
       return try JSONDecoder().decode(Self.self, from: data)
-    } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+    } catch let error as CocoaError
+      where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code)
+    {
       return nil
     }
   }

@@ -427,6 +427,9 @@ Optional Mac sidebar settings load from `iris/sidebar.json` under the user confi
 directory. The Home Manager module writes it through `programs.iris.sidebar`.
 An explicit pin list is authoritative for the Mac presentation and menu bar. An
 omitted list uses the workspace pin contract. Config loading must never write pins.
+Mac saved-view activity records per-workspace open dates locally. It keeps a
+bounded recent history, leaves older recents files independent, and never changes
+saved views or treats absent activity as evidence for deleting them.
 The configured table display column stays prominent, while hidden fields remain
 in the editor draft and are reachable through More columns. New required
 fields and validation failures stay visible. A title-only saved view keeps a

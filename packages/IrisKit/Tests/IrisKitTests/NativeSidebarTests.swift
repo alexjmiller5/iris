@@ -55,6 +55,11 @@ struct NativeSidebarTests {
     #expect(tables.ordinary.map(\.id) == ["notes"])
   }
 
+  @Test func absentSidebarFileUsesTheWorkspaceSidebar() throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    #expect(try NativeSidebarConfiguration.load(from: file) == nil)
+  }
+
   @Test func duplicateSectionsAndTableIDsAreRejected() {
     for text in [#"{"sections":["pins","pins"]}"#, #"{"pinnedTables":["notes","notes"]}"#] {
       #expect(throws: DecodingError.self) {

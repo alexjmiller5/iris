@@ -608,8 +608,17 @@ public struct WorkspaceView: View {
     }
     let shown = label
     let isTrashed = NativeResolvedDestination.isTrashed(record)
+    #if os(macOS)
+      let openedView =
+        destination.rowID == nil ? (destination.viewID ?? model.appliedView?.id) : nil
+    #endif
     Task {
       guard generation == model.workspaceGeneration else { return }
+      #if os(macOS)
+        if let openedView {
+          await recents.recordViewOpen(table: destination.table, viewID: openedView)
+        }
+      #endif
       await recents.navigationSucceeded(destination, label: shown, isTrashed: isTrashed)
     }
   }

@@ -4,6 +4,14 @@ import Testing
 @testable import IrisKit
 
 struct NativePropertyValueTests {
+  @Test func namedStructuredRecordsShowACompactPreview() {
+    let entries = #"[{"name":"First song"},{"title":"Second song"},{"name":"Third song"}]"#
+    #expect(NativePropertyValue.jsonText(entries) == "First song · Second song +1")
+    #expect(
+      NativePropertyValue.structuredItems(entries) == ["First song", "Second song", "Third song"])
+    #expect(NativePropertyValue.jsonText(#"[{"length":120}]"#) == "1 item")
+  }
+
   @Test func humanScalarValuesPreserveUnknownSource() {
     #expect(NativePropertyValue.text(type: "bool", value: "1") == "Yes")
     #expect(NativePropertyValue.text(type: "bool", value: "false") == "No")
@@ -103,7 +111,9 @@ struct NativePropertyValueTests {
   @Test func mixedDatesShowDateOnlyFloatingTimesAndInstants() throws {
     let locale = Locale(identifier: "en_US")
     let mixed = { NativePropertyValue.text(type: "date_or_datetime", value: $0, locale: locale) }
-    #expect(mixed("2026-10-13") == NativePropertyValue.text(type: "date", value: "2026-10-13", locale: locale))
+    #expect(
+      mixed("2026-10-13")
+        == NativePropertyValue.text(type: "date", value: "2026-10-13", locale: locale))
     let local = mixed("2026-10-13T12:00")
     #expect(local.contains("Oct") && local.contains("13") && local.contains("12:00"))
     #expect(local.contains("PM") && !local.contains("UTC"))

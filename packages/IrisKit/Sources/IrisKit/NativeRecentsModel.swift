@@ -25,7 +25,8 @@ struct NativeRecentEntry: Identifiable, Equatable, Codable {
 
   /// A destination never resolved on this device shows its raw identity until it is.
   init(pending destination: NativeDestination) {
-    self.init(destination: destination, label: destination.rowID ?? destination.viewID ?? destination.table)
+    self.init(
+      destination: destination, label: destination.rowID ?? destination.viewID ?? destination.table)
   }
 
   private enum CodingKeys: String, CodingKey { case label, trashed, unavailable }
@@ -80,6 +81,25 @@ final class NativeRecentsModel {
 
   private var current: Bool { active && isCurrent() && !Task.isCancelled }
 
+  #if os(macOS)
+    private var viewActivityFile: URL? {
+      store?.file.deletingPathExtension().appendingPathExtension("views.json")
+    }
+
+    var supportsViewActivity: Bool { viewActivityFile != nil }
+
+    func viewActivity() async throws -> [NativeDestination: Date] {
+      guard current, let file = viewActivityFile else { return [:] }
+      return try await NativeViewActivityStore.shared.read(file: file)
+    }
+
+    func recordViewOpen(table: String, viewID: String) async {
+      guard current, let file = viewActivityFile else { return }
+      try? await NativeViewActivityStore.shared.visit(
+        NativeDestination(table: table, viewID: viewID), file: file)
+    }
+  #endif
+
   /// Re-resolves the shown entries in order, updating only those that changed.
   func refresh() async {
     guard current else { return }
@@ -101,7 +121,8 @@ final class NativeRecentsModel {
         next.unavailable = error.localizedDescription
       }
       guard current, request == revision else { return }
-      guard next != entry, let index = entries.firstIndex(where: { $0.destination == entry.destination })
+      guard next != entry,
+        let index = entries.firstIndex(where: { $0.destination == entry.destination })
       else { continue }
       entries[index] = next
       changed = true
@@ -109,7 +130,9 @@ final class NativeRecentsModel {
     guard changed else { return }
     let shown = entries
     _ = persist { stored in
-      stored.map { saved in shown.first { $0.destination == saved.destination && !$0.loading } ?? saved }
+      stored.map { saved in
+        shown.first { $0.destination == saved.destination && !$0.loading } ?? saved
+      }
     }
   }
 
@@ -122,7 +145,8 @@ final class NativeRecentsModel {
     let entry =
       label.map {
         NativeRecentEntry(destination: destination, label: $0, isTrashed: isTrashed, loading: false)
-      } ?? entries.first { $0.destination == destination } ?? NativeRecentEntry(pending: destination)
+      } ?? entries.first { $0.destination == destination }
+      ?? NativeRecentEntry(pending: destination)
     change { [entry] + $0 }
     await refresh()
   }
@@ -144,7 +168,9 @@ final class NativeRecentsModel {
     if let stored = persist(change) { entries = stored }
   }
 
-  private func persist(_ change: ([NativeRecentEntry]) -> [NativeRecentEntry]) -> [NativeRecentEntry]? {
+  private func persist(_ change: ([NativeRecentEntry]) -> [NativeRecentEntry])
+    -> [NativeRecentEntry]?
+  {
     guard let store, storageError == nil else { return nil }
     do { return try store.update(change) } catch {
       storageFailed(error)
@@ -153,7 +179,8 @@ final class NativeRecentsModel {
   }
 
   private func storageFailed(_ error: Error) {
-    storageError = error.localizedDescription
+    storageError =
+      error.localizedDescription
       + " New recents remain available until this workspace closes."
   }
 }
