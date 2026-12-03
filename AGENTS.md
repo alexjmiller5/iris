@@ -406,8 +406,8 @@ initialization may create missing storage; replicas receive logged DDL through
 sync, and external files or name collisions are never adopted or repaired.
 Core refuses a new, renamed or Undo-restored view whose name another live view of
 the table already has; clients show that refusal, never pick names themselves.
-The core bundle source hash includes the manifest. Keep the applied view's
-revision until the user reopens it, even when a refreshed list has a newer one.
+The core bundle source hash includes the manifest. Picker-only refreshes keep the
+applied revision. Clean row refreshes adopt the full current view and action revision together.
 Definitions control layout; edit queries must return full rows, not the
 saved definition's SQL column projection. Preserve imported multi-column sorts.
 Native Columns controls and Mac header menus edit ordered visibility through that same definition.
@@ -424,8 +424,10 @@ in the editor draft and are reachable through More columns. New required
 fields and validation failures stay visible. A title-only saved view keeps a
 catalog-valid title or ID column because core rejects empty projections. Resetting
 layout removes the projection; it never removes record values or resets widths.
-Mobile property editing and the full record pop-up share RecordEditorModel and its
-recovery journal. Catalog and the listed row decide inline editability;
+Native editors share RecordEditorModel and its recovery journal. On Mac, text cells
+edit in place and other cell editors open without popover animation. The full-width
+record stays in the workspace and keeps the window frame on Escape. Catalog and the
+listed row decide inline editability;
 immutable/derived fields and recovery use the full presentation. Expand
 transfers the existing model, never a reconstructed draft. Full records embed visible
 Markdown bodies below their properties. Retain one WebKit holder per exact field
@@ -579,7 +581,8 @@ inside) that adds a chip and pushes its type editor: select options as checkmark
 text, number, date with Today or Now (Now only for before/after), Boolean and the
 existing reference picker. Select conditions offer equality, inequality and
 empty/not-empty; an imported advanced condition stays visible and retains its
-stored meaning. Chips edit on tap and remove with x; Sort holds ordered rules with
+stored meaning. Multiple positive options use an Any group and multiple exclusions
+use an All group. Chips edit on tap and remove with x; Sort holds ordered rules with
 direction toggles and drag reorder. Edits apply to the query at once; chips without
 a usable value neither filter nor save. Closing a popover or the Views sheet, or removing a chip, calls
 `WorkspaceModel.scheduleViewSave` (400 ms). It captures the request, so navigating

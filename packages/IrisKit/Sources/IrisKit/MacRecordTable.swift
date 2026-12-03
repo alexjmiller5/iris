@@ -180,7 +180,8 @@
         || previous.columnWidths != columnWidths
         || previous.layout != layout
         || previous.columns.map(\.width) != columns.map(\.width)
-      if previous.wrapped != wrapped || columnsChanged { coordinator.wrapHeights = [:] }
+      let wrappingChanged = previous.wrapped != wrapped || columnsChanged
+      if wrappingChanged { coordinator.wrapHeights = [:] }
       guard columnsChanged || rowsChanged || contentChanged else {
         coordinator.restoreSelection()
         coordinator.updateEditor()
@@ -240,7 +241,9 @@
         }
       }
       coordinator.restoreSelection()
-      table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: rows.indices))
+      if wrappingChanged && !columnsChanged {
+        table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: rows.indices))
+      }
       coordinator.updateEditor()
       if editorID != nil, previous.editorID != editorID,
         let column = table.tableColumns.firstIndex(where: {
@@ -297,7 +300,12 @@
         let content = MacCellEditor(content: parent.editor(), embedded: embedded)
         if presentedEditorID == id, let editorHost {
           editorHost.rootView = content
-          if embedded { placeEditor(editorHost.view, at: cell) }
+          if embedded {
+            placeEditor(editorHost.view, at: cell)
+            if editorHost.view.superview !== table {
+              table.addSubview(editorHost.view, positioned: .above, relativeTo: nil)
+            }
+          }
           return
         }
         closeEditor()
@@ -306,6 +314,7 @@
         presentedEditorID = id
         if embedded {
           host.sizingOptions = []
+          host.view.setAccessibilityIdentifier("mac-inline-cell-editor")
           placeEditor(host.view, at: cell)
           table.addSubview(host.view, positioned: .above, relativeTo: nil)
           (table as? RecordTableView)?.inlineEditorAccessibilityView = host.view

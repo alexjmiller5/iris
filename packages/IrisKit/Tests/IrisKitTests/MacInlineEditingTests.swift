@@ -75,6 +75,8 @@
       { try await Task.sleep(for: .milliseconds(20)) }
       #expect(window.sheets.isEmpty, "Cell editing must not open a record sheet")
       #expect(hasTitleField(window))
+      let inlineEditor = try #require(
+        descendants(table).first { $0.accessibilityIdentifier() == "mac-inline-cell-editor" })
       let catalog = try #require(model.catalog)
       model.catalog = try WorkspaceCatalog(
         CoreCatalog(
@@ -85,7 +87,9 @@
         table.tableColumns.firstIndex { $0.identifier.rawValue == "property:title" })
       #expect(retained >= 0)
       #expect(
-        !(window.childWindows ?? []).isEmpty, "Catalog changes must preserve the open cell editor")
+        descendants(table).contains { $0 === inlineEditor },
+        "Catalog changes must retain the same editor in the table")
+      #expect((window.childWindows ?? []).isEmpty, "Text stays in the grid instead of a popover")
       #expect(table.action != nil)
 
     }

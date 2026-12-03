@@ -2,7 +2,7 @@ import Foundation
 
 /// Window-local selection never becomes catalog or workspace data.
 struct NativeRowSelection {
-  struct Scope: Equatable {
+  struct Scope: Hashable {
     let workspace: ObjectIdentifier
     let generation: Int
     let table: Data

@@ -1443,7 +1443,7 @@ public struct WorkspaceView: View {
               recordEditor(target)
             }
           }
-          .id(model.queryKey + [String(model.workspaceGeneration)])
+          .id(selectionScope)
           .overlay {
             if displayedRows.isEmpty && !model.loading {
               ContentUnavailableView(
