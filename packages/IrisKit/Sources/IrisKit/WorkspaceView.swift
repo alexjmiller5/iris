@@ -134,17 +134,17 @@ public struct WorkspaceView: View {
           preferredCompactColumn: $preferredColumn
         ) {
           List {
-            Button(action: showQuickFind) {
-              Label("Find records", systemImage: "magnifyingglass")
-            }
-            .disabled(!canFind)
-            .accessibilityIdentifier("quick-find-sidebar")
-            Button {
-              showingGraph = true
-            } label: {
-              Label("Schema graph", systemImage: "point.3.connected.trianglepath.dotted")
-            }.disabled(!canFind).accessibilityIdentifier("schema-graph-sidebar")
             #if os(iOS)
+              Button(action: showQuickFind) {
+                Label("Find records", systemImage: "magnifyingglass")
+              }
+              .disabled(!canFind)
+              .accessibilityIdentifier("quick-find-sidebar")
+              Button {
+                showingGraph = true
+              } label: {
+                Label("Schema graph", systemImage: "point.3.connected.trianglepath.dotted")
+              }.disabled(!canFind).accessibilityIdentifier("schema-graph-sidebar")
               DailySection(model: model) { openDestination($0) }.disabled(!canFind)
             #endif
             WorkspaceSidebar(
@@ -158,24 +158,21 @@ public struct WorkspaceView: View {
           .accessibilityElement(children: .contain)
           .accessibilityLabel("Sidebar")
           .navigationTitle("Iris")
-          .navigationSplitViewColumnWidth(min: 200, ideal: 240)
           #if os(iOS)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 240)
             .toolbar {
               ToolbarItem(placement: .bottomBar) { statusPill }
               ToolbarItem(placement: .bottomBar) { Spacer() }
               ToolbarItem(placement: .bottomBar) { workspaceMenu }
             }
           #else
+            .navigationSplitViewColumnWidth(min: 210, ideal: 240)
+            .listStyle(.sidebar)
             .safeAreaInset(edge: .bottom) {
-              VStack(alignment: .leading, spacing: 8) {
+              HStack {
                 statusPill
-                HStack(spacing: 12) {
-                  Button("Hub connection") { settings = true }.disabled(!canFind)
-                  Button("Close workspace", action: closeWorkspace)
-                }
-                .buttonStyle(.borderless).font(.caption).foregroundStyle(.secondary)
-              }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
-              .background(.bar)
+                Spacer(minLength: 0)
+              }.padding(.horizontal, 12).padding(.vertical, 8)
             }
           #endif
         } detail: {
@@ -193,6 +190,9 @@ public struct WorkspaceView: View {
               )
               .disabled(openingDestination)
               .navigationTitle("Schema graph")
+              .toolbar {
+                Button("Back to records", systemImage: "tablecells") { showingGraph = false }
+              }
             } else {
               records
             }
@@ -1713,7 +1713,6 @@ public struct WorkspaceView: View {
         .accessibilityIdentifier("saved-views")
         .help("Manage views")
         catalogEditorButton.labelStyle(.iconOnly).help("Edit catalog")
-          .buttonStyle(WorkspaceHeaderButtonStyle(available: model.editingContext != nil))
         if let purpose = tablePurpose {
           Button {
             showingTableInfo = true
@@ -1744,14 +1743,9 @@ public struct WorkspaceView: View {
         .disabled(!canFind || !model.canCopyLink || model.table == nil)
         .accessibilityIdentifier("copy-workspace-link")
         .help("Copy link")
-        .buttonStyle(WorkspaceHeaderButtonStyle(available: model.hasWorkspaceLinkTarget))
-        Button(action: showQuickFind) {
-          Label("Find", systemImage: "magnifyingglass").labelStyle(.iconOnly)
-        }
-        .disabled(!canFind).accessibilityIdentifier("quick-find").help("Find")
       }
       .controlSize(.small)
-      .buttonStyle(.bordered)
+      .buttonStyle(MacWorkspaceButtonStyle())
       .transaction { $0.animation = nil }
     }
     private func historyButton(offset: Int, title: String, icon: String, key: KeyEquivalent)
@@ -1767,48 +1761,56 @@ public struct WorkspaceView: View {
       .keyboardShortcut(key, modifiers: .command)
       .help(title)
     }
+
+    private var macRecordControls: some View {
+      VStack(alignment: .leading, spacing: 0) {
+        if let message = model.partialTableNotice {
+          PartialReplicaNotice(model: model, message: message).padding(.horizontal, 12)
+        }
+        if let reason = model.editingRefusal, model.writeability?.reason?.rule != "not_synced" {
+          Text(reason).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+            .padding(.horizontal, 12)
+            .accessibilityIdentifier("editing-availability")
+        }
+        if let notice = model.defaultViewNotice {
+          Text(notice).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12)
+            .accessibilityIdentifier("default-view-notice")
+        }
+        macTableHeader.padding(.horizontal, 8).padding(.top, 2)
+        if model.table != nil {
+          FilterBar(model: model, editing: $filterEditing, disabled: !canFind)
+        }
+        Divider()
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background { macTableControlBackground }
+    }
   #endif
 
   private var records: some View {
     recordContent
-      .safeAreaInset(edge: .top, spacing: 0) {
-        if model.table != nil {
-          FilterBar(model: model, editing: $filterEditing, disabled: editor != nil || !canFind)
-            #if os(macOS)
-              .background { macTableControlBackground }
-            #else
-              .background(.bar)
-            #endif
-        }
-      }
-      .safeAreaInset(edge: .top) {
-        if let notice = model.defaultViewNotice {
-          Text(notice).font(.caption).foregroundStyle(.secondary).padding(.horizontal)
-            .accessibilityIdentifier("default-view-notice")
-        }
-      }
-      .safeAreaInset(edge: .top, spacing: 0) {
-        #if os(macOS)
-          VStack(alignment: .leading, spacing: 4) {
-            if let message = model.partialTableNotice {
-              PartialReplicaNotice(model: model, message: message)
-            }
-            if let reason = model.editingRefusal, model.writeability?.reason?.rule != "not_synced" {
-              Text(reason).font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                .accessibilityIdentifier("editing-availability")
-            }
-            macTableHeader
+      #if os(macOS)
+        .safeAreaInset(edge: .top, spacing: 0) { macRecordControls }
+      #else
+        .safeAreaInset(edge: .top, spacing: 0) {
+          if model.table != nil {
+            FilterBar(model: model, editing: $filterEditing, disabled: editor != nil || !canFind)
+            .background(.bar)
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal).padding(.vertical, 5)
-          .background { macTableControlBackground }
-        #else
+        }
+        .safeAreaInset(edge: .top) {
+          if let notice = model.defaultViewNotice {
+            Text(notice).font(.caption).foregroundStyle(.secondary).padding(.horizontal)
+            .accessibilityIdentifier("default-view-notice")
+          }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
           if let applied = model.appliedView {
             Text(applied.name + (model.viewModified ? " · Modified" : ""))
-              .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
           }
-        #endif
-      }
+        }
+      #endif
       .navigationTitle(model.table ?? "Workspace")
       #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -1857,6 +1859,11 @@ public struct WorkspaceView: View {
           }
         #else
           ToolbarItemGroup(placement: .primaryAction) {
+            Button(action: showQuickFind) {
+              Label("Find across workspace", systemImage: "magnifyingglass").labelStyle(.iconOnly)
+            }
+            .disabled(!canFind).accessibilityIdentifier("quick-find")
+            .help("Find across workspace (Command-K)")
             Menu {
               if model.isReplica, model.table != nil {
                 Button {
@@ -1873,19 +1880,24 @@ public struct WorkspaceView: View {
               } label: {
                 Label("Hub connection", systemImage: "gearshape")
               }.disabled(!canFind)
+              Button("Schema graph", systemImage: "point.3.connected.trianglepath.dotted") {
+                showingGraph = true
+              }.disabled(!canFind).accessibilityIdentifier("schema-graph-sidebar")
               exportLoadedRowsAction
               selectLoadedRowsAction
+              Button {
+                model.trash.toggle()
+              } label: {
+                Label(
+                  model.trash ? "Show active records" : "Show trash",
+                  systemImage: model.trash ? "tray" : "trash")
+              }.disabled(editor != nil).accessibilityIdentifier("toggle-trash")
+              Divider()
+              Button("Close workspace", systemImage: "xmark.circle", action: closeWorkspace)
             } label: {
               Label("Workspace actions", systemImage: "ellipsis").labelStyle(.iconOnly)
             }
             .accessibilityIdentifier("workspace-menu")
-            Button {
-              model.trash.toggle()
-            } label: {
-              Label(
-                model.trash ? "Show active records" : "Show trash",
-                systemImage: model.trash ? "tray" : "trash")
-            }.disabled(editor != nil).accessibilityIdentifier("toggle-trash")
             if model.canWrite && !model.trash {
               Button {
                 editor = EditorTarget(row: nil, context: model.editingContext)
@@ -1902,17 +1914,17 @@ public struct WorkspaceView: View {
 }
 
 #if os(macOS)
-  /// Temporary editing locks keep their accessibility state without flashing the chrome.
-  private struct WorkspaceHeaderButtonStyle: ButtonStyle {
-    let available: Bool
+  struct MacWorkspaceButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
       configuration.label
         .font(.system(size: 12))
-        .foregroundStyle(available ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-        .frame(width: 34, height: 21)
+        .foregroundStyle(enabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+        .padding(.horizontal, 6)
+        .frame(minWidth: 26, minHeight: 24)
         .background(
-          .primary.opacity(configuration.isPressed && available ? 0.16 : 0.08),
+          .primary.opacity(configuration.isPressed && enabled ? 0.12 : 0),
           in: .rect(cornerRadius: 5)
         )
         .contentShape(.rect)
@@ -1975,7 +1987,11 @@ private struct RecordEditor: View {
   @State private var referenceNavigation: ReferenceNavigationModel?
   @State private var confirmReference = false
   @State private var saving = false
-  @State private var discard = false
+  #if os(macOS)
+    @State private var closeFeedback: String?
+  #else
+    @State private var discard = false
+  #endif
   @State private var actionFailure: String?
   @State private var duplicating = false
   @State private var preparedCopy: RecordEditorModel?
@@ -2071,9 +2087,10 @@ private struct RecordEditor: View {
     }
     #if os(macOS)
       .frame(minWidth: inlineField == nil ? 520 : nil, minHeight: inlineField == nil ? 560 : nil)
-      .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { height in
-        if fullWidth { editorViewportHeight = height }
-      }
+      .onGeometryChange(
+        for: CGFloat.self, of: { $0.size.height },
+        action: { height in if fullWidth { editorViewportHeight = height } }
+      )
     #endif
   }
 
@@ -2138,9 +2155,13 @@ private struct RecordEditor: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("inline-record-editor")
         .accessibilityValue(editor.status)
-        .onAppear { focusedField = inlineField }
-        .onChange(of: editor.loaded) { _, loaded in if loaded { focusedField = inlineField } }
-        .onChange(of: inlineCloseRequest) { _, _ in if !saving { done() } }
+        .onAppear { if editor.loaded, editor.recovery == nil { focusedField = inlineField } }
+        .onChange(of: editor.loaded) { _, loaded in
+          if loaded, editor.recovery == nil { focusedField = inlineField }
+        }
+        .onChange(of: inlineCloseRequest) { _, _ in
+          if !saving { finishEditing(leave: true) }
+        }
       } else {
         Form {
           if editor.draft.original != nil, let context {
@@ -2451,7 +2472,12 @@ private struct RecordEditor: View {
             actionFailure = "This record is no longer available locally."
             return
           }
+          guard editorIsCurrent() else { return }
           editor.adoptStored(row)
+          #if os(macOS)
+            editor.restoreCurrentDraft()
+            if inlineField != nil, editor.recovery != nil { onExpand(editor) }
+          #endif
         } catch is CancellationError {
         } catch { actionFailure = error.localizedDescription }
       }
@@ -2479,7 +2505,9 @@ private struct RecordEditor: View {
         // Escape closes like Done, but first closes an open help popover: the popover's
         // window is not always key, so the key equivalent can reach this button instead.
         .background {
-          Button("Close record") { if helpField != nil { helpField = nil } else { done() } }
+          Button("Close record") {
+            if helpField != nil { helpField = nil } else { finishEditing(leave: true) }
+          }
           .keyboardShortcut(.cancelAction)
           .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
           if fullWidth {
@@ -2584,20 +2612,35 @@ private struct RecordEditor: View {
           discardPreparedCopy(copy)
         }
       }
-      .confirmationDialog(
-        "Some changes could not be saved", isPresented: $discard, titleVisibility: .visible
-      ) {
-        Button("Keep draft and close") {
-          do {
-            try editor.keepDraft()
-            closeRecord()
-          } catch { actionFailure = error.localizedDescription }
-        }.accessibilityIdentifier("keep-record-draft")
-        Button("Discard changes", role: .destructive) { discardSavedDraft(close: true) }
-        Button("Keep editing", role: .cancel) {}
-      } message: {
-        Text(editor.status)
-      }
+      #if os(macOS)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+          if inlineField == nil, let closeFeedback {
+            Text(closeFeedback)
+            .font(.callout)
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(8)
+            .background(Color(nsColor: MacWorkspacePalette.controls))
+            .accessibilityIdentifier("record-save-feedback")
+          }
+        }
+        .onChange(of: editor.draft.values) { closeFeedback = nil }
+      #else
+        .confirmationDialog(
+          "Some changes could not be saved", isPresented: $discard, titleVisibility: .visible
+        ) {
+          Button("Keep draft and close") {
+            do {
+              try editor.keepDraft()
+              closeRecord()
+            } catch { actionFailure = error.localizedDescription }
+          }.accessibilityIdentifier("keep-record-draft")
+          Button("Discard changes", role: .destructive) { discardSavedDraft(close: true) }
+          Button("Keep editing", role: .cancel) {}
+        } message: {
+          Text(editor.status)
+        }
+      #endif
       .alert(
         referenceNavigation?.error == nil
           ? "Discard unsaved changes and open the related record?" : "Cannot open record",
@@ -2718,7 +2761,8 @@ private struct RecordEditor: View {
           } else {
             FieldInput(
               field: field, workspace: context?.workspace, transport: model.imageTransport,
-              direct: directCell, focus: $focusedField,
+              direct: directCell, compactTitle: directCell && field.id == model.titleProperty?.id,
+              focus: $focusedField,
               editor: editor, onOpenReference: openReference,
               isCurrent: editorIsCurrent,
               referenceAvailability: referenceAvailability(field),
@@ -2933,30 +2977,41 @@ private struct RecordEditor: View {
     do { try copy.discardDraft() } catch { actionFailure = error.localizedDescription }
   }
 
-  private func discardSavedDraft(close: Bool) {
-    do {
-      try editor.discardDraft()
-      if close { closeRecord() }
-    } catch { actionFailure = error.localizedDescription }
-  }
+  #if os(iOS)
+    private func discardSavedDraft(close: Bool) {
+      do {
+        try editor.discardDraft()
+        if close { closeRecord() }
+      } catch { actionFailure = error.localizedDescription }
+    }
+  #endif
 
   private func closeRecord() {
     editor.endInlineMarkdown()
     onSaved()
   }
 
-  /// Saves what is pending, then closes; changes that cannot be stored ask first.
   private func done() {
+    finishEditing(leave: false)
+  }
+
+  private func finishEditing(leave: Bool) {
+    guard !saving else { return }
     focusedField = nil
     saving = true
     actionFailure = nil
+    #if os(macOS)
+      closeFeedback = nil
+    #endif
     Task {
       defer {
         editor.resumeMarkdownEditors()
         saving = false
       }
+      var collected = false
       do {
         try await collectMarkdown(lock: true)
+        collected = true
         if !editor.autosavePaused && !editor.isTrashed && editor.recovery == nil
           && !editor.needsReview
         {
@@ -2964,12 +3019,35 @@ private struct RecordEditor: View {
         }
       } catch is CancellationError {
         return
-      } catch {}
-      if editor.saved || !editor.dirty && editor.failure == nil {
-        closeRecord()
-      } else {
-        discard = true
+      } catch {
+        if !collected { actionFailure = error.localizedDescription }
       }
+      guard editorIsCurrent() else { return }
+      if collected, !editor.dirty, editor.failure == nil {
+        closeRecord()
+        return
+      }
+      #if os(macOS)
+        if leave, collected, editor.hasDraftStore {
+          do {
+            try editor.keepDraft()
+            closeRecord()
+            return
+          } catch { actionFailure = error.localizedDescription }
+        }
+        let feedback =
+          actionFailure ?? editor.failure ?? editor.fieldViolations.first?.message
+          ?? editor.status
+        if inlineField == nil {
+          closeFeedback = feedback
+        } else if editor.fieldViolations.isEmpty {
+          actionFailure = feedback
+        }
+        AccessibilityNotification.Announcement(feedback).post()
+        if let field = inlineField ?? editor.fieldViolations.first?.col { focusedField = field }
+      #else
+        discard = true
+      #endif
     }
   }
 
@@ -3080,6 +3158,7 @@ struct FieldInput: View {
   let workspace: NativeWorkspace?
   let transport: HubTransport?
   var direct = false
+  var compactTitle = false
   let focus: FocusState<String?>.Binding
   let editor: RecordEditorModel
   let onOpenReference: (String, String) -> Void
@@ -3094,6 +3173,12 @@ struct FieldInput: View {
     Group {
       if !ImageReference.previews(type: field.type, value: value).isEmpty {
         NativeImageField(field: field, focus: focus, value: $value, transport: transport)
+      } else if compactTitle, field.type == "text" {
+        TextField(field.label, text: $value)
+          .textFieldStyle(.plain)
+          .foregroundStyle(.primary)
+          .focused(focus, equals: field.id)
+          .accessibilityIdentifier("field-\(field.id)")
       } else if ["ref", "multi_ref"].contains(field.type) {
         if let workspace, field.property["ref_table"]?.text.nonempty != nil {
           ReferenceField(

@@ -521,7 +521,10 @@ A row opened from the list paints in the same frame from the listed row (web for
 its recovery journals off the main actor; nothing awaits the database before first
 paint. Reference labels read in one any-of request per field and show a placeholder pill,
 never "Unavailable", until read. Undo and rejected-edit review stay paused until their explicit
-Save draft; Done with unsaveable changes offers Keep draft and close or Discard.
+Save draft. On Mac, Done presents a save failure in the editor; Escape or clicking away
+keeps pending changes when a journal is available. Reopening a listed record restores
+one ordinary journal against the same revision without writing. Other variants require
+review. iPhone retains its explicit recovery choices on close.
 
 The web view toolbar holds the view switcher (its menu renames, copies, deletes and
 sets defaults), Filter, Sort and layout. Filter chips edit `filter-bar.ts` rules:
@@ -1123,8 +1126,9 @@ show no progress text. `SyncStatusUITests` drives `navigation-hub.py`'s
 accept/reject/offline modes through those states and retains screenshots.
 Cmd+K (`WorkspaceCommands`, Edit > Find records) opens Quick Find for the active
 workspace even when the sidebar starts hidden. The scene publishes its stable
-workspace model while navigation is allowed; the sidebar button has no separate
-keyboard shortcut. `SidebarMenuBarUITests` checks hidden-sidebar relaunch, query
+workspace model while navigation is allowed; the Mac toolbar opens the same Quick Find.
+Mac sidebar rows keep table purpose in help and expose pin and recents actions through
+context menus and accessibility actions. `SidebarMenuBarUITests` checks hidden-sidebar relaunch, query
 focus and visible-sidebar access.
 The sidebar control and Cmd+\ (`WorkspaceCommands`, View > Toggle Sidebar) share
 one visibility binding with a 0.2 s ease-out animation (none under Reduce Motion), persisted as

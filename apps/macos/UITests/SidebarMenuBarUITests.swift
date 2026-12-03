@@ -10,7 +10,7 @@ final class SidebarMenuBarUITests: XCTestCase {
     app.launch()
     defer { app.terminate() }
     XCTAssertTrue(app.buttons["new-record"].waitForExistence(timeout: 15))
-    let sidebar = app.buttons["quick-find-sidebar"]
+    let sidebar = app.buttons["sidebar-table-notes"]
     if !visible(sidebar) { app.typeKey("\\", modifierFlags: .command) }
     XCTAssertTrue(wait(sidebar, visible: true))
     app.typeKey("\\", modifierFlags: .command)
@@ -22,7 +22,7 @@ final class SidebarMenuBarUITests: XCTestCase {
 
     app.typeKey("k", modifierFlags: .command)
     let query = app.textFields["quick-find-query"]
-    XCTAssertTrue(query.waitForExistence(timeout: 5), "Cmd+K works without the sidebar button")
+    XCTAssertTrue(query.waitForExistence(timeout: 5), "Cmd+K works with the sidebar hidden")
     query.typeText("people")
     XCTAssertEqual(query.value as? String, "people", "Quick Find receives keyboard focus")
     capture("mac-quick-find-hidden-sidebar")
@@ -47,6 +47,11 @@ final class SidebarMenuBarUITests: XCTestCase {
     // A previous run may have left the sidebar hidden; start from the visible state.
     if !visible(pill) { app.typeKey("\\", modifierFlags: .command) }
     XCTAssertTrue(wait(pill, visible: true))
+    let notes = app.buttons["sidebar-table-notes"]
+    XCTAssertTrue(wait(notes, visible: true))
+    XCTAssertFalse(app.buttons["quick-find-sidebar"].exists)
+    XCTAssertLessThanOrEqual(notes.frame.height, 36)
+    XCTAssertTrue(app.buttons["sidebar-table-related_views"].label.contains("related views"))
     // The background search index may still be catching up right after launch.
     let localOnly = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "label == 'Local only'"), object: pill)

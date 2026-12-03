@@ -891,6 +891,8 @@ final class WorkspaceModel {
     downloadPreferences = preferences
   }
 
+  private let sampleDraftStore: (() throws -> EditorDraftStore)?
+
   init(
     localURL: @escaping @MainActor () throws -> URL = WorkspaceModel.localURL,
     makeTransport: @escaping @MainActor (HubCredentials) throws -> HubTransport = {
@@ -903,7 +905,8 @@ final class WorkspaceModel {
       HubChangeSignal(transport: $0)
     },
     sidebarLoader: @escaping @Sendable (Bool) throws -> NativeSidebarConfiguration? =
-      NativeSidebarConfiguration.loadInstalled
+      NativeSidebarConfiguration.loadInstalled,
+    sampleDraftStore: (() throws -> EditorDraftStore)? = nil
   ) {
     resolveLocalURL = localURL
     self.makeTransport = makeTransport
@@ -912,6 +915,7 @@ final class WorkspaceModel {
     self.credentialStore = credentialStore
     self.widgetLibrary = widgetLibrary
     self.services = services ?? HubServicesModel()
+    self.sampleDraftStore = sampleDraftStore
   }
 
   var queryKey: [String] {
@@ -1985,7 +1989,12 @@ final class WorkspaceModel {
         seed = url == nil && !FileManager.default.fileExists(atPath: path)
       }
       try loadGroups(workspace: demo ? nil : path)
-      try prepareDrafts(path: demo ? nil : path)
+      if demo {
+        draftStore = try sampleDraftStore?()
+        refreshDrafts()
+      } else {
+        try prepareDrafts(path: path)
+      }
       try configureAttachments(path: demo ? ":demo:" + UUID().uuidString : path)
       let recentStore =
         demo
@@ -2427,10 +2436,9 @@ final class WorkspaceModel {
     }.value
   }
 
-  private func prepareDrafts(path: String?) throws {
+  private func prepareDrafts(path: String) throws {
     draftStore = nil
     recoverableDrafts = []
-    guard let path else { return }
     let root = try resolveLocalURL().deletingLastPathComponent().appendingPathComponent("drafts")
     draftStore = EditorDraftStore(root: root, workspace: URL(fileURLWithPath: path))
     refreshDrafts()

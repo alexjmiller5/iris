@@ -162,16 +162,17 @@
       coordinator.parent = self
       coordinator.items = gridItems
       let items = coordinator.items
-      table.selectionHighlightStyle = editorID == nil ? .regular : .none
       for item in table.menu?.items ?? [] { item.isEnabled = actionsEnabled }
       table.allowsMultipleSelection = selection != nil
       let identifiers = (selection == nil ? [] : ["selection"]) + items.map(identifier)
       let columnsChanged = table.tableColumns.map { $0.identifier.rawValue } != identifiers
       let rowsChanged = previous.rows.map(\.byteExactID) != rows.map(\.byteExactID)
+      let editorChanged =
+        previous.editingRow != editingRow || previous.editingColumn != editingColumn
       let contentChanged =
         previous.rows.map(\.record) != rows.map(\.record)
         || previous.rows.map(\.label) != rows.map(\.label)
-        || previous.editorID != editorID || previous.actionsEnabled != actionsEnabled
+        || previous.actionsEnabled != actionsEnabled
         || previous.duplicatedRow != duplicatedRow
         || previous.columns.map { $0.field.property } != columns.map { $0.field.property }
         || previous.titleField?.property != titleField?.property
@@ -183,8 +184,25 @@
       let wrappingChanged = previous.wrapped != wrapped || columnsChanged
       if wrappingChanged { coordinator.wrapHeights = [:] }
       guard columnsChanged || rowsChanged || contentChanged else {
+        if editorChanged {
+          for (recordID, propertyID) in [
+            (previous.editingRow, previous.editingColumn), (editingRow, editingColumn),
+          ] {
+            guard let id = recordID, let field = propertyID,
+              let row = rows.firstIndex(where: { $0.byteExactID == id }),
+              let item = items.firstIndex(where: { $0.column?.id == field })
+            else { continue }
+            let column = item + coordinator.columnOffset
+            if let host = table.view(atColumn: column, row: row, makeIfNecessary: false)?
+              .subviews.first as? NSHostingView<MacRecordCell>
+            {
+              host.rootView = coordinator.cell(row: row, column: column)
+            }
+          }
+        }
         coordinator.restoreSelection()
         coordinator.updateEditor()
+        scrollToEditedColumn(in: table, replacing: previous.editorID)
         return
       }
       let selected =
@@ -245,7 +263,11 @@
         table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: rows.indices))
       }
       coordinator.updateEditor()
-      if editorID != nil, previous.editorID != editorID,
+      scrollToEditedColumn(in: table, replacing: previous.editorID)
+    }
+
+    private func scrollToEditedColumn(in table: NSTableView, replacing previousID: UUID?) {
+      if editorID != nil, previousID != editorID,
         let column = table.tableColumns.firstIndex(where: {
           $0.identifier.rawValue == "property:" + (editingColumn ?? "")
         })
@@ -329,11 +351,12 @@
         outsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [
           .leftMouseDown, .rightMouseDown, .otherMouseDown,
         ]) {
-          [weak self] event in
-          guard let self, let editorView = self.editorHost?.view,
+          [weak self, weak table] event in
+          guard let self, let table, let editorView = self.editorHost?.view,
             let editorWindow = editorView.window
           else { return event }
-          if embedded, event.window === editorWindow {
+          if event.window === editorWindow {
+            guard embedded else { return event }
             if editorView.bounds.contains(editorView.convert(event.locationInWindow, from: nil)) {
               return event
             }
@@ -345,6 +368,7 @@
               window = candidate.parent
             }
           }
+          guard event.window === table.window else { return event }
           self.parent.onDismissEditor()
           return nil  // Dismiss only; the underlying control must not receive this click.
         }
@@ -722,8 +746,14 @@
     var body: some View {
       if embedded {
         content.padding(.horizontal, 3)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-          .background(Color(nsColor: MacWorkspacePalette.canvas))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.vertical, 3)
+          .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 4))
+          .overlay {
+            RoundedRectangle(cornerRadius: 4)
+              .strokeBorder(Color(nsColor: MacWorkspacePalette.accent), lineWidth: 1)
+              .allowsHitTesting(false)
+          }
       } else {
         content.padding(10).frame(width: 340).fixedSize(horizontal: false, vertical: true)
       }

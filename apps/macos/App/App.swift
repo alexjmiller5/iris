@@ -27,6 +27,15 @@ struct IrisApp: App {
         && !ProcessInfo.processInfo.arguments.contains("--normal-startup"))
   }
 
+  private var sampleAppearance: ColorScheme? {
+    #if DEBUG
+      if demo, ProcessInfo.processInfo.environment["IRIS_TEST_APPEARANCE"] == "dark" {
+        return .dark
+      }
+    #endif
+    return nil
+  }
+
   var body: some Scene {
     WindowGroup(id: WorkspaceMenuBar.windowID, for: UUID.self) { ticket in
       Group {
@@ -40,9 +49,11 @@ struct IrisApp: App {
           WorkspaceView(demo: demo)
         #endif
       }
+      .preferredColorScheme(sampleAppearance)
       .modifier(WorkspaceWindowChrome(ticket: ticket.wrappedValue))
     }
     .defaultSize(width: 1000, height: 720)
+    .windowToolbarStyle(.unifiedCompact)
     .commands {
       WorkspaceCommands()
       WorkspaceTabCommands()

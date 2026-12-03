@@ -53,7 +53,11 @@ struct FilterBar: View {
           SortMenu(model: model).compactPopover("Sort")
         }
       }
-      .buttonStyle(.bordered)
+      #if os(macOS)
+        .buttonStyle(MacWorkspaceButtonStyle())
+      #else
+        .buttonStyle(.bordered)
+      #endif
       .controlSize(.small)
       .padding(.horizontal)
       if !model.filters.isEmpty || !model.filterGroups.isEmpty || !model.sortRules.isEmpty

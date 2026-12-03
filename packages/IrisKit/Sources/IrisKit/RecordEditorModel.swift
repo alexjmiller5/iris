@@ -257,6 +257,7 @@ final class RecordEditorModel {
   }
 
   var dirty: Bool { draft.patch.keys.contains { $0 != "id" } || !draft.unknownValues.isEmpty }
+  var hasDraftStore: Bool { store != nil }
   var needsReview: Bool { reviewRequired }
   var isNew: Bool { draft.original == nil }
   /// Everything stored: no pending, refused or failed change.
@@ -449,9 +450,11 @@ final class RecordEditorModel {
   /// Reads this record's recovery journals off the main actor; editing waits for them.
   func prepareRecovery() async {
     guard recoveryPending else { return }
-    let (store, table, recordID) = (store, table, recordID)
+    let (store, table, recordID, journalID) = (store, table, recordID, journalID)
     let result = await Task.detached {
-      Result { try Self.journals(in: store, table: table, recordID: recordID) }
+      Result {
+        try Self.journals(in: store, table: table, recordID: recordID).filter { $0.id != journalID }
+      }
     }.value
     guard recoveryPending else { return }
     recoveryPending = false
@@ -508,6 +511,19 @@ final class RecordEditorModel {
     recoveryChoices = []
     do { try persist() } catch { failure = error.localizedDescription }
     // Recovery never silently replays a write, especially with a stale revision.
+  }
+
+  /// Restores one ordinary edit when its baseline is still current. Paused
+  /// reviews, unfinished operations and variants in other windows need review.
+  func restoreCurrentDraft() {
+    guard loaded, !dirty, recoveryChoices.count == 1, let recovery,
+      let revision = draft.original?["updated_at"]?.text, !revision.isEmpty,
+      recovery.draft.original?["updated_at"]?.text == revision,
+      recovery.autosavePaused != true, recovery.pendingWrite == nil,
+      recovery.undoUnconfirmed != true, recovery.draft.unknownValues.isEmpty,
+      Self.owners[ownerKey(recovery.id)]?.editor == nil
+    else { return }
+    resumeDraft(recovery)
   }
 
   func discardDraft() throws {

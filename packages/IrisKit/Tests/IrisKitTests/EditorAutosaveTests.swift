@@ -14,6 +14,60 @@ struct EditorAutosaveTests {
     "body": .string("Old"), "updated_at": .string("revision-1"),
   ]
 
+  @Test func provisionalTypingIsNotMistakenForAnOlderDraft() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = EditorDraftStore(root: root, workspace: root.appendingPathComponent("fixture"))
+    let editor = RecordEditorModel(
+      properties: properties, original: original, table: "notes", store: store,
+      typingDelay: .seconds(60), loaded: false
+    ) { patch, baseline in
+      (baseline ?? [:]).merging(patch) { _, new in new }
+    }
+    editor.setValue("Typed before the row loaded", for: "title")
+    #expect(try store.all().count == 1)
+    await editor.prepareRecovery()
+    #expect(editor.recovery == nil)
+    editor.adoptStored(original)
+    try await editor.flushAutosave()
+    #expect(editor.draft.original?["title"] == .string("Typed before the row loaded"))
+    #expect(try store.all().isEmpty)
+  }
+
+  @Test func reopensOneOrdinaryDraftAgainstTheSameRevisionWithoutWriting() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = EditorDraftStore(root: root, workspace: root.appendingPathComponent("fixture"))
+    var writes = 0
+    func open(_ baseline: WorkspaceRecord) -> RecordEditorModel {
+      RecordEditorModel(
+        properties: properties, original: baseline, table: "notes", store: store,
+        loaded: false
+      ) { patch, _ in
+        writes += 1
+        return patch
+      }
+    }
+    do {
+      let editor = open(original)
+      editor.setValue("Retained title", for: "title")
+      try editor.keepDraft()
+    }
+    let newer = original.merging(["updated_at": .string("revision-2")]) { _, new in new }
+    let stale = open(newer)
+    await stale.prepareRecovery()
+    stale.adoptStored(newer)
+    stale.restoreCurrentDraft()
+    #expect(stale.recovery != nil)
+    let editor = open(original)
+    await editor.prepareRecovery()
+    editor.adoptStored(original)
+    editor.restoreCurrentDraft()
+    #expect(editor.recovery == nil)
+    #expect(editor.draft.values["title"] == "Retained title")
+    #expect(writes == 0)
+  }
+
   @Test func autosaveSerializesLaterTypingWithReceiptRevision() async throws {
     var calls: [(WorkspaceRecord, WorkspaceRecord?)] = []
     var first: CheckedContinuation<WorkspaceRecord, any Error>?

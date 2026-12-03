@@ -6,6 +6,7 @@ final class RecordGridUITests: XCTestCase {
     continueAfterFailure = false
     let app = XCUIApplication()
     app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
+    app.launchEnvironment["IRIS_TEST_APPEARANCE"] = "dark"
     app.launch()
     app.activate()
     if !app.windows.firstMatch.waitForExistence(timeout: 2) {
@@ -27,6 +28,12 @@ final class RecordGridUITests: XCTestCase {
     XCTAssertFalse(app.buttons["undo-inline"].exists)
     field.typeKey("a", modifierFlags: .command)
     field.typeText("Changed inside the table")
+    XCTAssertEqual(field.value as? String, "Changed inside the table")
+    capture(app, name: "typing-inline-title")
+    let fieldImage = XCTAttachment(screenshot: field.screenshot())
+    fieldImage.name = "typing-inline-title-field-dark"
+    fieldImage.lifetime = .keepAlways
+    add(fieldImage)
     grid.staticTexts.matching(NSPredicate(format: "value == %@", "Draft")).firstMatch.click()
     XCTAssertTrue(
       grid.staticTexts.matching(NSPredicate(format: "value == %@", "Changed inside the table"))

@@ -47,6 +47,7 @@
 
     func makeWorkspaceModel() -> WorkspaceModel {
       let canonical = root
+      let demoWorkspace = canonical.appendingPathComponent("demo-" + UUID().uuidString)
       let services = HubServicesModel(
         alerts: NotificationAlerts(
           directory: canonical.appendingPathComponent("alerts"), delivery: SyntheticDelivery()),
@@ -66,6 +67,12 @@
           try Self.validateContents(canonical)
           return try NativeSidebarConfiguration.load(
             from: canonical.appendingPathComponent("sidebar.json"))
+        },
+        sampleDraftStore: {
+          try Self.validateContents(canonical)
+          return EditorDraftStore(
+            root: canonical.appendingPathComponent("demo-drafts"),
+            workspace: demoWorkspace)
         })
     }
 
