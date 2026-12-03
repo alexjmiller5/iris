@@ -80,9 +80,7 @@ struct RecordSelectionView: View {
               }.disabled(!canChange).accessibilityIdentifier("bulk-apply")
             }
             Button("Move selected to trash", role: .destructive) {
-              apply([
-                "deleted_at": .string(Date().ISO8601Format(.init(includingFractionalSeconds: true)))
-              ])
+              apply(["deleted_at": .bool(true)])
             }.disabled(!canChange).accessibilityIdentifier("bulk-trash")
           } footer: {
             Text(
