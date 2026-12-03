@@ -315,6 +315,30 @@ struct MarkdownEditorTests {
     #expect(external.map(\.absoluteString) == ["https://example.com/source"])
     #expect(try await host.snapshot().value == source)
   }
+  #if os(macOS)
+    @Test func macDocumentStyleLoadsUnderTheEditorPolicyAndKeepsTheMarkdown() async throws {
+      let source = "# A writing surface\n\nKeep the source.\n"
+      let session = MarkdownEditorSession(value: source, label: "Body")
+      let host = MarkdownWebView.Coordinator(session: session)
+      let view = host.makeView()
+      defer { host.stop(view) }
+      for _ in 0..<300 where !session.ready { try await Task.sleep(for: .milliseconds(20)) }
+      try #require(session.ready)
+      let result = try await view.callAsyncJavaScript(
+        """
+        const style = document.getElementById('mac-editor-style');
+        const body = document.querySelector('.native-editor .ProseMirror');
+        const policy = document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
+        return Boolean(style?.sheet?.cssRules.length && body
+          && getComputedStyle(body).fontSize === '16px'
+          && policy.includes("default-src 'none'")
+          && !policy.includes("unsafe-inline"));
+        """, arguments: [:], in: nil, contentWorld: .page)
+      #expect(result as? Bool == true)
+      #expect(try await host.snapshot().value == source)
+    }
+  #endif
+
   @Test func retainedImageRendersInRealWebKitWithoutChangingSource() async throws {
     let source = "![Diagram](/v1/files/raw/diagram.png)\n"
     let session = MarkdownEditorSession(value: source, label: "Body")

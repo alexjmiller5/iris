@@ -788,9 +788,14 @@ public struct WorkspaceView: View {
         await model.flushViewSave()
         let resolved = try await NativeDestinationResolver(workspace: workspace).resolve(
           destination, isCurrent: current)
-        guard current() else { return }
+        #if os(macOS)
+          let initialPage = try? await model.initialPageForSavedView(resolved, workspace: workspace)
+        #else
+          let initialPage: [WorkspaceRow]? = nil
+        #endif
+        guard !Task.isCancelled, current() else { return }
         let context = try model.activateDestination(
-          resolved, workspace: workspace, generation: generation)
+          resolved, workspace: workspace, generation: generation, initialPage: initialPage)
         tableSearchPresented = false
         showingGraph = false
         preferredColumn = .detail
@@ -1631,6 +1636,11 @@ public struct WorkspaceView: View {
   #endif
 
   #if os(macOS)
+    private var macTableControlBackground: some View {
+      Rectangle().fill(.regularMaterial)
+        .overlay(Color(nsColor: MacWorkspacePalette.controls).opacity(0.72))
+    }
+
     private var macTableHeader: some View {
       HStack(spacing: 10) {
         HStack(spacing: 3) {
@@ -1715,7 +1725,10 @@ public struct WorkspaceView: View {
           Label("Find", systemImage: "magnifyingglass").labelStyle(.iconOnly)
         }
         .disabled(!canFind).accessibilityIdentifier("quick-find").help("Find")
-      }.controlSize(.small)
+      }
+      .controlSize(.small)
+      .buttonStyle(.bordered)
+      .transaction { $0.animation = nil }
     }
     private func historyButton(offset: Int, title: String, icon: String, key: KeyEquivalent)
       -> some View
@@ -1737,7 +1750,11 @@ public struct WorkspaceView: View {
       .safeAreaInset(edge: .top, spacing: 0) {
         if model.table != nil {
           FilterBar(model: model, editing: $filterEditing, disabled: editor != nil || !canFind)
-            .background(.bar)
+            #if os(macOS)
+              .background { macTableControlBackground }
+            #else
+              .background(.bar)
+            #endif
         }
       }
       .safeAreaInset(edge: .top) {
@@ -1760,7 +1777,7 @@ public struct WorkspaceView: View {
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal).padding(.vertical, 5)
-          .background(Color(nsColor: MacWorkspacePalette.controls))
+          .background { macTableControlBackground }
         #else
           if let applied = model.appliedView {
             Text(applied.name + (model.viewModified ? " · Modified" : ""))

@@ -1755,8 +1755,33 @@ final class WorkspaceModel {
       generation: prepared.generation)
   }
 
+  #if os(macOS)
+    func initialPageForSavedView(
+      _ resolved: NativeResolvedDestination, workspace: NativeWorkspace
+    ) async throws -> [WorkspaceRow]? {
+      guard resolved.destination.table == table, resolved.destination.state == nil,
+        resolved.row == nil, let saved = resolved.view, let definition = saved.definition,
+        definition.presentation?.kind ?? "table" == "table", var view = saved.view
+      else { return nil }
+      view.columns = nil
+      view.limit = Self.rowsPageSize
+      view.offset = 0
+      let filters = (view.filters ?? []) + (view.groups ?? []).flatMap(\.filters)
+      if filters.contains(where: { $0.relative != nil }) {
+        view.calendar = try calendarContext(
+          timeZone: definition.timeZone, dayStartMinutes: definition.dayStartMinutes ?? 0)
+      }
+      if let exact = MacTableSearch.exactLookup(for: view) {
+        let matches = try await workspace.rows(view: exact)
+        if !matches.isEmpty { return matches }
+      }
+      return try await workspace.rows(view: view)
+    }
+  #endif
+
   func activateDestination(
-    _ resolved: NativeResolvedDestination, workspace: NativeWorkspace, generation: Int
+    _ resolved: NativeResolvedDestination, workspace: NativeWorkspace, generation: Int,
+    initialPage: [WorkspaceRow]? = nil
   ) throws -> WorkspaceEditingContext {
     try requireNavigationReady(workspace: workspace, generation: generation)
     let target = resolved.destination.table
@@ -1774,6 +1799,12 @@ final class WorkspaceModel {
     try applySavedView(resolved.view, context: context, definition: resolved.definition)
     defaultViewNotice = resolved.defaultNotice
     if resolved.row != nil { trash = resolved.isTrashed }
+    if let initialPage {
+      rows = initialPage
+      rowsQuery = queryKey
+      rowsGeneration += 1
+      canLoadMore = initialPage.count == Self.rowsPageSize
+    }
     return context
   }
 
@@ -2053,6 +2084,8 @@ final class WorkspaceModel {
     try installSavedView(latest, context: context)
   }
 
+  private static let rowsPageSize = 100
+
   private func currentRowsView(table: String) throws -> CoreView {
     let definition = try currentViewDefinition()
     return CoreView(
@@ -2095,7 +2128,10 @@ final class WorkspaceModel {
     let query = queryKey
     // A refresh of the shown query (a sync pull, a write, a shared-file commit) keeps
     // every loaded page, so the list neither shrinks nor jumps back to the top.
-    let limit = append || rowsQuery != query ? 100 : max(100, rows.count, minimum)
+    let limit =
+      append || rowsQuery != query
+      ? Self.rowsPageSize
+      : max(Self.rowsPageSize, rows.count, minimum)
     let exportContext = currentExportContext
     loading = true
     defer {

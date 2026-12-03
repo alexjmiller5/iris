@@ -1,6 +1,10 @@
 import SwiftUI
 import WebKit
 
+#if os(macOS)
+  import CryptoKit
+#endif
+
 @MainActor struct MarkdownWebView {
   static let resourceURL = Bundle.module.url(forResource: "editor", withExtension: "html")
   let session: MarkdownEditorSession
@@ -39,12 +43,77 @@ import WebKit
       if let url = MarkdownWebView.resourceURL,
         let html = try? String(contentsOf: url, encoding: .utf8)
       {
-        view.loadHTMLString(html, baseURL: nil)
+        #if os(macOS)
+          view.loadHTMLString(Self.macDocumentHTML(html), baseURL: nil)
+        #else
+          view.loadHTMLString(html, baseURL: nil)
+        #endif
       } else {
         session.fail("The editor could not load. Your Markdown source is available below.")
       }
       return view
     }
+
+    #if os(macOS)
+      private static let macDocumentStyle = """
+        :root {
+          --mac-paper: #faf9ff;
+          --mac-muted-surface: #eeecf6;
+          --mac-ink: #241f31;
+          --mac-muted: #5f566c;
+          --mac-rule: #d8d2e4;
+          --mac-accent: #5640a4;
+        }
+        @media (prefers-color-scheme: dark) {
+          :root {
+            --mac-paper: #171621;
+            --mac-muted-surface: #252237;
+            --mac-ink: #f3eefc;
+            --mac-muted: #bdb3cd;
+            --mac-rule: #3d3751;
+            --mac-accent: #b4a1fb;
+          }
+        }
+        body:has(.native-editor) {
+          background: var(--mac-paper);
+          color: var(--mac-ink);
+        }
+        .native-editor {
+          --color-paper: var(--mac-paper);
+          --color-bone: var(--mac-muted-surface);
+          --color-ink: var(--mac-ink);
+          --color-muted: var(--mac-muted);
+          --color-rule: var(--mac-rule);
+          --color-accent: var(--mac-accent);
+          font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        .native-editor .markdown-editor {
+          background: transparent;
+          border: 0;
+        }
+        .native-editor .rich-document .ProseMirror {
+          font-size: 16px;
+          line-height: 1.65;
+          min-height: max(16rem, 100vh);
+          padding: 1.25rem 3.5rem 2rem 1.25rem;
+        }
+        .native-editor .rich-document .ProseMirror:focus-visible {
+          box-shadow: inset 0 0 0 1px var(--color-accent);
+        }
+        """
+
+      private static func macDocumentHTML(_ resource: String) -> String {
+        guard let styleDirective = resource.range(of: "style-src ") else { return resource }
+        let hash = Data(SHA256.hash(data: Data(macDocumentStyle.utf8))).base64EncodedString()
+        var html = resource
+        html.insert(contentsOf: "'sha256-\(hash)' ", at: styleDirective.upperBound)
+        guard let head = html.range(of: "</head>") else { return resource }
+        html.insert(
+          contentsOf: "<style id=\"mac-editor-style\">\(macDocumentStyle)</style>",
+          at: head.lowerBound)
+        return html
+      }
+    #endif
 
     func render() {
       guard session.ready, let view, lastSent != session.document else { return }

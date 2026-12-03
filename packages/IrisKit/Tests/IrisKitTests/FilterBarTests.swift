@@ -46,6 +46,33 @@ struct FilterBarTests {
     await model.close()
   }
 
+  #if os(macOS)
+    @Test func sameTableViewSwitchPublishesNewRowsWithTheView() async throws {
+      let model = WorkspaceModel()
+      await model.open(demo: true)
+      let context = try await notes(model)
+      let oldRows = model.rows
+      let saved = try await context.workspace.saveView(
+        CoreSaveViewArgs(
+          table: "notes", name: "Ready notes",
+          definition: CoreSavedViewDefinition(
+            version: 1, columns: ["title"],
+            filters: [CoreFilter(column: "status", op: .eq, value: .string("Ready"))])))
+      let destination = try await NativeDestinationResolver(workspace: context.workspace).resolve(
+        NativeDestination(table: "notes", viewID: saved.id), isCurrent: { true })
+      let page = try #require(
+        await model.initialPageForSavedView(destination, workspace: context.workspace))
+      #expect(model.rows == oldRows)
+      #expect(page.map(\.label) == ["Filterbar Ready"])
+      let generation = model.workspaceGeneration
+      _ = try model.activateDestination(
+        destination, workspace: context.workspace, generation: generation, initialPage: page)
+      #expect(model.appliedView?.id == saved.id)
+      #expect(model.rows == page)
+      await model.close()
+    }
+  #endif
+
   @Test func oneOptionGroupIncludesAnyAndExcludesAll() async throws {
     let model = WorkspaceModel()
     await model.open(demo: true)
