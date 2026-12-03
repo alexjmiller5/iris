@@ -75,6 +75,53 @@ final class RecordGridUITests: XCTestCase {
     XCTAssertTrue(topic.exists, "A title autosave must not collapse creation fields")
   }
 
+  func testGridReferencePickerCanSearchAndChangeAReference() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["--demo", "-ApplePersistenceIgnoreState", "YES"]
+    app.launch()
+    app.activate()
+    if !app.windows.firstMatch.waitForExistence(timeout: 2) {
+      app.menuBars.menuBarItems["File"].click()
+      app.menuItems["New Window"].click()
+    }
+    defer { app.terminate() }
+
+    let grid = app.descendants(matching: .any).matching(identifier: "record-grid").firstMatch
+    XCTAssertTrue(grid.waitForExistence(timeout: 15))
+    for name in ["Status", "Body"] {
+      grid.buttons.matching(NSPredicate(format: "title == %@", name)).firstMatch
+        .coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).rightClick()
+      app.menuItems["Hide column"].click()
+    }
+
+    app.buttons["new-record"].firstMatch.click()
+    let sheet = app.sheets.firstMatch
+    let title = sheet.textFields["field-title"]
+    XCTAssertTrue(title.waitForExistence(timeout: 5))
+    title.click()
+    title.typeText("Reference fixture")
+    sheet.buttons["field-topic"].click()
+    let topic = sheet.buttons["Field notes"]
+    XCTAssertTrue(topic.waitForExistence(timeout: 5))
+    topic.click()
+    sheet.buttons["done-record"].click()
+    XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+
+    let cell = grid.staticTexts["Field notes"].firstMatch
+    XCTAssertTrue(cell.waitForExistence(timeout: 5))
+    cell.click()
+    let search = app.textFields["Search records"].firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 5))
+    search.click()
+    search.typeText("Ideas")
+    let replacement = app.buttons["Ideas"].firstMatch
+    XCTAssertTrue(replacement.waitForExistence(timeout: 5))
+    replacement.click()
+    app.typeKey(.escape, modifierFlags: [])
+    XCTAssertTrue(grid.staticTexts["Ideas"].firstMatch.waitForExistence(timeout: 5))
+  }
+
   func testPropertyHelpAppearsBesideItsButton() throws {
     continueAfterFailure = false
     let app = XCUIApplication()

@@ -97,7 +97,7 @@ private struct ReferencePickerView: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(spacing: 4) {
+    let contents = VStack(spacing: 4) {
       if direct { TextField("Search records", text: $model.search) }
       List {
         if !model.selection.ids.isEmpty {
@@ -166,31 +166,38 @@ private struct ReferencePickerView: View {
           if let error = model.error { Text(error).foregroundStyle(.red) }
         }
       }
-      .navigationTitle(field.label)
-      .searchable(text: $model.search, prompt: "Search records")
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) { if !direct { Button("Done") { dismiss() } } }
-      }
-      .task(id: model.search) { await model.reload() }
-      .task { await model.resolveSelected() }
-      .onDisappear { model.invalidateSearch() }
-      .sheet(
-        isPresented: Binding(
-          get: { model.creation != nil }, set: { if !$0 { model.cancelCreation() } })
-      ) {
-        if let editor = model.creation, let creator = model.creator {
-          ReferenceCreationSheet(
-            creator: creator, editor: editor, saving: model.creating,
-            onSave: {
-              Task {
-                await model.save(editor)
-                finishCreation()
-              }
-            }, onCancel: model.cancelCreation)
-        }
+    }
+    return Group {
+      if direct {
+        // An AppKit cell popover has its own search field and no navigation toolbar.
+        contents
+      } else {
+        contents
+          .navigationTitle(field.label)
+          .searchable(text: $model.search, prompt: "Search records")
+          .toolbar {
+            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+          }
       }
     }
-
+    .task(id: model.search) { await model.reload() }
+    .task { await model.resolveSelected() }
+    .onDisappear { model.invalidateSearch() }
+    .sheet(
+      isPresented: Binding(
+        get: { model.creation != nil }, set: { if !$0 { model.cancelCreation() } })
+    ) {
+      if let editor = model.creation, let creator = model.creator {
+        ReferenceCreationSheet(
+          creator: creator, editor: editor, saving: model.creating,
+          onSave: {
+            Task {
+              await model.save(editor)
+              finishCreation()
+            }
+          }, onCancel: model.cancelCreation)
+      }
+    }
   }
 
   /// Publish a created record to the source draft; a single reference is then complete.

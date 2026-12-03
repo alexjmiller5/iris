@@ -861,7 +861,10 @@ click only saves and dismisses; it never activates the control underneath. The e
 menu retain the full editor. Column header menus sort (saved like the Sort popover)
 or add a property's filter chip and open its editor, or toggle Wrap text.
 Keep active drafts mounted through catalog/row refreshes. The Mac table owns the
-editor popover independently of recycled cells; editing does not expand the row. Disable workspace replacement and
+editor popover independently of recycled cells; editing does not expand the row.
+Inline reference pickers use their own search field. Navigation search and toolbar
+items belong to the full record picker; publishing them from an AppKit table
+popover can cause AppKit to throw during toolbar layout. Disable workspace replacement and
 new-record actions while an inline editor is active. Close workspace is always
 enabled and dismisses open surfaces itself; edits are already journaled. Property help popovers belong
 to their individual buttons.
