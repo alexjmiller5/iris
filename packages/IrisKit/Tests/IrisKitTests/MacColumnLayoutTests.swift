@@ -29,9 +29,26 @@
           $0.numberOfColumns > 1
         })
       let status = try #require(table.tableColumns.firstIndex { $0.title == "Status" })
-      table.moveColumn(status, toColumn: 0)
+      let title = try #require(table.tableColumns.firstIndex { $0.title == "Title" })
+      let dragHeader = try #require(table.headerView)
+      let statusRect = dragHeader.headerRect(ofColumn: status)
+      let titleRect = dragHeader.headerRect(ofColumn: title)
+      let start = NSPoint(x: statusRect.midX, y: statusRect.midY)
+      let end = NSPoint(x: titleRect.minX + titleRect.width / 4, y: titleRect.midY)
+      func pointerEvent(_ type: NSEvent.EventType, at point: NSPoint) throws -> NSEvent {
+        try #require(
+          NSEvent.mouseEvent(
+            with: type, location: dragHeader.convert(point, to: nil), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+      }
+      dragHeader.mouseDown(with: try pointerEvent(.leftMouseDown, at: start))
+      dragHeader.mouseDragged(with: try pointerEvent(.leftMouseDragged, at: end))
+      dragHeader.mouseUp(with: try pointerEvent(.leftMouseUp, at: end))
       #expect(model.viewLayout?.first?.id == "status")
-      table.tableColumns[0].width = 410
+      #expect(table.tableColumns.first?.identifier.rawValue == "selection")
+      let reorderedStatus = try #require(table.tableColumns.first { $0.title == "Status" })
+      reorderedStatus.width = 410
       #expect(model.columnWidths["status"] == 410)
       await model.flushViewSave()
       #expect(model.appliedView?.definition?.widths?["status"] == 410)

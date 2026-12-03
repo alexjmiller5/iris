@@ -858,6 +858,11 @@
 
   private final class RecordTableHeaderView: NSTableHeaderView {
     var makeMenu: ((Int) -> NSMenu?)?
+    private var pressedColumn: NSTableColumn?
+    private var pressX: CGFloat = 0
+    private var lastDragX: CGFloat = 0
+    private var dragged = false
+
     override func menu(for event: NSEvent) -> NSMenu? {
       makeMenu?(column(at: convert(event.locationInWindow, from: nil)))
     }
@@ -865,6 +870,7 @@
     var onResizeTracking: ((Bool) -> Void)?
 
     override func mouseDown(with event: NSEvent) {
+      pressedColumn = nil
       let point = convert(event.locationInWindow, from: nil)
       let resize = tableView?.tableColumns.indices.first {
         abs(headerRect(ofColumn: $0).maxX - point.x) <= 5
@@ -873,9 +879,62 @@
         fitColumn?(resize)
         return
       }
+      // AppKit still tracks resize handles. Track column presses here so a header drag
+      // moves the column even when the native header never emits a reorder notification.
+      if resize == nil, event.clickCount == 1, let tableView, tableView.allowsColumnReordering {
+        let index = column(at: point)
+        if tableView.tableColumns.indices.contains(index),
+          tableView.delegate?.tableView?(tableView, shouldReorderColumn: index, toColumn: index)
+            != false
+        {
+          pressedColumn = tableView.tableColumns[index]
+          pressX = point.x
+          lastDragX = point.x
+          dragged = false
+          return
+        }
+      }
       if resize != nil { onResizeTracking?(true) }
       defer { if resize != nil { onResizeTracking?(false) } }
       super.mouseDown(with: event)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+      guard let pressedColumn else { return super.mouseDragged(with: event) }
+      let point = convert(event.locationInWindow, from: nil)
+      let delta = point.x - lastDragX
+      lastDragX = point.x
+      guard dragged || abs(point.x - pressX) >= 5 else { return }
+      dragged = true
+      guard let tableView, let source = tableView.tableColumns.firstIndex(of: pressedColumn) else {
+        return
+      }
+      let destination = column(at: point)
+      guard tableView.tableColumns.indices.contains(destination), destination != source else {
+        return
+      }
+      let midpoint = headerRect(ofColumn: destination).midX
+      let crossed =
+        destination < source
+        ? delta < 0 && point.x < midpoint
+        : delta > 0 && point.x > midpoint
+      guard crossed,
+        tableView.delegate?.tableView?(
+          tableView, shouldReorderColumn: source, toColumn: destination)
+          != false
+      else { return }
+      tableView.moveColumn(source, toColumn: destination)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+      guard let pressedColumn else { return super.mouseUp(with: event) }
+      self.pressedColumn = nil
+      let point = convert(event.locationInWindow, from: nil)
+      if !dragged, bounds.contains(point), let tableView,
+        let index = tableView.tableColumns.firstIndex(of: pressedColumn), column(at: point) == index
+      {
+        tableView.delegate?.tableView?(tableView, didClick: pressedColumn)
+      }
     }
   }
 #endif
