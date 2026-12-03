@@ -59,6 +59,28 @@ final class WorkspaceModel {
     }
   }
   private(set) var workspaceGeneration = 0
+  private(set) var sidebarConfiguration: NativeSidebarConfiguration?
+  private(set) var sidebarConfigurationError: String?
+  private let sidebarLoader: @Sendable (Bool) throws -> NativeSidebarConfiguration?
+
+  func loadSidebarConfiguration(sample: Bool) async {
+    do {
+      let configuration = try await Task.detached(priority: .utility) { [sidebarLoader] in
+        try sidebarLoader(sample)
+      }.value
+      guard !Task.isCancelled else { return }
+      sidebarConfiguration = configuration
+      sidebarConfigurationError = nil
+    } catch {
+      guard !Task.isCancelled else { return }
+      sidebarConfigurationError =
+        "Sidebar configuration could not be read. Check iris/sidebar.json."
+    }
+  }
+
+  var sidebarTables: NativeSidebarTables {
+    NativeSidebarTables(tables, pins: pins?.active ?? [], configuration: sidebarConfiguration)
+  }
   var quickFindRequest = 0
   var tableFindRequest = 0
   private(set) var linkBinding: NativeWorkspaceBinding?
@@ -876,11 +898,14 @@ final class WorkspaceModel {
     services: HubServicesModel? = nil,
     changeSignal: @escaping @MainActor (HubTransport) -> HubChangeSignal? = {
       HubChangeSignal(transport: $0)
-    }
+    },
+    sidebarLoader: @escaping @Sendable (Bool) throws -> NativeSidebarConfiguration? =
+      NativeSidebarConfiguration.loadInstalled
   ) {
     resolveLocalURL = localURL
     self.makeTransport = makeTransport
     makeChangeSignal = changeSignal
+    self.sidebarLoader = sidebarLoader
     self.credentialStore = credentialStore
     self.widgetLibrary = widgetLibrary
     self.services = services ?? HubServicesModel()
@@ -2385,16 +2410,18 @@ final class WorkspaceModel {
     // Forgetting a credential keeps this database open. Its local history
     // remains usable; replacing/closing the client cancels the old model.
     let current = { [weak self] in self?.client === client }
-    pins = NativePinsModel(
-      list: { try await client.listSidebarPins() },
-      pin: { try await client.pinTable($0) },
-      unpin: { try await client.unpinTable($0) },
-      move: { try await client.moveTablePin($0) }, isCurrent: current,
-      didCommit: { [weak self] in
-        guard let self, self.client === client else { return }
-        self.recordLocalChange()
-        await self.reload()
-      })
+    if sidebarConfiguration?.pinnedTables == nil {
+      pins = NativePinsModel(
+        list: { try await client.listSidebarPins() },
+        pin: { try await client.pinTable($0) },
+        unpin: { try await client.unpinTable($0) },
+        move: { try await client.moveTablePin($0) }, isCurrent: current,
+        didCommit: { [weak self] in
+          guard let self, self.client === client else { return }
+          self.recordLocalChange()
+          await self.reload()
+        })
+    }
     recents = NativeRecentsModel(
       store: store,
       resolve: { try await resolver.resolve($0, isCurrent: current) }, isCurrent: current)

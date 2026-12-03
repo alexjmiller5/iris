@@ -929,6 +929,26 @@ installed version and build for acceptance checks. Install over the existing app
 to retain its local workspace and pending edits. An archive/export success is not
 proof of phone installation.
 
+### Mac sidebar preferences
+
+Iris reads `iris/sidebar.json` under `XDG_CONFIG_HOME`, or under `~/.config` if
+that environment variable is unavailable to the app. Restart Iris after editing
+the file. The Home Manager module can generate it:
+
+```nix
+programs.iris.sidebar = {
+  sections = [ "pins" "tables" "recents" ];
+  pinnedTables = [ "inbox" ];
+  tables = [ "notes" "reference" ];
+};
+```
+
+The lists use table IDs and display order. Omit `sections` for the default order
+and `tables` to show all ordinary tables. Supply `pinnedTables` to manage Mac pins
+from the file. An empty list shows no pins. An omitted list uses workspace pins.
+The menu-bar menu follows the Mac pin list. Configured pins are edited in the
+file. Find can still open tables omitted from the sidebar.
+
 ### Mac releases
 
 The tag-only `Release macOS` workflow builds a universal Apple Silicon/Intel

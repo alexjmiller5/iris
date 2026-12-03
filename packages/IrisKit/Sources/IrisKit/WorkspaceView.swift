@@ -148,10 +148,11 @@ public struct WorkspaceView: View {
               DailySection(model: model) { openDestination($0) }.disabled(!canFind)
             #endif
             WorkspaceSidebar(
-              tables: NativeSidebarTables(model.tables, pins: model.pins?.active ?? []),
-              recents: model.recents, pins: model.pins,
+              tables: model.sidebarTables, recents: model.recents, pins: model.pins,
+              sections: model.sidebarConfiguration?.sections
+                ?? NativeSidebarConfiguration.Section.allCases,
               selectedTable: model.table, disabled: !canFind,
-              error: navigationError,
+              error: navigationError ?? model.sidebarConfigurationError,
               onOpen: { openDestination($0) })
           }
           .accessibilityElement(children: .contain)
@@ -211,6 +212,7 @@ public struct WorkspaceView: View {
       }
     }
     .task {
+      await model.loadSidebarConfiguration(sample: demo)
       await model.restoreAtLaunch(demo: demo)
       #if os(macOS)
         restoreClosedTab()

@@ -423,6 +423,10 @@ Mac workspace tabs use AppKit window groups. Cmd+N opens a separate window, Cmd+
 adds a tab and Cmd+Shift+[ or ] cycles the group. A closed tab can reopen with its
 navigation history for the same workspace. The bounded tab history stays in memory
 and holds navigation IDs; editor journals continue to own unfinished input.
+Optional Mac sidebar settings load from `iris/sidebar.json` under the user config
+directory. The Home Manager module writes it through `programs.iris.sidebar`.
+An explicit pin list is authoritative for the Mac presentation and menu bar. An
+omitted list uses the workspace pin contract. Config loading must never write pins.
 The configured table display column stays prominent, while hidden fields remain
 in the editor draft and are reachable through More columns. New required
 fields and validation failures stay visible. A title-only saved view keeps a

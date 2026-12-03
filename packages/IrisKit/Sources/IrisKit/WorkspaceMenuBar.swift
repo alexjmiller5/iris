@@ -52,12 +52,14 @@
     var menu: Menu {
       Self.menu(
         pill: workspace.flatMap { $0.client == nil ? nil : $0.syncPill },
-        recents: workspace?.recents?.entries ?? [], pins: workspace?.pins?.active ?? [])
+        recents: workspace?.recents?.entries ?? [], pins: workspace?.pins?.active ?? [],
+        configuredPins: workspace?.sidebarTables.configuredPins)
     }
 
-    static func menu(pill: SyncPill?, recents: [NativeRecentEntry], pins: [CoreSidebarPin])
-      -> Menu
-    {
+    static func menu(
+      pill: SyncPill?, recents: [NativeRecentEntry], pins: [CoreSidebarPin],
+      configuredPins: [NativeSidebarTable]? = nil
+    ) -> Menu {
       Menu(
         status: pill?.title ?? "No workspace open",
         symbol: pill?.symbol ?? "tray",
@@ -65,9 +67,12 @@
         recents: recents.filter { !$0.loading && $0.unavailable == nil }.prefix(5).map {
           Entry(title: $0.label, destination: $0.destination)
         },
-        pinned: pins.filter { $0.unavailable == nil }.map {
-          Entry(title: $0.tbl, destination: NativeDestination(table: $0.tbl))
-        })
+        pinned: configuredPins?.filter(\.available).map {
+          Entry(title: $0.id, destination: NativeDestination(table: $0.id))
+        }
+          ?? pins.filter { $0.unavailable == nil }.map {
+            Entry(title: $0.tbl, destination: NativeDestination(table: $0.tbl))
+          })
     }
   }
 

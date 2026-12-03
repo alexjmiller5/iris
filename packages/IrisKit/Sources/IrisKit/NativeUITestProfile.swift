@@ -61,10 +61,15 @@
         },
         makeTransport: { _ in throw CocoaError(.featureUnsupported) },
         credentialStore: SyntheticCredentials(), widgetLibrary: nil, services: services,
-        changeSignal: { _ in nil })
+        changeSignal: { _ in nil },
+        sidebarLoader: { _ in
+          try Self.validateContents(canonical)
+          return try NativeSidebarConfiguration.load(
+            from: canonical.appendingPathComponent("sidebar.json"))
+        })
     }
 
-    private static func validateContents(_ root: URL) throws {
+    nonisolated private static func validateContents(_ root: URL) throws {
       var traversalError: Error?
       guard
         let entries = FileManager.default.enumerator(

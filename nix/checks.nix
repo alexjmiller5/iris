@@ -19,6 +19,7 @@ let
       homeModule
       {
         options.home.packages = lib.mkOption { type = lib.types.listOf lib.types.package; default = []; };
+        options.xdg.configFile = lib.mkOption { type = lib.types.attrsOf lib.types.attrs; default = {}; };
         options.assertions = lib.mkOption { type = lib.types.listOf lib.types.attrs; default = []; };
       }
       settings
@@ -27,6 +28,13 @@ let
   enabled = (evaluate { programs.iris = { enable = true; package = fixturePackage; }; }).config;
   disabled = (evaluate {}).config;
   defaultEnabled = (evaluate { programs.iris.enable = true; }).config;
+  sidebarOnly = (evaluate {
+    programs.iris.sidebar = {
+      sections = [ "pins" "tables" ];
+      pinnedTables = [ "inbox" ];
+      tables = [];
+    };
+  }).config;
   customRelease = package.override {
     version = "1.2.3";
     url = "https://example.invalid/releases/app.zip";
@@ -68,6 +76,13 @@ in {
     pkgs.runCommand "iris-darwin-module-check" {} "touch $out";
   home-module = assert disabled.home.packages == [];
     assert enabled.home.packages == [ fixturePackage ];
+    assert sidebarOnly.home.packages == [];
+    assert !(disabled.xdg.configFile ? "iris/sidebar.json");
+    assert builtins.fromJSON sidebarOnly.xdg.configFile."iris/sidebar.json".text == {
+      sections = [ "pins" "tables" ];
+      pinnedTables = [ "inbox" ];
+      tables = [];
+    };
     assert (builtins.head defaultEnabled.home.packages).drvPath == package.drvPath;
     assert lib.all (entry: entry.assertion) enabled.assertions;
     assert customRelease.version == "1.2.3";

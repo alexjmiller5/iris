@@ -75,6 +75,28 @@
       await afterSaveModel.close()
     }
 
+    @Test func configuredSidebarUsesItsOwnFixtureAndNeverWritesWorkspacePins() async throws {
+      let root = freshRoot()
+      let profile = try NativeUITestProfile(root: root)
+      defer {
+        profile.preferences.removePersistentDomain(forName: profile.suiteName)
+        try? FileManager.default.removeItem(at: root)
+      }
+      let file = root.appendingPathComponent("sidebar.json")
+      let json = #"{"sections":["pins","tables"],"pinnedTables":["topics"],"tables":["notes"]}"#
+      try Data(json.utf8).write(to: file)
+      let model = profile.makeWorkspaceModel()
+      await model.loadSidebarConfiguration(sample: false)
+      await model.open()
+      #expect(model.sidebarConfigurationError == nil)
+      #expect(model.sidebarTables.configuredPins?.map(\.id) == ["topics"])
+      #expect(model.sidebarTables.ordinary.map(\.id) == ["notes"])
+      #expect(model.pins == nil)
+      let client = try #require(model.client)
+      #expect(try await client.listSidebarPins().pins.isEmpty)
+      await model.close()
+    }
+
     @Test func explicitInvalidInputCannotBecomeNormalStartup() throws {
       #expect(throws: (any Error).self) {
         _ = try NativeUITestProfile.configured(environment: ["IRIS_UI_TEST_PROFILE_ROOT": ""])

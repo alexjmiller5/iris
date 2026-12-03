@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import IrisKit
@@ -6,7 +7,10 @@ struct NativeSidebarTests {
   @Test func onlyCoreReadOnlyGroupsTablesAndKeepsCatalogOrderAndPurpose() {
     let tables = NativeSidebarTables([
       ["id": .string("notes"), "purpose": .string("Capture Markdown"), "readOnly": .bool(false)],
-      ["id": .string("custom_service"), "purpose": .string("Service-owned records"), "readOnly": .bool(true)],
+      [
+        "id": .string("custom_service"), "purpose": .string("Service-owned records"),
+        "readOnly": .bool(true),
+      ],
       ["id": .string("history_like_name"), "readOnly": .bool(false)],
       ["id": .string("unknown_flag")],
       ["id": .string("catalog_custom"), "readOnly": .bool(true)],
@@ -16,6 +20,47 @@ struct NativeSidebarTests {
     #expect(tables.ordinary.first?.purpose == "Capture Markdown")
     #expect(tables.system.first?.purpose == "Service-owned records")
     #expect(tables.ordinary.last?.purpose == nil)
+  }
+
+  @Test func configuredPinsReplaceTheVisibleSyncedPinsAndTablesFollowTheList() throws {
+    let config = try JSONDecoder().decode(
+      NativeSidebarConfiguration.self,
+      from: Data(
+        #"{"sections":["pins","tables"],"pinnedTables":["tasks"],"tables":["topics","notes"]}"#.utf8
+      ))
+    let records: [WorkspaceRecord] = ["notes", "tasks", "topics", "extra"].map {
+      ["id": .string($0)]
+    }
+    let tables = NativeSidebarTables(
+      records,
+      pins: [
+        CoreSidebarPin(
+          id: "old", tbl: "notes", position: 0, updatedAt: "", deletedAt: nil, unavailable: nil)
+      ], configuration: config)
+    #expect(tables.configuredPins?.map(\.id) == ["tasks"])
+    #expect(tables.ordinary.map(\.id) == ["topics", "notes"])
+    #expect(config.sections == [.pins, .tables])
+  }
+
+  @Test func emptyConfiguredPinsKeepTheSyncedTableInOrdinaryNavigation() throws {
+    let config = try JSONDecoder().decode(
+      NativeSidebarConfiguration.self, from: Data(#"{"pinnedTables":[]}"#.utf8))
+    let tables = NativeSidebarTables(
+      [["id": .string("notes")]],
+      pins: [
+        CoreSidebarPin(
+          id: "old", tbl: "notes", position: 0, updatedAt: "", deletedAt: nil, unavailable: nil)
+      ], configuration: config)
+    #expect(tables.configuredPins == [])
+    #expect(tables.ordinary.map(\.id) == ["notes"])
+  }
+
+  @Test func duplicateSectionsAndTableIDsAreRejected() {
+    for text in [#"{"sections":["pins","pins"]}"#, #"{"pinnedTables":["notes","notes"]}"#] {
+      #expect(throws: DecodingError.self) {
+        try JSONDecoder().decode(NativeSidebarConfiguration.self, from: Data(text.utf8))
+      }
+    }
   }
 
   @Test func refreshedCoreMetadataMovesATableWithoutDroppingIt() {

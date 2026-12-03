@@ -4,6 +4,7 @@ struct WorkspaceSidebar: View {
   let tables: NativeSidebarTables
   let recents: NativeRecentsModel?
   let pins: NativePinsModel?
+  var sections = NativeSidebarConfiguration.Section.allCases
   let selectedTable: String?
   let disabled: Bool
   let error: String?
@@ -15,36 +16,46 @@ struct WorkspaceSidebar: View {
       Text(error).font(.callout).foregroundStyle(.red)
         .accessibilityIdentifier("sidebar-navigation-error")
     }
-    if let recents {
-      RecentDestinations(recents: recents, disabled: disabled, onOpen: onOpen)
-    }
-    if let pins {
-      PinnedTablesSection(pins: pins, selected: selectedTable, disabled: disabled, onOpen: onOpen)
-    }
-    Section("Tables") {
-      ForEach(tables.ordinary) { table in
-        SidebarTableRow(
-          table: table, selected: selectedTable == table.id, disabled: disabled,
-          pinDisabled: pins?.disabled ?? true, onPin: { Task { await pins?.pin(table.id) } }
-        ) {
-          onOpen(NativeDestination(table: table.id))
+    ForEach(sections, id: \.self) { section in
+      switch section {
+      case .recents:
+        if let recents {
+          RecentDestinations(recents: recents, disabled: disabled, onOpen: onOpen)
         }
-      }
-    }
-    if !tables.system.isEmpty {
-      DisclosureGroup("System tables", isExpanded: $systemExpanded) {
-        ForEach(tables.system) { table in
-          SidebarTableRow(
-            table: table, selected: selectedTable == table.id, disabled: disabled,
-            pinDisabled: pins?.disabled ?? true, onPin: { Task { await pins?.pin(table.id) } }
-          ) {
-            onOpen(NativeDestination(table: table.id))
+      case .pins:
+        if let configured = tables.configuredPins {
+          if !configured.isEmpty {
+            Section("Pinned tables") { ForEach(configured) { tableRow($0, canPin: false) } }
+          }
+        } else if let pins {
+          PinnedTablesSection(
+            pins: pins, selected: selectedTable, disabled: disabled, onOpen: onOpen)
+        }
+      case .tables:
+        if !tables.ordinary.isEmpty {
+          Section("Tables") { ForEach(tables.ordinary) { tableRow($0) } }
+        }
+      case .systemTables:
+        if !tables.system.isEmpty {
+          DisclosureGroup("System tables", isExpanded: $systemExpanded) {
+            ForEach(tables.system) { tableRow($0) }
+          }
+          .onChange(of: selectedTable, initial: true) {
+            if tables.system.contains(where: { $0.id == selectedTable }) { systemExpanded = true }
           }
         }
       }
-      .onChange(of: selectedTable, initial: true) {
-        if tables.system.contains(where: { $0.id == selectedTable }) { systemExpanded = true }
-      }
+    }
+  }
+
+  private func tableRow(_ table: NativeSidebarTable, canPin: Bool = true) -> some View {
+    let pin = canPin ? pins : nil
+    return SidebarTableRow(
+      table: table, selected: selectedTable == table.id, disabled: disabled || !table.available,
+      pinDisabled: pin?.disabled ?? true,
+      onPin: pin.map { pin in { Task { await pin.pin(table.id) } } }
+    ) {
+      onOpen(NativeDestination(table: table.id))
     }
   }
 }
@@ -64,7 +75,9 @@ private struct SidebarTableRow: View {
           VStack(alignment: .leading, spacing: 3) {
             Text(table.id.wrappingAtUnderscores).foregroundStyle(.primary)
               .accessibilityLabel(table.id)
-            if let purpose = table.purpose {
+            if !table.available {
+              Text("Unavailable in this workspace").font(.caption).foregroundStyle(.secondary)
+            } else if let purpose = table.purpose {
               Text(purpose).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
           }.frame(maxWidth: .infinity, alignment: .leading)
