@@ -216,9 +216,12 @@ final class WorkspaceModel {
         rejectedEdits: syncStatus?.rejected))
   }
 
+  var hasWorkspaceLinkTarget: Bool {
+    client != nil && (linkBinding != nil || linkIdentityStore != nil)
+  }
+
   var canCopyLink: Bool {
-    client != nil && !loading && !writingRecord && !undoing && !savingView
-      && (linkBinding != nil || linkIdentityStore != nil)
+    hasWorkspaceLinkTarget && !loading && !writingRecord && !undoing && !savingView
   }
 
   func prepareBulkRows(ids: [String]) throws -> BulkRecordModel {

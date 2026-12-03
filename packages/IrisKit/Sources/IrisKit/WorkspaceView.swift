@@ -1700,6 +1700,7 @@ public struct WorkspaceView: View {
         .accessibilityIdentifier("saved-views")
         .help("Manage views")
         catalogEditorButton.labelStyle(.iconOnly).help("Edit catalog")
+          .buttonStyle(WorkspaceHeaderButtonStyle(available: model.editingContext != nil))
         if let purpose = tablePurpose {
           Button {
             showingTableInfo = true
@@ -1730,6 +1731,7 @@ public struct WorkspaceView: View {
         .disabled(!canFind || !model.canCopyLink || model.table == nil)
         .accessibilityIdentifier("copy-workspace-link")
         .help("Copy link")
+        .buttonStyle(WorkspaceHeaderButtonStyle(available: model.hasWorkspaceLinkTarget))
         Button(action: showQuickFind) {
           Label("Find", systemImage: "magnifyingglass").labelStyle(.iconOnly)
         }
@@ -1885,6 +1887,25 @@ public struct WorkspaceView: View {
       .disabled(openingDestination)
   }
 }
+
+#if os(macOS)
+  /// Temporary editing locks keep their accessibility state without flashing the chrome.
+  private struct WorkspaceHeaderButtonStyle: ButtonStyle {
+    let available: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+      configuration.label
+        .font(.system(size: 12))
+        .foregroundStyle(available ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+        .frame(width: 34, height: 21)
+        .background(
+          .primary.opacity(configuration.isPressed && available ? 0.16 : 0.08),
+          in: .rect(cornerRadius: 5)
+        )
+        .contentShape(.rect)
+    }
+  }
+#endif
 
 private struct RecordExportTarget: Identifiable {
   let id = UUID()
