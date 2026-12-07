@@ -951,6 +951,8 @@ file. Find can still open tables omitted from the sidebar.
 
 ### Mac releases
 
+Legacy web and macOS distribution is disabled. The iOS installation instructions above still apply. The retained Mac workflow is documented below for development reference.
+
 The tag-only `Release macOS` workflow builds a universal Apple Silicon/Intel
 application, signs it with Developer ID, notarizes and staples it, then publishes
 `Iris-vX.Y.Z.zip` and `SHA256SUMS` in GitHub Releases. The version stamped into

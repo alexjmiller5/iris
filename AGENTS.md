@@ -228,13 +228,12 @@ never enter the browser bundle. Workers Scripts Write is account-scoped in
 Cloudflare; `scripts/provision.py` mints Iris's own token during bootstrap.
 Pushes to main deploy the web Worker through `.github/workflows/deploy.yml` once
 bootstrap has set `OP_SERVICE_ACCOUNT_TOKEN` (until then the job skips with a
-notice). Cloudflare Access protects the Worker's hostnames; converge it with
-`scripts/cf-access.py`. The public repository is `alexjmiller5/iris`.
+notice). The legacy Worker has no enabled routes or preview URLs. Keep those
+entry points disabled. The public repository is `alexjmiller5/iris`.
 
 Apple validation uses `macos-latest`; signing workflows use standard
-`macos-26-intel` hosted runners. Mac distribution
-uses `.github/workflows/release-macos.yml`, triggered only by
-explicitly approved stable version tags. It stamps the tag version, builds both
+`macos-26-intel` hosted runners. Legacy Mac distribution is disabled in `.github/workflows/release-macos.yml`,
+and its cask is disabled. The retained release workflow stamps a stable tag version, builds both
 Apple Silicon and Intel, exports with the existing Developer ID certificate and
 an app-owned distribution profile, notarizes, staples, checks Gatekeeper and
 publishes the archive before updating the configured Homebrew tap. Xcode resolves
@@ -1246,7 +1245,7 @@ alter generated core code to implement host observation.
 `nix/package.nix` preserves the published signed archive without fixup or stripping.
 `nix/darwin.nix` exports generic enable/package/migrateFromHomebrew options; early
 checks precede application publication and the exact non-zap cask removal precedes
-Homebrew cleanup. Keep the cask publisher available for Homebrew consumers.
+Homebrew cleanup. Legacy cask publishing and managed installation are disabled.
 Migration receipts and runtime data never belong in source.
 
 Catalog editing uses canonical `saveCatalogProperty` and `saveCatalogRule` requests
