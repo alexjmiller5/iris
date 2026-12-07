@@ -57,7 +57,7 @@ public struct WorkspaceCommands: Commands {
     }
     CommandGroup(replacing: .sidebar) {
       Button("Toggle Sidebar") { toggleSidebar?.perform() }
-        .keyboardShortcut("\\", modifiers: .command)
+        .keyboardShortcut("/", modifiers: .command)
         .disabled(toggleSidebar == nil)
     }
   }

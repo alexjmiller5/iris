@@ -1133,7 +1133,7 @@ workspace model while navigation is allowed; the Mac toolbar opens the same Quic
 Mac sidebar rows keep table purpose in help and expose pin and recents actions through
 context menus and accessibility actions. `SidebarMenuBarUITests` checks hidden-sidebar relaunch, query
 focus and visible-sidebar access.
-The sidebar control and Cmd+\ (`WorkspaceCommands`, View > Toggle Sidebar) share
+The sidebar control and Cmd+/ (`WorkspaceCommands`, View > Toggle Sidebar) share
 one visibility binding with a 0.2 s ease-out animation (none under Reduce Motion), persisted as
 `iris.sidebarHidden`; compact iPhone switches sidebar and detail with the system push.
 The Mac status item (`WorkspaceMenuBar`, opt-out in Settings) mirrors the most
