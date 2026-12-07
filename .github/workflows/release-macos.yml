@@ -20,6 +20,7 @@ env:
 
 jobs:
   submit:
+    if: ${{ false }} # Legacy desktop distribution is disabled.
     runs-on: macos-26-intel
     timeout-minutes: 60
     outputs:
