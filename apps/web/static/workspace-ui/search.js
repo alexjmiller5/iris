@@ -1,6 +1,9 @@
 const workspaceSearch = document.querySelector('#workspace-search');
 const workspaceQuery = document.querySelector('#global-query');
 const workspaceResults = document.querySelector('#workspace-results');
+const workspaceSearchStatus = document.querySelector('#workspace-search-status');
+const searchOptions = new Map();
+let nextSearchOptionId = 0;
 const recentSearchTargets = [];
 let searchIndex = [];
 let searchResults = [];
@@ -111,10 +114,50 @@ function highlightSearchText(text, terms, excerpt = false) {
 	}
 	return output + esc(text.slice(cursor, to)) + (to < text.length ? '…' : '');
 }
+function searchOption({ entry, details }, terms, index) {
+	let option = searchOptions.get(entry.key);
+	if (!option) {
+		option = document.createElement('button');
+		option.type = 'button';
+		option.tabIndex = -1;
+		option.setAttribute('role', 'option');
+		option.setAttribute('aria-selected', 'false');
+		option.id = 'workspace-result-' + nextSearchOptionId++;
+		option.dataset.resultKind = entry.kind;
+		option.innerHTML =
+			'<span class="workspace-result-icon">' +
+			icon(entry.kind === 'document' ? 'file' : 'table') +
+			'</span><span class="workspace-result-body"><strong></strong>' +
+			'<span class="workspace-result-snippet" hidden></span>' +
+			'<span class="workspace-result-meta"></span></span>' +
+			'<span class="workspace-result-open" aria-hidden="true">' +
+			icon('open') +
+			'</span>';
+		searchOptions.set(entry.key, option);
+	}
+	option.dataset.resultIndex = index;
+	const heading = option.querySelector('strong');
+	const snippet = option.querySelector('.workspace-result-snippet');
+	const meta = option.querySelector('.workspace-result-meta');
+	const headingHTML = highlightSearchText(entry.heading.text, terms);
+	const snippetHTML = details
+		.map(
+			(field) =>
+				(field.label ? '<span class="match-field">' + esc(field.label) + '</span> ' : '') +
+				highlightSearchText(field.text, terms, true)
+		)
+		.join(' <span aria-hidden="true">·</span> ');
+	if (heading.innerHTML !== headingHTML) heading.innerHTML = headingHTML;
+	if (snippet.innerHTML !== snippetHTML) snippet.innerHTML = snippetHTML;
+	snippet.hidden = !snippetHTML;
+	if (meta.textContent !== entry.meta) meta.textContent = entry.meta;
+	return option;
+}
+
 function renderWorkspaceSearch() {
 	const terms = termsForSearch(workspaceQuery.value);
 	const { items, count } = findWorkspaceMatches(workspaceQuery.value, terms);
-	searchResults = items;
+	const previousKey = searchResults[activeSearchResult]?.entry.key;
 	const label = terms.length
 		? count > items.length
 			? 'Showing ' + items.length + ' of ' + count
@@ -122,53 +165,40 @@ function renderWorkspaceSearch() {
 		: recentSearchTargets.some((key) => searchIndex.some((entry) => entry.key === key))
 			? 'Recently opened'
 			: 'Workspace';
-	$('#workspace-search-status').textContent = label;
-	workspaceResults.innerHTML = items
-		.map(({ entry, details }, index) => {
-			const snippet = details
-				.map(
-					(field) =>
-						(field.label ? '<span class="match-field">' + esc(field.label) + '</span> ' : '') +
-						highlightSearchText(field.text, terms, true)
-				)
-				.join(' <span aria-hidden="true">·</span> ');
-			return (
-				'<button type="button" tabindex="-1" role="option" aria-selected="false" id="workspace-result-' +
-				index +
-				'" data-result-index="' +
-				index +
-				'" data-result-kind="' +
-				entry.kind +
-				'">' +
-				'<span class="workspace-result-icon">' +
-				icon(entry.kind === 'document' ? 'file' : 'table') +
-				'</span>' +
-				'<span class="workspace-result-body"><strong>' +
-				highlightSearchText(entry.heading.text, terms) +
-				'</strong>' +
-				(snippet ? '<span class="workspace-result-snippet">' + snippet + '</span>' : '') +
-				'<span class="workspace-result-meta">' +
-				esc(entry.meta) +
-				'</span></span>' +
-				'<span class="workspace-result-open" aria-hidden="true">' +
-				icon('open') +
-				'</span></button>'
-			);
-		})
-		.join('');
-	workspaceResults.scrollTop = 0;
-	selectWorkspaceResult(items.length ? 0 : -1, false);
+	if (workspaceSearchStatus.textContent !== label) workspaceSearchStatus.textContent = label;
+
+	const keys = new Set(items.map(({ entry }) => entry.key));
+	for (const [key, option] of searchOptions) {
+		if (!keys.has(key)) {
+			option.remove();
+			searchOptions.delete(key);
+		}
+	}
+	items.forEach((item, index) => {
+		const option = searchOption(item, terms, index);
+		const position = workspaceResults.children[index] ?? null;
+		if (option !== position) workspaceResults.insertBefore(option, position);
+	});
+
+	searchResults = items;
+	const keptIndex = items.findIndex(({ entry }) => entry.key === previousKey);
+	if (keptIndex === -1) workspaceResults.scrollTop = 0;
+	selectWorkspaceResult(Math.max(keptIndex, 0), false);
 }
+
 function selectWorkspaceResult(index, scroll = true) {
 	if (!searchResults.length) {
+		activeSearchResult = -1;
 		workspaceQuery.removeAttribute('aria-activedescendant');
 		return;
 	}
-	const old = workspaceResults.children[activeSearchResult];
-	old?.setAttribute('aria-selected', 'false');
 	activeSearchResult = (index + searchResults.length) % searchResults.length;
+	const old = workspaceResults.querySelector('[aria-selected="true"]');
 	const selected = workspaceResults.children[activeSearchResult];
-	selected.setAttribute('aria-selected', 'true');
+	if (old !== selected) {
+		old?.setAttribute('aria-selected', 'false');
+		selected.setAttribute('aria-selected', 'true');
+	}
 	workspaceQuery.setAttribute('aria-activedescendant', selected.id);
 	if (scroll) selected.scrollIntoView({ block: 'nearest' });
 }
@@ -206,16 +236,19 @@ async function openWorkspaceSearchResult(index) {
 	}
 }
 let searchRequest = 0;
-async function searchWorkspace() {
-	const token = ++searchRequest;
-	const text = workspaceQuery.value.trim();
-	searchIndex = collectWorkspaceSearch();
-	renderWorkspaceSearch();
-	if (!text || !backend?.search) return;
+let searchTimer;
+let searchPending = false;
+
+function setSearchPending(pending) {
+	searchPending = pending;
+	workspaceResults.setAttribute('aria-busy', String(pending));
+}
+
+async function finishWorkspaceSearch(token, text) {
 	try {
 		const matches = await backend.search(text);
 		if (token !== searchRequest || !workspaceSearch.open) return;
-		const collected = new Map(searchIndex.map((entry) => [entry.key, entry]));
+		const collected = new Map(collectWorkspaceSearch().map((entry) => [entry.key, entry]));
 		for (const row of matches) {
 			const key = row.tableId + ':record:' + row.id;
 			if (!collected.has(key))
@@ -231,13 +264,36 @@ async function searchWorkspace() {
 		}
 		searchIndex = [...collected.values()];
 		renderWorkspaceSearch();
-	} catch (error) {
-		if (token === searchRequest && workspaceSearch.open)
-			document.querySelector('#workspace-search-status').textContent =
-				'Workspace search is unavailable. ' + (error?.message ?? error);
+	} catch {
+		if (token !== searchRequest || !workspaceSearch.open) return;
+		searchIndex = collectWorkspaceSearch();
+		renderWorkspaceSearch();
+		workspaceSearchStatus.textContent = 'Workspace search is unavailable.';
+	} finally {
+		if (token === searchRequest) setSearchPending(false);
 	}
 }
-workspaceQuery.addEventListener('input', () => void searchWorkspace());
+
+function searchWorkspace() {
+	const token = ++searchRequest;
+	clearTimeout(searchTimer);
+	const text = workspaceQuery.value.trim();
+	if (!text || !backend?.search) {
+		setSearchPending(false);
+		searchIndex = collectWorkspaceSearch();
+		renderWorkspaceSearch();
+		return;
+	}
+	// Keep the current list until the latest search can replace it in one pass.
+	setSearchPending(true);
+	searchTimer = setTimeout(() => void finishWorkspaceSearch(token, text), 100);
+}
+workspaceQuery.addEventListener('input', searchWorkspace);
+workspaceSearch.addEventListener('close', () => {
+	searchRequest++;
+	clearTimeout(searchTimer);
+	setSearchPending(false);
+});
 workspaceQuery.addEventListener('keydown', (event) => {
 	if (event.isComposing) return;
 	if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -245,7 +301,7 @@ workspaceQuery.addEventListener('keydown', (event) => {
 		selectWorkspaceResult(activeSearchResult + (event.key === 'ArrowDown' ? 1 : -1));
 	} else if (event.key === 'Enter') {
 		event.preventDefault();
-		openWorkspaceSearchResult(activeSearchResult);
+		if (!searchPending) openWorkspaceSearchResult(activeSearchResult);
 	}
 });
 workspaceResults.addEventListener('click', (event) => {

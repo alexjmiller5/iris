@@ -118,10 +118,10 @@
 		box-sizing: border-box;
 		width: 100%;
 		min-width: 0;
-		border: 1px solid var(--color-rule);
+		border: 1px solid var(--connection-rule, var(--color-rule));
 		border-radius: 0.4rem;
 		padding: 0.55rem;
-		background: var(--color-paper);
+		background: var(--connection-paper, var(--color-paper));
 		font: inherit;
 		font-size: 0.8rem;
 	}
@@ -134,14 +134,39 @@
 		padding: 0.55rem;
 		border-radius: 0.4rem;
 		font-size: 0.78rem;
-		background: var(--color-ink);
-		color: var(--color-paper);
+		background: var(--connection-accent, var(--color-accent));
+		color: var(--connection-on-accent, var(--color-on-accent));
+		font-weight: 600;
 		cursor: pointer;
 	}
-	.secondary {
-		background: var(--color-bone);
-		color: var(--color-ink);
-		border: 1px solid var(--color-rule);
+	button:enabled:hover,
+	.approval:hover {
+		background: color-mix(
+			in srgb,
+			var(--connection-accent, var(--color-accent)),
+			var(--connection-ink, var(--color-ink)) 12%
+		);
+	}
+	button:enabled:active,
+	.approval:active {
+		background: color-mix(
+			in srgb,
+			var(--connection-accent, var(--color-accent)),
+			var(--connection-ink, var(--color-ink)) 22%
+		);
+	}
+	button.secondary {
+		background: var(--connection-paper, var(--color-paper));
+		color: var(--connection-ink, var(--color-ink));
+		border: 1px solid var(--connection-rule, var(--color-rule));
+	}
+	button.secondary:enabled:hover,
+	summary:hover {
+		background: var(--connection-hover, var(--color-bone));
+	}
+	button.secondary:enabled:active,
+	summary:active {
+		background: var(--connection-active, var(--color-rule));
 	}
 	button:disabled {
 		opacity: 0.5;
@@ -149,7 +174,7 @@
 	}
 	.hint {
 		font-size: 0.75rem;
-		color: var(--color-muted);
+		color: var(--connection-muted, var(--color-muted));
 		line-height: 1.5;
 		overflow-wrap: anywhere;
 	}
@@ -162,7 +187,9 @@
 	summary {
 		cursor: pointer;
 		font-size: 0.8rem;
-		margin: 0.6rem 0;
+		margin: 0.4rem 0;
+		padding: 0.35rem 0.5rem;
+		border-radius: 0.4rem;
 	}
 	details label {
 		display: block;
@@ -176,7 +203,7 @@
 	button:focus-visible,
 	a:focus-visible,
 	summary:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--connection-accent, var(--color-accent));
 		outline-offset: 2px;
 	}
 </style>

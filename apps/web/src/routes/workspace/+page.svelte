@@ -147,14 +147,22 @@
 
 <style>
 	.workspace-connection {
+		--connection-paper: light-dark(#ffffff, #191919);
+		--connection-ink: light-dark(#191919, #f0efed);
+		--connection-rule: light-dark(#e9e9e7, #373737);
+		--connection-muted: light-dark(#625f5a, #bcbab6);
+		--connection-hover: color-mix(in srgb, var(--connection-paper), var(--connection-ink) 9%);
+		--connection-active: color-mix(in srgb, var(--connection-paper), var(--connection-ink) 16%);
+		--connection-accent: light-dark(#246eba, #82b8ed);
+		--connection-on-accent: light-dark(#ffffff, #191919);
 		max-width: min(420px, calc(100% - 32px));
 		width: 100%;
 		margin: auto;
 		padding: 16px;
-		border: 1px solid var(--color-rule);
+		border: 1px solid var(--connection-rule);
 		border-radius: 12px;
-		background: var(--color-paper);
-		color: var(--color-ink);
+		background: var(--connection-paper);
+		color: var(--connection-ink);
 	}
 	.workspace-connection::backdrop {
 		background: #0006;
@@ -171,7 +179,20 @@
 		font-weight: 650;
 	}
 	.workspace-connection header button {
-		cursor: pointer;
+		padding: 0.35rem 0.55rem;
+		border-radius: 0.4rem;
+		font-size: 0.78rem;
+		font-weight: 600;
+	}
+	.workspace-connection header button:hover {
+		background: var(--connection-hover);
+	}
+	.workspace-connection header button:active {
+		background: var(--connection-active);
+	}
+	.workspace-connection header button:focus-visible {
+		outline: 2px solid var(--connection-accent);
+		outline-offset: 2px;
 	}
 	.workspace-startup {
 		position: fixed;

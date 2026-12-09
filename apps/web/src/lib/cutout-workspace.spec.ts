@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { compileView, type View } from 'iris-core/client';
+import { describe, expect, it, vi } from 'vitest';
 import { CutoutWorkspace } from './cutout-workspace';
 import type { WorkspaceDatabase } from './database';
 
 const revision = '2026-02-01T12:00:00.000Z';
 
-function fixture() {
+function fixture(relative = false) {
+	const groups = relative
+		? [{ match: 'all', filters: [{ column: 'due', op: 'eq', relative: 'today' }] }]
+		: undefined;
 	const calls: [string, unknown][] = [];
 	const request = async (method: string, args: unknown) => {
 		calls.push([method, args]);
@@ -16,7 +20,8 @@ function fixture() {
 						properties: [
 							{ tbl: 'widgets', col: 'title', type: 'text', label: 'Title' },
 							{ tbl: 'widgets', col: 'name', type: 'text', label: 'Other name' },
-							{ tbl: 'widgets', col: 'computed', type: 'text', derived_by: 'sql' }
+							{ tbl: 'widgets', col: 'computed', type: 'text', derived_by: 'sql' },
+							{ tbl: 'widgets', col: 'due', type: 'date' }
 						]
 					},
 					status: { skippedTables: [] }
@@ -30,15 +35,25 @@ function fixture() {
 							view: {
 								table: 'widgets',
 								columns: ['title'],
-								filters: [{ column: 'title', op: 'not_empty' }]
+								filters: [{ column: 'title', op: 'not_empty' }],
+								groups
 							},
-							definition: { presentation: { kind: 'table' } }
+							definition: {
+								version: 2,
+								presentation: { kind: 'table' },
+								...(relative ? { groups, timeZone: 'America/New_York', dayStartMinutes: 240 } : {})
+							}
 						}
 					]
 				};
 			case 'getViewDefault':
 				return { viewId: 'saved' };
 			case 'rows':
+				if (relative)
+					compileView((args as { view: View }).view, [
+						{ tbl: 'widgets', col: 'title', type: 'text' },
+						{ tbl: 'widgets', col: 'due', type: 'date' }
+					]);
 				return [{ id: 'opaque-id', title: 'Real row', name: 'Other value', updated_at: revision }];
 			case 'writeability':
 				return { writable: true };
@@ -68,6 +83,27 @@ describe('replacement workspace database adapter', () => {
 			view: { table: 'widgets', filters: [{ column: 'title', op: 'not_empty' }] }
 		});
 		expect(calls.find(([method]) => method === 'rows')?.[1]).not.toHaveProperty('view.columns');
+	});
+
+	it('uses the saved time zone and day boundary for a default view with relative groups', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date('2026-02-01T08:30:00.000Z'));
+		try {
+			const { calls, workspace } = fixture(true);
+			await workspace.load('widgets');
+			expect(calls.find(([method]) => method === 'rows')?.[1]).toMatchObject({
+				view: {
+					groups: [{ filters: [{ column: 'due', relative: 'today' }] }],
+					calendar: {
+						today: '2026-01-31',
+						start: '2026-01-31T09:00:00.000Z',
+						end: '2026-02-01T09:00:00.000Z'
+					}
+				}
+			});
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('sends an optimistic canonical patch and refuses writes to derived properties', async () => {

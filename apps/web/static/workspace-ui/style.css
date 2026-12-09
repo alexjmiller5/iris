@@ -36,7 +36,7 @@ button {
 	border-radius: 5px;
 	padding: 0;
 }
-button:hover {
+:where(.iris-workspace) button:where(:enabled):hover {
 	background: var(--hover);
 }
 :focus-visible {

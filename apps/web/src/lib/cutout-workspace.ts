@@ -1,10 +1,12 @@
 import {
 	allowed,
+	calendarPolicy,
 	displayName,
 	validEditTimestamp,
 	type Property,
 	type Row
 } from 'iris-core/client';
+import { calendarContext } from './calendar-context';
 import type { WorkspaceDatabase } from './database';
 
 type Column = {
@@ -166,8 +168,14 @@ export class CutoutWorkspace {
 		});
 		if (!views.length) views.push({ name: 'All pages', type: 'table' });
 		const { columns: _projection, ...query } = view?.view ?? { table: id };
+		const policy = view?.definition ? calendarPolicy(view.definition) : null;
+		const calendar = policy
+			? calendarContext(policy.timeZone, undefined, policy.dayStartMinutes)
+			: query.calendar;
 		const [rows, optionPairs] = await Promise.all([
-			this.database.request('rows', { view: { ...query, table: id, limit: 201, offset } }),
+			this.database.request('rows', {
+				view: { ...query, calendar, table: id, limit: 201, offset }
+			}),
 			Promise.all(
 				columns
 					.filter(
