@@ -66,15 +66,9 @@ function parseCalendarTime(input) {
 	const resolved = match[3] ? (hour % 12) + (match[3].toLowerCase() === 'pm' ? 12 : 0) : hour;
 	return String(resolved).padStart(2, '0') + ':' + (match[2] || '00');
 }
-function dateDisplay(row) {
-	if (!row.due) return '';
-	const formatTime = (time) => {
-		if (!time) return '';
-		const [hours, minutes] = time.split(':');
-		return ' ' + (+hours % 12 || 12) + ':' + minutes + (+hours < 12 ? ' AM' : ' PM');
-	};
-	const start = formatDate(row.due) + formatTime(row.dueTime);
-	return start + (row.dueEnd ? ' → ' + formatDate(row.dueEnd) + formatTime(row.dueEndTime) : '');
+function formatDateCell(value) {
+	const date = localDate(value);
+	return Number.isFinite(+date) && dateKey(date) === value ? calendarDateText.format(date) : value;
 }
 function datePicker(
 	anchor,

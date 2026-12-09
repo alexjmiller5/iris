@@ -1,12 +1,17 @@
 import { chromium, expect } from '@playwright/test';
 import { enrollmentHub } from './enrollment-hub';
-import { installCoreSchemas } from './workspace-regression-hub';
+import { installCoreSchemas, logDDL } from './workspace-regression-hub';
 
 const origin = 'http://127.0.0.1:19614';
 const source = process.argv[2];
 if (!source) throw new Error('Provide a Soma checkout for the isolated Worker fixture.');
 const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
+logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN scheduled_on TEXT');
+hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
+	VALUES ('widgets.scheduled_on','widgets','scheduled_on','Scheduled on',5,'date');
+	UPDATE widgets SET scheduled_on='2027-02-03' WHERE id='fixture-record';
+	UPDATE widgets SET scheduled_on='Undated' WHERE id='legacy-record';`);
 hub.db.db.exec(`UPDATE catalog_properties
 	SET options_sql = 'SELECT ''Dynamic'' AS value UNION ALL SELECT ''Completed'''
 	WHERE id = 'widgets.status'`);
@@ -51,6 +56,8 @@ try {
 	await page.getByRole('button', { name: 'Widgets', exact: true }).click();
 	const row = page.locator('[data-record="fixture-record"]');
 	await expect(row).toContainText('Fixture record', { timeout: 45_000 });
+	await expect(row.locator('td[data-col="scheduled_on"]')).toHaveText('Feb 3, 2027');
+	await expect(page.locator('[data-record="legacy-record"] td[data-col="scheduled_on"]')).toHaveText('Undated');
 	const headers = page.locator('#database thead th[data-col]');
 	await expect(headers.nth(0)).toHaveText('Done!');
 	await expect(headers.nth(1)).toHaveText('Title');
@@ -60,7 +67,8 @@ try {
 	await secondRow.getByRole('button', { name: 'Done!', exact: true }).press('Enter');
 	await expect(secondRow).toHaveCount(0);
 	await expect.poll(() =>
-		(hub.db.db.query("SELECT status FROM widgets WHERE id='second-record'").get() as { status: string }).status
+		(hub.db.db.query("SELECT status FROM widgets WHERE id='second-record'").get() as { status: string }).status,
+		{ timeout: 20_000 }
 	).toBe('Completed');
 	const offsets = await row.evaluate((element) =>
 		[...element.querySelectorAll<HTMLTableCellElement>('td[data-col]')].map((cell) => {

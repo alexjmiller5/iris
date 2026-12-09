@@ -89,7 +89,7 @@ const display = (col, row) => {
 			.map((label) => badge(col.id, label))
 			.join('');
 	if (col.type === 'date' && typeof value === 'string')
-		return '<span class="cell-text">' + esc(dateDisplay({ due: value })) + '</span>';
+		return '<span class="cell-text">' + esc(formatDateCell(value)) + '</span>';
 	const text = Array.isArray(value)
 		? value.join(', ')
 		: typeof value === 'object'
