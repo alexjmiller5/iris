@@ -3,8 +3,19 @@ use tauri::webview::NewWindowResponse;
 use tauri::{Url, WebviewUrl, WebviewWindowBuilder};
 use url::Origin;
 
+fn is_cloudflare_challenge(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url.host_str() == Some("challenges.cloudflare.com")
+        && url.port().is_none()
+        && url.path().starts_with("/cdn-cgi/challenge-platform/")
+}
+
+fn opens_in_browser(url: &Url) -> bool {
+    matches!(url.scheme(), "https" | "http" | "mailto") && !is_cloudflare_challenge(url)
+}
+
 fn opened_in_browser(url: &Url) {
-    if matches!(url.scheme(), "https" | "http" | "mailto") {
+    if opens_in_browser(url) {
         if let Err(error) = Command::new("/usr/bin/open").arg(url.as_str()).spawn() {
             eprintln!("Could not open the link in your browser: {error}");
         }
@@ -46,7 +57,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .min_inner_size(480.0, 440.0)
                 .on_navigation(move |url| {
                     let target = url.origin();
-                    if target == origin || identity.contains(&target) {
+                    if target == origin
+                        || identity.contains(&target)
+                        || is_cloudflare_challenge(url)
+                    {
                         return true;
                     }
                     opened_in_browser(url);
@@ -66,6 +80,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cloudflare_challenges_are_never_external_browser_links() {
+        let challenge = endpoint("https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/crashed_retry/flexible?lang=auto").unwrap();
+        assert!(!opens_in_browser(&challenge));
+        assert!(opens_in_browser(
+            &endpoint("https://example.test/approval").unwrap()
+        ));
+        assert!(opens_in_browser(
+            &endpoint(
+                "https://challenges.cloudflare.com.example.test/cdn-cgi/challenge-platform/test"
+            )
+            .unwrap()
+        ));
+    }
 
     #[test]
     fn identity_redirects_allow_only_configured_https_origins() {

@@ -26,6 +26,7 @@ Common extras:
                                                 once (client secret printed ONCE -
                                                 store it), then attached to the
                                                 app as a non_identity policy
+  --idp <type>                                  repeat to offer multiple login methods
   --dry-run                                     print the plan, change nothing
 
 Login is the Cloudflare identity provider (sign in with the Cloudflare account);
@@ -75,16 +76,16 @@ def unwrap(r: httpx.Response) -> dict | list:
     return body["result"]
 
 
-def desired_app(name: str, uris: list[str], session: str, idp: str, *policies: dict) -> dict:
+def desired_app(name: str, uris: list[str], session: str, idps: list[str], *policies: dict) -> dict:
     """The full app body we want Cloudflare to hold. Pure - safe to diff/print."""
     return {
         "name": name,
         "type": "self_hosted",
         "destinations": [{"type": "public", "uri": u} for u in uris],
         "session_duration": session,
-        "allowed_idps": [idp],
+        "allowed_idps": idps,
         # One allowed IdP means there is nothing to choose - skip the chooser.
-        "auto_redirect_to_identity": True,
+        "auto_redirect_to_identity": len(idps) == 1,
         "app_launcher_visible": True,
         "policies": list(policies),
     }
@@ -146,7 +147,12 @@ def upsert(c: httpx.Client, account: str, apps: list, want: dict, dry_run: bool)
         if dry_run:
             print(f"WOULD UPDATE '{want['name']}' -> {uris}")
             return
-        unwrap(c.put(f"{API}/accounts/{account}/access/apps/{existing['id']}", json=want))
+        # Access app updates retain the existing cookie protections.
+        payload = {
+            **{key: existing[key] for key in ("http_only_cookie_attribute", "eager_redirect_cookie_setting") if key in existing},
+            **want,
+        }
+        unwrap(c.put(f"{API}/accounts/{account}/access/apps/{existing['id']}", json=payload))
         print(f"updated '{want['name']}' -> {uris}")
     else:
         print(f"'{want['name']}' already converged")
@@ -161,7 +167,7 @@ def main() -> None:
     ap.add_argument("--pwa", action="store_true", help="also bypass the cookie-less PWA assets")
     ap.add_argument("--public-path", action="append", default=[], dest="public_paths")
     ap.add_argument("--service-token", help="name of an Access service token to admit")
-    ap.add_argument("--idp", default="cloudflare", help="IdP type: cloudflare or onetimepin")
+    ap.add_argument("--idp", action="append", help="IdP type, repeatable (default: cloudflare)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan, change nothing")
     args = ap.parse_args()
 
@@ -176,9 +182,12 @@ def main() -> None:
 
     # IdP ids are per-account, so look ours up by type rather than hardcoding it.
     idps = unwrap(c.get(f"{API}/accounts/{account}/access/identity_providers"))
-    idp = next((i["id"] for i in idps if i["type"] == args.idp), None)
-    if idp is None:
-        sys.exit(f"No '{args.idp}' identity provider on this account: {[i['type'] for i in idps]}")
+    provider_ids = []
+    for provider_type in dict.fromkeys(args.idp or ["cloudflare"]):
+        provider_id = next((i["id"] for i in idps if i["type"] == provider_type), None)
+        if provider_id is None:
+            sys.exit(f"No '{provider_type}' identity provider on this account: {[i['type'] for i in idps]}")
+        provider_ids.append(provider_id)
 
     apps = unwrap(c.get(f"{API}/accounts/{account}/access/apps", params={"per_page": 100}))
 
@@ -196,7 +205,7 @@ def main() -> None:
         c,
         account,
         apps,
-        desired_app(args.name, args.domains, args.session, idp, *policies),
+        desired_app(args.name, args.domains, args.session, provider_ids, *policies),
         args.dry_run,
     )
 
@@ -210,7 +219,7 @@ def main() -> None:
                 f"{args.name} - public assets",
                 [d + p for d in args.domains for p in public_paths],
                 args.session,
-                idp,
+                provider_ids,
                 {
                     "name": f"{args.name} - public assets bypass",
                     "decision": "bypass",

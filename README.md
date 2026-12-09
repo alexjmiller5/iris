@@ -189,8 +189,10 @@ workspace uses Cloudflare Access, list the exact team and sign-in provider origi
 `programs.iris-desktop.accessOrigins`. Disable the older Iris package before
 installing this app. Both packages use the `Iris.app` bundle name.
 
-Sign in to the protected site, choose **Open my workspace**, then use
-**Connect to a hub** and **Approve this browser**. The Soma approval page
+For Cloudflare Access, use the email code option in the desktop window. A Google
+sign-in completed in the system browser establishes a separate browser session.
+After signing in, choose **Open my workspace**, then use **Connect to a hub**
+and **Approve this browser**. The Soma approval page
 opens in the system browser. Compare its code with the one in Iris before
 approving. Iris on a replacement device needs a new enrollment. The browser
 and desktop app have separate local replicas, and their changes sync through
