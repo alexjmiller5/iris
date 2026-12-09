@@ -37,6 +37,10 @@ schema from the operator. Ordinary table defaults are unaffected.
   memory and are never part of the cache manifest. The dependency-free Soma
   table-pull helper in `vendor/soma` is pinned to upstream revision
   `f66ab925504485ac0d9376a7762b3e17eca8f9e1`.
+- `apps/desktop`: Tauri shell for the hosted Iris workspace. The Nix module
+  accepts the workspace and its Access origin. Links to other origins open in
+  the system browser. The hosted UI has no Tauri commands or remote capabilities.
+  Its WebKit storage is separate from the user's web browser.
 - `apps/ios`, `apps/macos`: XcodeGen SwiftUI targets consuming IrisKit.
 - `packages/IrisKit/Sources/IrisExtensionSupport`: portable generated DTOs, shared
   calendar policy and bounded read-only SQLite extension reader. No JavaScriptCore,

@@ -180,6 +180,22 @@ index. External edits and sync pulls update the persistent index before searchin
 Trashed rows stay out of quick find. A warning identifies potentially incomplete
 results when tables are excluded from sync.
 
+## Desktop workspace
+
+The Tauri app opens your hosted Iris workspace in a macOS window. Install
+the app with the `darwinModules.desktop` module and set
+`programs.iris-desktop.workspaceUrl` to the workspace's HTTPS address. If your
+workspace uses Cloudflare Access, supply its exact identity origin as
+`programs.iris-desktop.accessUrl`. Disable the older Iris package before
+installing this app. Both packages use the `Iris.app` bundle name.
+
+Sign in to the protected site, choose **Open my workspace**, then use
+**Connect to a hub** and **Approve this browser**. The Soma approval page
+opens in the system browser. Compare its code with the one in Iris before
+approving. Iris on a replacement device needs a new enrollment. The browser
+and desktop app have separate local replicas, and their changes sync through
+the same hub. The desktop shell needs to load the hosted app to start.
+
 ## Native apps
 
 The macOS and iOS apps share `packages/IrisKit`: a SwiftUI catalog workspace

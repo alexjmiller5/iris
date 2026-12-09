@@ -16,9 +16,11 @@
         let package = pkgs.callPackage ./nix/package.nix {}; in {
           default = package;
           iris = package;
+          iris-desktop = pkgs.callPackage ./nix/desktop.nix {};
         });
       darwinModules.default = import ./nix/darwin.nix;
       darwinModules.iris = import ./nix/darwin.nix;
+      darwinModules.desktop = import ./nix/desktop-darwin.nix;
       homeModules.default = homeModule;
       homeModules.iris = homeModule;
       devShells = nixpkgs.lib.genAttrs systems (system:
