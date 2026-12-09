@@ -174,11 +174,18 @@ svg {
 	padding: 46px var(--workspace-inset) 75px;
 	min-width: 0;
 }
+#heading {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 5px;
+}
 #heading h1 {
 	font-size: 40px;
 	font-weight: 720;
 	letter-spacing: -0.9px;
-	margin: 0 0 5px;
+	margin: 0;
+	overflow-wrap: anywhere;
 	line-height: 1.2;
 	outline-offset: 5px;
 }
@@ -190,7 +197,7 @@ svg {
 	width: 46px;
 	height: 46px;
 	border-radius: 10px;
-	margin: 0 0 13px;
+	flex: none;
 }
 #heading .big-icon svg {
 	width: 29px;

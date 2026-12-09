@@ -38,14 +38,16 @@ const columnDescription = (col) => col.description ?? '';
 function columnEditorMarkup(col) {
 	const description = columnDescription(col);
 	const choices = options[col.id] ?? [];
-	return (
-		menuLabel(esc(col.label)) +
+	const details =
 		(description ? '<p class="column-catalog-description">' + esc(description) + '</p>' : '') +
 		(choices.length
 			? '<div class="catalog-options">' +
 				choices.map(([value]) => badge(col.id, value)).join(' ') +
 				'</div>'
-			: '')
+			: '');
+	return (
+		menuLabel(esc(col.label)) +
+		(details ? '<div class="column-menu-details">' + details + '</div>' : '')
 	);
 }
 function installColumnEditor() {

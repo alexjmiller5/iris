@@ -23,6 +23,12 @@ hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').r
 		layout: [{ kind: 'action', id: 'complete' }, { kind: 'column', id: 'title' }]
 	})
 );
+hub.db.db.query("UPDATE catalog_properties SET description=? WHERE id='widgets.quantity'").run(
+	'Count the units assigned to this record and update the number when the allocation changes. '.repeat(15)
+);
+hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').run(
+	'fixture-other-view', 'Unfiltered', 'widgets', JSON.stringify({ version: 2 })
+);
 const cdp = process.env.IRIS_TEST_CDP;
 const browser = cdp
 	? await chromium.connectOverCDP(cdp)
@@ -56,13 +62,38 @@ try {
 	await page.getByRole('button', { name: 'Widgets', exact: true }).click();
 	const row = page.locator('[data-record="fixture-record"]');
 	await expect(row).toContainText('Fixture record', { timeout: 45_000 });
+
 	await expect(row.locator('td[data-col="scheduled_on"]')).toHaveText('Feb 3, 2027');
 	await expect(page.locator('[data-record="legacy-record"] td[data-col="scheduled_on"]')).toHaveText('Undated');
 	const headers = page.locator('#database thead th[data-col]');
 	await expect(headers.nth(0)).toHaveText('Done!');
 	await expect(headers.nth(1)).toHaveText('Title');
-	await expect(headers.filter({ hasText: 'Quantity' }).locator('svg')).toHaveAttribute('data-icon', 'hash');
+	await expect(headers.filter({ hasText: 'Quantity' }).locator('svg').first()).toHaveAttribute('data-icon', 'hash');
 	await expect(headers.filter({ hasText: 'Tags' }).locator('svg')).toHaveAttribute('data-icon', 'tags');
+	const quantityHeader = page.getByRole('button', { name: 'Quantity column', exact: true });
+	const menu = page.locator('#menu');
+	const hide = menu.getByRole('button', { name: 'Hide in view' });
+	await quantityHeader.click();
+	await expect(hide).toBeVisible();
+	expect(await hide.evaluate((button) =>
+		button.getBoundingClientRect().bottom <= button.closest('#menu')!.getBoundingClientRect().bottom
+	)).toBe(true);
+	const heading = page.getByRole('heading', { name: 'Widgets', exact: true });
+	expect(await heading.evaluate((title) => {
+		const icon = title.previousElementSibling!.getBoundingClientRect();
+		const text = title.getBoundingClientRect();
+		return icon.right < text.left && icon.top < text.bottom && icon.bottom > text.top;
+	})).toBe(true);
+	await hide.click();
+	await expect(quantityHeader).toHaveCount(0);
+	await page.getByRole('tab', { name: 'Unfiltered', exact: true }).click();
+	await expect(quantityHeader).toBeVisible();
+	await page.getByRole('tab', { name: 'Ready', exact: true }).click();
+	await expect(quantityHeader).toHaveCount(0);
+	await page.getByRole('button', { name: 'View settings', exact: true }).click();
+	await menu.getByRole('button', { name: 'Quantity', exact: true }).click();
+	await expect(quantityHeader).toBeVisible();
+	await page.getByRole('button', { name: 'View settings', exact: true }).click();
 	const secondRow = page.locator('[data-record="second-record"]');
 	await secondRow.getByRole('button', { name: 'Done!', exact: true }).press('Enter');
 	await expect(secondRow).toHaveCount(0);
@@ -96,8 +127,24 @@ try {
 	expect(titleOnHub()).toBe('Fixture record');
 	await setOffline(false);
 	await expect.poll(titleOnHub, { timeout: 20_000 }).toBe('Edited in the connected cutout');
+	await quantityHeader.click();
+	await hide.click();
 	await page.reload();
 	await expect(row).toContainText('Edited in the connected cutout', { timeout: 20_000 });
+	await expect(quantityHeader).toHaveCount(0);
+	await page.getByRole('button', { name: 'Reconnect to Soma', exact: true }).click();
+	await expect(page.getByLabel('Hub address')).toHaveValue(hub.server.url.origin);
+	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
+	await expect(approval).toBeVisible();
+	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
+	await expect(page.getByRole('button', { name: 'Connected to Soma', exact: true })).toBeVisible({
+		timeout: 20_000
+	});
+	await expect(page.getByRole('button', { name: 'Add property', exact: true })).toBeEnabled();
+	await row.getByText('Edited in the connected cutout', { exact: true }).click();
+	await input.fill('Edited after browser reconnection');
+	await input.press('Enter');
+	await expect.poll(titleOnHub, { timeout: 20_000 }).toBe('Edited after browser reconnection');
 	expect(errors).toEqual([]);
 	console.log('Iris cutout opened at the normal route, enrolled against Soma, edited offline, synced on reconnect and reopened its replica.');
 } finally {

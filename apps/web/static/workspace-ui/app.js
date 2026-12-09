@@ -188,6 +188,11 @@ function sidebar() {
 		(tableEntries.some((table) => table.favorite) ? sidebarSection('favorite', 'Favorites') : '') +
 		sidebarSection('private', 'Private');
 }
+const connectionLabel = () => backend?.connectionLabel?.() ?? 'Connect to a hub';
+window.irisWorkspaceConnectionChanged = () => {
+	const label = $('#top .connect span');
+	if (label) label.textContent = connectionLabel();
+};
 function renderTop() {
 	$('#top').innerHTML =
 		'<div class="left">' +
@@ -202,12 +207,7 @@ function renderTop() {
 		'<span class="crumb muted">Private</span><span class="slash">/</span>' +
 		action('home', '', icon('table') + ' ' + esc(title), 'crumb') +
 		'</div><div class="right">' +
-		action(
-			'connect',
-			'',
-			icon('link') + (activeTableId ? ' Connect' : ' Connect to a hub'),
-			'connect'
-		) +
+		action('connect', '', icon('link') + '<span>' + esc(connectionLabel()) + '</span>', 'connect') +
 		(activeTableId
 			? glyph(
 					'favorite',

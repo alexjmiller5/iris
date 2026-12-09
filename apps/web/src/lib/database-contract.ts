@@ -42,7 +42,10 @@ export interface DatabaseOperations {
 		result: CoreResult<'sessionRevocationResult'>;
 	};
 	// existing: reopen only a database this browser still stores, never create one.
-	open: { args: { demo?: boolean; existing?: boolean }; result: WorkspaceSnapshot };
+	open: {
+		args: { demo?: boolean; existing?: boolean };
+		result: WorkspaceSnapshot & { hubEndpoint: string | null };
+	};
 	openReadOnlyCache: {
 		args: { workspace: string; existing?: boolean };
 		result: ReadOnlyCacheStatus | null;

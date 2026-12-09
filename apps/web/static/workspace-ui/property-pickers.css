@@ -23,6 +23,10 @@
 	gap: 8px;
 	text-align: left;
 }
+#menu .column-menu-details {
+	max-height: min(120px, 20vh);
+	overflow: auto;
+}
 .menu-label {
 	font-size: 12px;
 	font-weight: 600;

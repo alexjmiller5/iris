@@ -16,7 +16,9 @@ bun run dev
 Choose **Connect to a hub**, enter your Soma hub URL, and choose **Approve this
 browser**. Iris keeps the connection credential in memory and stores records in
 origin-scoped SQLite. Saved Soma views determine the record query. The workspace
-keeps unsynced edits in SQLite and resumes sync when the connection returns.
+keeps unsynced edits in SQLite and resumes sync when the connection returns. After a
+reload, use **Reconnect to Soma** to approve the browser again. Iris fills in
+the address from the existing replica.
 
 The workspace browser smoke test uses an isolated Soma Worker fixture. Run the
 dev server on port 19614 before invoking it with a Soma checkout.

@@ -30,6 +30,7 @@
 	type WorkspaceWindow = Window & {
 		irisWorkspaceBackend?: object;
 		irisWorkspaceRefresh?: () => void;
+		irisWorkspaceConnectionChanged?: () => void;
 	};
 	const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 	let database = $state<WorkspaceDatabase | null>(null);
@@ -59,6 +60,7 @@
 			connection = next;
 			endpoint = next.endpoint;
 			status = 'Connected';
+			(window as WorkspaceWindow).irisWorkspaceConnectionChanged?.();
 			stopSync = runReplicaSync(worker, next, (error, syncing) => {
 				status = error || (syncing ? 'Syncing…' : 'Connected');
 			});
@@ -83,8 +85,9 @@
 		database = worker;
 		worker.addEventListener('change', scheduleRefresh);
 		async function start() {
-			await worker.request('open', {});
+			const opened = await worker.request('open', {});
 			if (disposed) return;
+			endpoint = opened.hubEndpoint ?? '';
 			surface.irisWorkspaceBackend = {
 				load: (table?: string, view?: string, offset?: number) =>
 					workspace.load(table, view, offset),
@@ -102,7 +105,13 @@
 				availableResources: workspace.availableResources.bind(workspace),
 				uploadResource: workspace.uploadResource.bind(workspace),
 				downloadResource: workspace.downloadResource.bind(workspace),
-				connect
+				connect,
+				connectionLabel: () =>
+					connection
+						? 'Connected to Soma'
+						: opened.hubEndpoint
+							? 'Reconnect to Soma'
+							: 'Connect to a hub'
 			};
 			await tick();
 			for (const name of scripts) {
@@ -130,6 +139,7 @@
 			for (const element of elements) element.remove();
 			delete surface.irisWorkspaceBackend;
 			delete surface.irisWorkspaceRefresh;
+			delete surface.irisWorkspaceConnectionChanged;
 		};
 	});
 </script>

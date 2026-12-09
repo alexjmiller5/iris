@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { prepareLocalCatalog } from '../../../../scripts/local-catalog';
-import { enrollmentEndpoint } from './enrollment-binding';
+import { boundEnrollmentEndpoint, enrollmentEndpoint } from './enrollment-binding';
 import { rejectionSnapshot } from './rejection-inbox';
 import {
 	readCachedRows,
@@ -289,6 +289,10 @@ async function seedDemo() {
 	]);
 }
 
+async function openSnapshot() {
+	return { ...(await snapshot()), hubEndpoint: await boundEnrollmentEndpoint(db) };
+}
+
 async function snapshot(): Promise<WorkspaceSnapshot> {
 	const status = await syncStatus(db);
 	return {
@@ -460,7 +464,7 @@ async function dispatch(request: DatabaseRequest) {
 		const name = cacheName ?? (demo ? 'iris-demo' : 'iris');
 		if (databaseName && name !== databaseName)
 			throw new Error('Close this database before switching workspaces.');
-		if (connection !== undefined) return cacheName ? readCacheStatus(db) : snapshot();
+		if (connection !== undefined) return cacheName ? readCacheStatus(db) : openSnapshot();
 		if (
 			!navigator.storage?.getDirectory ||
 			typeof FileSystemFileHandle === 'undefined' ||
@@ -537,7 +541,7 @@ async function dispatch(request: DatabaseRequest) {
 		databaseName = name;
 		channel = new BroadcastChannel(`iris:database:${name}`);
 		channel.onmessage = ({ data }) => respond({ changed: data?.changed ?? true });
-		return snapshot();
+		return openSnapshot();
 	}
 	if (method === 'close') {
 		if (connection !== undefined) await sqlite.close(connection);
