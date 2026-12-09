@@ -60,6 +60,31 @@
 	<div id="cell-notice" role="status" aria-live="polite" hidden>
 		<span data-workspace-icon="info"></span><span id="cell-notice-message"></span>
 	</div>
+	<dialog id="resource-dialog" aria-labelledby="resource-heading">
+		<form id="resource-form">
+			<h2 id="resource-heading"></h2>
+			<fieldset>
+				<div id="resource-document">
+					<label>Title<input name="title" maxlength="250" /></label>
+					<label>Markdown<textarea name="body" rows="12"></textarea></label>
+				</div>
+				<div id="resource-upload">
+					<label>File<input type="file" name="upload" /></label>
+				</div>
+				<div id="resource-picker">
+					<label>Link existing<input name="search" type="search" /></label>
+					<div id="resource-results"></div>
+				</div>
+				<p id="resource-error" role="alert" hidden></p>
+				<div class="add-property-actions">
+					<button type="button" id="resource-remove">Remove link</button>
+					<button type="button" id="resource-close">Close</button>
+					<button type="submit" id="resource-save"></button>
+				</div>
+			</fieldset>
+		</form>
+	</dialog>
+
 	<dialog id="add-property-dialog" aria-labelledby="add-property-title">
 		<form id="add-property-form">
 			<h2 id="add-property-title">Add property</h2>
@@ -87,6 +112,8 @@
 						<option value="email">Email</option>
 						<option value="phone">Phone</option>
 						<option value="markdown">Markdown</option>
+						<option value="document">Markdown document</option>
+						<option value="attachment">Files</option>
 					</select></label
 				>
 				<label hidden id="new-property-options"

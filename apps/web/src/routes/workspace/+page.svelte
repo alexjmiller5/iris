@@ -15,6 +15,7 @@
 		'icons.js',
 		'title-cell.js',
 		'properties.js',
+		'resources.js',
 		'view-query.js',
 		'views.js',
 		'search.js',
@@ -78,7 +79,7 @@
 		const surface = window as WorkspaceWindow;
 		const elements: HTMLScriptElement[] = [];
 		const worker = new WorkspaceDatabase();
-		const workspace = new CutoutWorkspace(worker);
+		const workspace = new CutoutWorkspace(worker, () => connection);
 		database = worker;
 		worker.addEventListener('change', scheduleRefresh);
 		async function start() {
@@ -93,6 +94,12 @@
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
 				addProperty: workspace.addProperty.bind(workspace),
+				getResource: workspace.getResource.bind(workspace),
+				saveDocument: workspace.saveDocument.bind(workspace),
+				resourceMembership: workspace.resourceMembership.bind(workspace),
+				availableResources: workspace.availableResources.bind(workspace),
+				uploadResource: workspace.uploadResource.bind(workspace),
+				downloadResource: workspace.downloadResource.bind(workspace),
 				connect
 			};
 			await tick();

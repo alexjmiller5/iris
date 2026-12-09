@@ -71,6 +71,7 @@ function writingOrEditing() {
 		!$('#menu').hidden ||
 		$('#view-options').open ||
 		$('#add-property-dialog').open ||
+		$('#resource-dialog').open ||
 		workspaceSearch.open
 	);
 }

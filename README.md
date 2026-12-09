@@ -40,6 +40,31 @@ cargo test --locked --manifest-path apps/desktop/Cargo.toml
 nix flake check
 ```
 
+## Document and file properties
+
+**Markdown document** links independently editable Markdown pages. **Files** links
+retained binary uploads. Each cell can reference several items, and an item can
+be linked from more than one record. Removing a link leaves the underlying item
+available for other records.
+
+An operator can enable the properties on a Soma workspace through its catalog.
+Register live tables with these columns and use `title` as the display column:
+
+| Table | Catalog properties |
+| --- | --- |
+| `documents` | `title:text!`, `body:markdown`, `draft_key:text` |
+| `files` | `title:text!`, `file_key:text!`, `size:int!` |
+
+Sync the schema, then use **Add property** on any writable parent table. Iris
+creates a typed `multi_ref` property targeting the matching table. Adding a
+property requires catalog write access. Creating or linking items requires
+write access to the corresponding records.
+
+For binary uploads and downloads, the enrolled Soma connection also needs the
+prefix grants `files:read:iris-files/` and `files:write:iris-files/`.
+The file service holds the bytes. The synced file row holds the name, key and
+size. Files have a 25 MB limit and downloads use an attachment.
+
 ## Desktop
 
 Use `darwinModules.default` as the nix-darwin installation module and set

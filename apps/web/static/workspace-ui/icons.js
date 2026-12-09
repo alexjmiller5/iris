@@ -129,6 +129,7 @@ const columnTypeIcons = new Map([
 	['phone', 'phone'],
 	['json', 'braces'],
 	['markdown', 'file'],
+	['document', 'file'],
 	['file', 'attachment'],
 	['attachment', 'attachment'],
 	['button', 'bolt']

@@ -10,6 +10,16 @@ import {
 } from 'iris-core/client';
 import { calendarContext } from './calendar-context';
 import type { WorkspaceDatabase } from './database';
+import {
+	readFile,
+	resourceFields,
+	resourceIds,
+	resourceTables,
+	resourceType,
+	transferFile,
+	type ResourceType
+} from './workspace-resources';
+import type { HubConnection } from './device-enrollment';
 
 type Column = {
 	id: string;
@@ -52,7 +62,9 @@ const creatableTypes = new Set([
 	'email',
 	'phone',
 	'select',
-	'multi_select'
+	'multi_select',
+	'document',
+	'attachment'
 ]);
 const systemColumns = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'hub_at']);
 function actionColumns(definition: SavedViewDefinition, columnCount: number): ActionColumn[] {
@@ -112,7 +124,7 @@ function entries(properties: Property[], display: string | undefined, writable: 
 					property.col !== display && !systemColumns.has(property.col) && !property.deprecated
 			)
 			.map((property) => {
-				const type = property.type ?? 'text';
+				const type = resourceType(property) ?? property.type ?? 'text';
 				return {
 					property,
 					column: {
@@ -141,7 +153,10 @@ export class CutoutWorkspace {
 	private lastTable = '';
 	private writes: Promise<void> = Promise.resolve();
 
-	constructor(private readonly database: Pick<WorkspaceDatabase, 'request'>) {}
+	constructor(
+		private readonly database: Pick<WorkspaceDatabase, 'request'>,
+		private readonly connection: () => HubConnection | null = () => null
+	) {}
 
 	async load(tableId?: string, viewName?: string, offset = 0) {
 		const { catalog } = await this.database.request('snapshot');
@@ -246,13 +261,14 @@ export class CutoutWorkspace {
 			? (this.revisions.get(id) ?? new Map<string, Row>())
 			: new Map<string, Row>();
 		for (const row of page) canonical.set(String(row.id), row);
+		const labels = await this.resourceLabels(page, columns);
 		this.revisions.set(id, canonical);
 		return {
 			tables,
 			table: id,
 			title: titleOf(table),
 			columns: columns.map(({ column }) => column),
-			rows: page.map((row) => shapeRow(row, columns)),
+			rows: page.map((row) => this.shapeResources(row, columns, labels)),
 			options: Object.fromEntries(optionPairs),
 			views,
 			activeView: view?.name ?? views[0].name,
@@ -269,6 +285,21 @@ export class CutoutWorkspace {
 		const target = catalog.tables.find((item) => item.id === table);
 		if (!target || target.readOnly) throw new Error('This table is read-only.');
 		const properties = catalog.properties.filter((property) => property.tbl === table);
+		const typedResource = Object.hasOwn(resourceTables, input.type)
+			? (input.type as ResourceType)
+			: undefined;
+		const refTable = typedResource && resourceTables[typedResource];
+		if (
+			typedResource &&
+			(!catalog.tables.some((item) => item.id === refTable) ||
+				!Object.entries(resourceFields[typedResource]).every(([col, type]) =>
+					catalog.properties.some(
+						(property) =>
+							property.tbl === refTable && property.col === col && property.type === type
+					)
+				))
+		)
+			throw new Error('Set up the matching Soma resource table before adding this property.');
 		if (
 			properties.some(
 				(property) =>
@@ -306,7 +337,8 @@ export class CutoutWorkspace {
 			addColumn: true,
 			fields: {
 				label: name,
-				type: input.type,
+				type: typedResource ? 'multi_ref' : input.type,
+				...(refTable ? { ref_table: refTable } : {}),
 				sort,
 				...(choiceType ? { options: choices.map((v, index) => ({ v, sort: index })) } : {})
 			}
@@ -322,7 +354,194 @@ export class CutoutWorkspace {
 		});
 		if (!row) throw new Error('This record is unavailable.');
 		this.revisions.get(table)?.set(id, row);
-		return shapeRow(row, columns);
+		return this.shapeResources(row, columns, await this.resourceLabels([row], columns));
+	}
+
+	private async resourceLabels(rows: Row[], columns: Entry[]) {
+		const ids = new Map<string, { table: string; id: string }>();
+		for (const { property } of columns) {
+			const kind = resourceType(property);
+			if (!kind || !property) continue;
+			const table = resourceTables[kind];
+			for (const row of rows) {
+				for (const id of resourceIds(row[property.col])) ids.set(table + '/' + id, { table, id });
+			}
+		}
+		const targets = [...ids.values()];
+		const labels = new Map<string, string>();
+		for (let offset = 0; offset < targets.length; offset += 200) {
+			const found = await this.database.request('mentionLabels', {
+				targets: targets.slice(offset, offset + 200)
+			});
+			for (const item of found)
+				if (!item.trashed && item.label) labels.set(item.table + '/' + item.id, item.label);
+		}
+		return labels;
+	}
+
+	private shapeResources(row: Row, columns: Entry[], labels: Map<string, string>) {
+		const shaped = shapeRow(row, columns);
+		for (const { column, property } of columns) {
+			const kind = resourceType(property);
+			if (!kind || !property) continue;
+			shaped[column.id] = JSON.stringify(
+				resourceIds(row[property.col]).map((id) => ({
+					id,
+					title: labels.get(resourceTables[kind] + '/' + id) ?? 'Unavailable'
+				}))
+			);
+		}
+		return shaped;
+	}
+
+	private resourceMember(table: string, row: string, column: string) {
+		const entry = this.columnsByTable
+			.get(table)
+			?.find((candidate) => candidate.column.id === column);
+		const kind = resourceType(entry?.property);
+		const current = this.revisions.get(table)?.get(row);
+		if (!current || !entry?.property || !kind)
+			throw new Error('Refresh this record before opening the property.');
+		const field = entry.property.col;
+		return { kind, field, ids: resourceIds(current[field]), readOnly: entry.column.readOnly };
+	}
+
+	async getResource(table: string, row: string, column: string, id: string) {
+		const member = this.resourceMember(table, row, column);
+		if (!member.ids.includes(id)) throw new Error('This item is no longer linked.');
+		const target = resourceTables[member.kind];
+		const record = await this.readResource(target, id);
+		if (!record) throw new Error('This item is unavailable.');
+		return record;
+	}
+
+	private async readResource(table: string, id: string) {
+		const [record] = await this.database.request('rows', {
+			view: { table, filters: [{ column: 'id', op: 'eq', value: id }], limit: 1 }
+		});
+		return record;
+	}
+
+	private async createResource(table: string, retryField: string, retryKey: string, patch: Row) {
+		const [prior] = await this.database.request('rows', {
+			view: { table, filters: [{ column: retryField, op: 'eq', value: retryKey }], limit: 1 }
+		});
+		if (prior && Object.entries(patch).some(([field, value]) => prior[field] !== value))
+			throw new Error('This item already exists with different content. Link it from the picker.');
+		const record =
+			prior ??
+			(await this.database.request('write', {
+				table,
+				patch: { ...patch, [retryField]: retryKey }
+			}));
+		return String(record.id);
+	}
+
+	private async setMembership(
+		table: string,
+		row: string,
+		column: string,
+		id: string,
+		link: boolean
+	) {
+		const member = this.resourceMember(table, row, column);
+		if (member.readOnly) throw new Error('This property is read-only.');
+		const ids = link
+			? [...new Set([...member.ids, id])]
+			: member.ids.filter((value) => value !== id);
+		if (ids.length !== member.ids.length)
+			await this.persist(table, row, { id: row, [member.field]: ids }, false);
+	}
+
+	saveDocument(
+		table: string,
+		row: string,
+		column: string,
+		title: string,
+		body: string,
+		existing?: { id: string; revision: string },
+		draft = crypto.randomUUID().replaceAll('-', '')
+	) {
+		return this.queue(async () => {
+			const member = this.resourceMember(table, row, column);
+			if (member.kind !== 'document' || member.readOnly)
+				throw new Error('This property is read-only.');
+			if (!title.trim() || title.length > 250)
+				throw new Error('Enter a document title up to 250 characters.');
+			if (existing && (!member.ids.includes(existing.id) || !validEditTimestamp(existing.revision)))
+				throw new Error('Reopen this document before editing.');
+			const target = resourceTables.document;
+			const patch = { title: title.trim(), body };
+			if (existing) {
+				const saved = await this.database.request('write', {
+					table: target,
+					patch: { ...patch, id: existing.id },
+					expectedUpdatedAt: existing.revision
+				});
+				return String(saved.id);
+			}
+			const id = await this.createResource(target, 'draft_key', draft, patch);
+			await this.setMembership(table, row, column, id, true);
+			return id;
+		});
+	}
+
+	resourceMembership(table: string, row: string, column: string, id: string, link: boolean) {
+		return this.queue(() => this.setMembership(table, row, column, id, link));
+	}
+
+	async availableResources(table: string, row: string, column: string, search: string) {
+		const member = this.resourceMember(table, row, column);
+		const target = resourceTables[member.kind];
+		const term = search.trim();
+		const records = await this.database.request('rows', {
+			view: {
+				table: target,
+				columns: ['id', 'title'],
+				filters: term ? [{ column: 'title', op: 'contains', value: term }] : [],
+				limit: 40
+			}
+		});
+		return records.filter((record) => !member.ids.includes(String(record.id)));
+	}
+
+	uploadResource(
+		table: string,
+		row: string,
+		column: string,
+		file: File,
+		id = crypto.randomUUID().replaceAll('-', '')
+	) {
+		return this.queue(async () => {
+			const member = this.resourceMember(table, row, column);
+			const connection = this.connection();
+			if (member.kind !== 'attachment' || member.readOnly)
+				throw new Error('This property is read-only.');
+			if (!connection) throw new Error('Connect to Soma to upload files.');
+			const key = await transferFile(connection, id, file);
+			if (this.connection() !== connection)
+				throw new Error('The hub connection changed during the upload.');
+			const stored = await this.createResource(resourceTables.attachment, 'file_key', key, {
+				title: file.name,
+				size: file.size
+			});
+			await this.setMembership(table, row, column, stored, true);
+		});
+	}
+
+	async downloadResource(table: string, row: string, column: string, id: string) {
+		const connection = this.connection();
+		if (!connection) throw new Error('Connect to Soma to download files.');
+		const record = await this.getResource(table, row, column, id);
+		if (
+			this.resourceMember(table, row, column).kind !== 'attachment' ||
+			this.connection() !== connection
+		)
+			throw new Error('This file is no longer available.');
+		return {
+			name: String(record.title),
+			blob: await readFile(connection, record.file_key, record.size)
+		};
 	}
 
 	async search(text: string) {

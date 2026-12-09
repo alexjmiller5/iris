@@ -316,6 +316,7 @@ function visibleRows() {
 	return configuredRows(list, view);
 }
 function cell(col, row, inPeek = false) {
+	if (['document', 'attachment'].includes(col.type)) return resourceCell(col, row);
 	if (col.actionId)
 		return action(
 			'row-action',
@@ -1483,6 +1484,10 @@ document.addEventListener('click', (event) => {
 			recordMode = button.dataset.layoutMode;
 			applyRecordMode();
 			recordNavigation();
+			break;
+		case 'resource':
+		case 'add-resource':
+			if (page && col) void openResource(button, page, col, type === 'resource' ? value : null);
 			break;
 		case 'cell':
 			if (page && col) editCell(button, page, col);

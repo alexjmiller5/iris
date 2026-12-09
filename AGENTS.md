@@ -27,6 +27,12 @@ The project title is Iris and the slug is `iris`.
 
 ## Data integrity
 
+Markdown document and Files properties use typed references to cataloged
+`documents` and `files` records. Binary bytes go through the enrolled Soma
+file service under `iris-files/`. Keep them outside SQLite and require a
+matching upload receipt before recording a file link. Unlinking preserves the
+shared item.
+
 Route reads and writes through the shared core. The SQL adapter read path
 accepts exactly one read-only statement. Keep trusted schema replay separate.
 Send the opened record's revision for edits, keep drafts separate from storage,
