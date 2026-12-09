@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { createHttpHub, irisHref } from 'iris-core/client';
+	import { createHttpHub, irisHref, type SyncStatus } from 'iris-core/client';
 	import { CutoutWorkspace } from '$lib/cutout-workspace';
 	import { replicaSettings, runReplicaSync } from '$lib/cutout-sync';
 	import { WorkspaceDatabase } from '$lib/database';
-	import type { HubConnection } from '$lib/device-enrollment';
+	import { sessionRequest, type HubConnection } from '$lib/device-enrollment';
+	import { browserSession, workspaceSyncIndicator } from '$lib/workspace-session';
 	import HubEnrollment from '$lib/HubEnrollment.svelte';
 	import markup from '$lib/workspace-ui-markup.html?raw';
 
@@ -42,6 +43,126 @@
 	let busy = $state(false);
 	let refreshTimer: ReturnType<typeof setTimeout>;
 	let stopSync: (() => void) | undefined;
+	let expirationTimer: ReturnType<typeof setTimeout>;
+	let syncSnapshot: SyncStatus | undefined;
+	let syncing = false;
+	let syncError = '';
+	let sessionGeneration = 0;
+	let remembered = false;
+	let boundEndpoint = '';
+	let sessionChannel: BroadcastChannel | undefined;
+
+	function updateConnection() {
+		(window as WorkspaceWindow).irisWorkspaceConnectionChanged?.();
+	}
+
+	function disconnect() {
+		sessionGeneration++;
+		clearTimeout(expirationTimer);
+		stopSync?.();
+		stopSync = undefined;
+		connection = null;
+		remembered = false;
+		syncError = '';
+		syncing = false;
+		updateConnection();
+	}
+
+	function startConnection(worker: WorkspaceDatabase, next: HubConnection, expires?: number) {
+		stopSync?.();
+		clearTimeout(expirationTimer);
+		connection = next;
+		endpoint = boundEndpoint = next.endpoint;
+		remembered = expires !== undefined;
+		syncError = '';
+		status = remembered ? 'Connected' : 'Connected for this page.';
+		if (expires !== undefined) {
+			const check = () => {
+				const wait = expires - Date.now();
+				if (wait <= 0) disconnect();
+				else expirationTimer = setTimeout(check, Math.min(wait, 2_000_000_000));
+			};
+			check();
+		}
+		updateConnection();
+		stopSync = runReplicaSync(worker, next, (error, active) => {
+			if (connection?.token !== next.token) return;
+			syncing = active;
+			syncError = error;
+			status =
+				error || (active ? 'Syncing…' : remembered ? 'Connected' : 'Connected for this page.');
+			updateConnection();
+			if (!active) void updateSyncSnapshot(worker);
+			if (error === 'hub HTTP 401' || error === 'hub HTTP 403') void checkRevocation(worker, next);
+		});
+		scheduleRefresh();
+	}
+
+	async function checkRevocation(worker: WorkspaceDatabase, next: HubConnection) {
+		try {
+			const reply = await sessionRequest(next, 'GET', AbortSignal.timeout(8_000));
+			if (database !== worker || connection?.token !== next.token) return;
+			if ([401, 403].includes(reply.status)) {
+				if (remembered) await browserSession('DELETE').catch(() => {});
+				if (database === worker && connection?.token === next.token) {
+					disconnect();
+					sessionChannel?.postMessage('signed-out');
+				}
+			}
+		} catch {
+			// Keep the session during a transient network or hub error.
+		}
+	}
+
+	async function restore(worker: WorkspaceDatabase) {
+		if (busy || connection) return;
+		const revision = ++sessionGeneration;
+		const current = () =>
+			database === worker && revision === sessionGeneration && !connection && !busy;
+		try {
+			const saved = await browserSession('POST');
+			if (!saved?.connection || !current()) return;
+			const next = saved.connection;
+			await worker.request('enrollmentEndpoint', { endpoint: next.endpoint });
+			const reply = await sessionRequest(next, 'GET', AbortSignal.timeout(8_000));
+			if (!current()) return;
+			if ([401, 403].includes(reply.status)) {
+				await browserSession('DELETE');
+				return;
+			}
+			if (reply.status !== 200) return;
+			const verified = await worker.request('validateDeviceSession', { data: reply.data });
+			if (verified.replica.allowed && current()) startConnection(worker, next, saved.expires);
+		} catch {
+			// The local replica stays available if a network service is down.
+		}
+	}
+
+	async function signOut() {
+		if (busy || !connection) return;
+		busy = true;
+		try {
+			await browserSession('DELETE');
+			disconnect();
+			sessionChannel?.postMessage('signed-out');
+			dialog?.close();
+		} catch {
+			status = 'Could not sign out. Try again when online.';
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function updateSyncSnapshot(worker: WorkspaceDatabase) {
+		try {
+			const snapshot = await worker.request('status');
+			if (database !== worker) return;
+			syncSnapshot = snapshot;
+			updateConnection();
+		} catch {
+			// The database can close while a status read is in flight.
+		}
+	}
 
 	function connect() {
 		if (database && dialog && !dialog.open) dialog.showModal();
@@ -51,20 +172,15 @@
 		const worker = database;
 		if (!worker || !current()) throw new Error('Connection is no longer current.');
 		busy = true;
+		sessionGeneration++;
 		try {
 			const result = createHttpHub(candidate.endpoint, candidate.token, fetch);
 			const next = { endpoint: result.endpoint, token: candidate.token };
 			await worker.request('sync', { ...next, ...replicaSettings() });
 			if (database !== worker || !current()) return;
-			stopSync?.();
-			connection = next;
-			endpoint = next.endpoint;
-			status = 'Connected';
-			(window as WorkspaceWindow).irisWorkspaceConnectionChanged?.();
-			stopSync = runReplicaSync(worker, next, (error, syncing) => {
-				status = error || (syncing ? 'Syncing…' : 'Connected');
-			});
-			scheduleRefresh();
+			const saved = await browserSession('PUT', next).catch(() => null);
+			if (database !== worker || !current()) return;
+			startConnection(worker, next, saved?.expires);
 			dialog?.close();
 		} finally {
 			busy = false;
@@ -83,11 +199,26 @@
 		const worker = new WorkspaceDatabase();
 		const workspace = new CutoutWorkspace(worker, () => connection);
 		database = worker;
-		worker.addEventListener('change', scheduleRefresh);
+		sessionChannel = new BroadcastChannel('iris:soma-session');
+		sessionChannel.onmessage = (event) => {
+			if (event.data === 'signed-out') disconnect();
+		};
+		function changed() {
+			scheduleRefresh();
+			void updateSyncSnapshot(worker);
+		}
+		worker.addEventListener('change', changed);
+		function online() {
+			updateConnection();
+			void restore(worker);
+		}
+		window.addEventListener('online', online);
+		window.addEventListener('offline', updateConnection);
 		async function start() {
 			const opened = await worker.request('open', {});
 			if (disposed) return;
-			endpoint = opened.hubEndpoint ?? '';
+			endpoint = boundEndpoint = opened.hubEndpoint ?? '';
+			syncSnapshot = opened.status;
 			surface.irisWorkspaceBackend = {
 				load: (table?: string, view?: string, offset?: number) =>
 					workspace.load(table, view, offset),
@@ -106,10 +237,18 @@
 				uploadResource: workspace.uploadResource.bind(workspace),
 				downloadResource: workspace.downloadResource.bind(workspace),
 				connect,
+				syncIndicator: () =>
+					workspaceSyncIndicator(
+						Boolean(connection),
+						navigator.onLine,
+						syncing,
+						syncError,
+						syncSnapshot
+					),
 				connectionLabel: () =>
 					connection
 						? 'Connected to Soma'
-						: opened.hubEndpoint
+						: boundEndpoint
 							? 'Reconnect to Soma'
 							: 'Connect to a hub'
 			};
@@ -126,6 +265,7 @@
 					document.head.appendChild(element);
 				});
 			}
+			void restore(worker);
 		}
 		void start().catch((error) => {
 			if (!disposed) startupError = message(error);
@@ -133,8 +273,13 @@
 		return () => {
 			disposed = true;
 			stopSync?.();
+			clearTimeout(expirationTimer);
 			clearTimeout(refreshTimer);
-			worker.removeEventListener('change', scheduleRefresh);
+			sessionChannel?.close();
+			database = null;
+			worker.removeEventListener('change', changed);
+			window.removeEventListener('online', online);
+			window.removeEventListener('offline', updateConnection);
 			worker.close();
 			for (const element of elements) element.remove();
 			delete surface.irisWorkspaceBackend;
@@ -163,7 +308,12 @@
 			disabled={busy}
 			onconnect={install}
 		/>{/if}
-	{#if connection}<p role="status">{status}</p>{/if}
+	{#if connection}
+		<p role="status">{status}</p>
+		<button class="sign-out" type="button" onclick={signOut} disabled={busy}
+			>Sign out of Soma</button
+		>
+	{/if}
 </dialog>
 
 <style>
@@ -214,6 +364,12 @@
 	.workspace-connection header button:focus-visible {
 		outline: 2px solid var(--connection-accent);
 		outline-offset: 2px;
+	}
+	.workspace-connection .sign-out {
+		margin-top: 10px;
+		padding: 6px 8px;
+		border: 1px solid var(--connection-rule);
+		border-radius: 6px;
 	}
 	.workspace-startup {
 		position: fixed;

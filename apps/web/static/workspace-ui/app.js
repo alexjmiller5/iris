@@ -192,6 +192,14 @@ const connectionLabel = () => backend?.connectionLabel?.() ?? 'Connect to a hub'
 window.irisWorkspaceConnectionChanged = () => {
 	const label = $('#top .connect span');
 	if (label) label.textContent = connectionLabel();
+	const indicator = $('#workspace-sync');
+	const state = backend?.syncIndicator?.();
+	if (indicator && state) {
+		indicator.hidden = connectionLabel() === 'Connect to a hub';
+		indicator.dataset.tone = state.tone;
+		indicator.title = state.label;
+		if (indicator.textContent !== state.label) indicator.textContent = state.label;
+	}
 };
 function renderTop() {
 	$('#top').innerHTML =
@@ -208,6 +216,7 @@ function renderTop() {
 		action('home', '', icon('table') + ' ' + esc(title), 'crumb') +
 		'</div><div class="right">' +
 		action('connect', '', icon('link') + '<span>' + esc(connectionLabel()) + '</span>', 'connect') +
+		'<span id="workspace-sync" class="workspace-sync" role="status" hidden></span>' +
 		(activeTableId
 			? glyph(
 					'favorite',
@@ -218,6 +227,7 @@ function renderTop() {
 			: '') +
 		glyph('page-menu', 'Page menu', 'more', '') +
 		'</div>';
+	window.irisWorkspaceConnectionChanged();
 }
 function heading() {
 	$('#heading').innerHTML =
@@ -691,7 +701,13 @@ function database() {
 									'<td data-col="' +
 									esc(col.id) +
 									'"' +
-									(wrappedColumns.has(col.id) ? ' class="wrapped-column"' : '') +
+									(wrappedColumns.has(col.id)
+										? ' class="wrapped-column"'
+										: ['text', 'markdown', 'derived', 'url', 'email', 'phone', 'json'].includes(
+													col.type
+											  ) && !options[col.id]?.length
+											? ' class="fill-text"'
+											: '') +
 									'>' +
 									(col.id === 'name'
 										? titleCell(cell(col, row), {
@@ -1112,18 +1128,38 @@ function editCell(button, row, col) {
 		return;
 	}
 	const multiline = fromPeek && col.type === 'markdown';
-	const input = document.createElement(multiline ? 'textarea' : 'input');
-	input.className = multiline ? 'cell-input markdown-input' : 'cell-input';
-	if (!multiline) input.type = ['int', 'number'].includes(col.type) ? 'number' : 'text';
+	const titleText = col.id === 'name' ? button.querySelector('.cell-text') : null;
+	const titleClipped =
+		titleText &&
+		(titleText.scrollWidth > titleText.clientWidth ||
+			titleText.scrollHeight > titleText.clientHeight);
+	const expanding =
+		!fromPeek &&
+		(titleClipped || (wrappedColumns.has(col.id) && !['int', 'number'].includes(col.type)));
+	const input = document.createElement(multiline || expanding ? 'textarea' : 'input');
+	input.className = multiline
+		? 'cell-input markdown-input'
+		: expanding
+			? 'cell-input expanding-cell-input'
+			: 'cell-input';
+	if (expanding) input.rows = 1;
+	if (!multiline && !expanding)
+		input.type = ['int', 'number'].includes(col.type) ? 'number' : 'text';
 	if (col.type === 'number') input.step = 'any';
 	input.value =
 		typeof row[col.id] === 'object' && row[col.id] !== null
 			? JSON.stringify(row[col.id])
 			: (row[col.id] ?? '');
 	input.setAttribute('aria-label', col.label);
+	const originalHeight = expanding ? button.getBoundingClientRect().height : 0;
 	button.replaceWith(input);
+	function sizeEditor() {
+		input.style.height = 'auto';
+		input.style.height = Math.max(originalHeight, input.scrollHeight, 34) + 'px';
+	}
+	if (expanding) sizeEditor();
 	input.focus();
-	if (input.type === 'text') input.select();
+	if (input.type === 'text' || expanding) input.select();
 	let finishing = false;
 	let failed = false;
 	inlineEdit = input;
@@ -1164,6 +1200,7 @@ function editCell(button, row, col) {
 		if (!failed) void finish();
 	});
 	input.addEventListener('input', () => {
+		if (expanding) sizeEditor();
 		failed = false;
 		input.removeAttribute('aria-invalid');
 	});
@@ -1353,7 +1390,12 @@ function changeColumnVisibility(field) {
 document.addEventListener('click', (event) => {
 	if (!workspaceRoot.contains(event.target)) return;
 	if (searchOpen && !event.target.closest('.table-search')) toggleSearch(false);
-	const button = event.target.closest('button[data-action]');
+	let button = event.target.closest('button[data-action]');
+	if (!button && !event.target.closest('input, textarea, select, a, [contenteditable]')) {
+		button = event.target
+			.closest('#database td[data-col]')
+			?.querySelector('button:is([data-action="cell"], [data-action="toggle-property"]):enabled');
+	}
 	if (!button) {
 		if (!event.composedPath().includes($('#menu'))) closeMenu();
 		return;

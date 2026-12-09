@@ -41,7 +41,7 @@
 	opacity: 0;
 	color: var(--muted);
 }
-tr:is(:hover, :focus-within) .title-cell-open,
+.title-cell:is(:hover, :focus-within) .title-cell-open,
 .title-cell .title-cell-open:focus-visible {
 	opacity: 1;
 }

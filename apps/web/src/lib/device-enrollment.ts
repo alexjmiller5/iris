@@ -218,7 +218,7 @@ export class DeviceEnrollment {
 		this.active = null;
 		this.host.changed({
 			phase: 'connected',
-			message: 'Connected. The device token stays in memory for this browser session.'
+			message: 'Connected to Soma.'
 		});
 	}
 	async start(endpoint: string, name: string) {

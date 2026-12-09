@@ -41,9 +41,12 @@ authority from the enrolled workspace and catalog. Persisted views and pins use
 the canonical synced rows. Only app-owned sample setup can install packaged
 schema locally. Enrolled replicas receive logged schema through sync.
 
-Keep hub credentials in memory and scoped to the authorized endpoint and
-workspace. Reconnecting validates the new connection before replacing a known
-one. Profiles, sync journals, caches and retained files retain their identity
+Keep active hub credentials in memory and scoped to the authorized endpoint
+and workspace. The Iris-owned `IrisSession` Durable Object stores an encrypted
+device credential for 30 days. Only the Secure, HttpOnly browser cookie can
+decrypt it. The same-origin session route never calls the hub. The browser
+checks the replica binding and validates the restored hub session before syncing.
+Reconnecting validates the new connection before replacing a known one. Profiles, sync journals, caches and retained files retain their identity
 bindings across reopen and migration. Preserve raw Markdown, opaque IDs,
 unknown fields and existing local edits. Keep HTML inert and require explicit
 actions for external navigation and file downloads.

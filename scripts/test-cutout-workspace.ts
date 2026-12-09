@@ -45,6 +45,8 @@ try {
 	await tab.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
+	// Exercise the page-only connection fallback as well as the signed-in build's test.
+	await page.route(origin + '/api/soma-session', (route) => route.fulfill({ status: 503 }));
 	await page.goto(origin);
 	await expect(page).toHaveURL(/\/workspace/);
 	const connect = page.getByRole('button', { name: 'Connect to a hub', exact: true });

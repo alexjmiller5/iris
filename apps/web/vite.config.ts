@@ -12,7 +12,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter({ config: 'wrangler.svelte.jsonc' })
 		})
 	],
 	// The database worker's dependencies are known up front, so the first open

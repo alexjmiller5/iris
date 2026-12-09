@@ -100,7 +100,7 @@
 			onclick={() => void model?.manual({ endpoint, token })}
 			disabled={disabled || pending || !endpoint || !token}>Connect</button
 		>
-		<p class="hint">Use a dedicated full device token. It stays in memory for this session.</p>
+		<p class="hint">Use a dedicated full device token.</p>
 	</details>
 </div>
 

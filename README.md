@@ -14,11 +14,13 @@ bun run dev
 ```
 
 Choose **Connect to a hub**, enter your Soma hub URL, and choose **Approve this
-browser**. Iris keeps the connection credential in memory and stores records in
-origin-scoped SQLite. Saved Soma views determine the record query. The workspace
-keeps unsynced edits in SQLite and resumes sync when the connection returns. After a
-reload, use **Reconnect to Soma** to approve the browser again. Iris fills in
-the address from the existing replica.
+browser**. On the hosted site, approval is remembered for 30 days in the same
+browser. Iris keeps the encrypted device credential in its own session store
+and loads it into memory when you reopen the page. Use **Sign out of Soma**
+in the connection dialog to end the remembered sign-in. Iris keeps local
+records and queued edits in SQLite and resumes sync when connected.
+The status beside the connection button shows when changes are queued,
+syncing, rejected, or up to date.
 
 The workspace browser smoke test uses an isolated Soma Worker fixture. Run the
 dev server on port 19614 before invoking it with a Soma checkout.
@@ -32,6 +34,17 @@ IRIS_CHROME=/path/to/chrome bun scripts/test-cutout-workspace.ts /path/to/soma
 bun run check
 bun run test
 bun run build
+```
+
+To test remembered sign-in against the local Durable Object, build first, then
+start Wrangler from `apps/web` and run the fixture from the repo root.
+
+```sh
+cd apps/web && bunx wrangler dev --local --local-protocol https --port 19621
+```
+
+```sh
+IRIS_CHROME=/path/to/chrome bun scripts/test-persistent-session.ts /path/to/soma
 ```
 
 The `just` recipes also run desktop checks on macOS. Building and testing the
