@@ -72,6 +72,7 @@ function openPropertyCreator(anchor) {
 	closeMenu();
 	hideColumnDescription();
 	const rect = anchor.getBoundingClientRect();
+	panel.style.maxHeight = '';
 	panel.showModal();
 	const gutter = 8;
 	const below = rect.bottom + 6;
@@ -79,7 +80,9 @@ function openPropertyCreator(anchor) {
 		below + panel.offsetHeight <= innerHeight - gutter ? below : rect.top - panel.offsetHeight - 6;
 	panel.style.left =
 		Math.max(gutter, Math.min(rect.left, innerWidth - panel.offsetWidth - gutter)) + 'px';
-	panel.style.top = Math.max(gutter, top) + 'px';
+	const panelTop = Math.max(gutter, top);
+	panel.style.top = panelTop + 'px';
+	panel.style.maxHeight = 'calc(100dvh - ' + (panelTop + gutter) + 'px)';
 	form.elements.name.focus({ preventScroll: true });
 }
 
@@ -108,6 +111,7 @@ function installPropertyCreator() {
 		try {
 			id = await backend.addProperty(table, {
 				name: form.elements.name.value,
+				description: form.elements.description.value,
 				type: type.value,
 				options: form.elements.options.value
 			});

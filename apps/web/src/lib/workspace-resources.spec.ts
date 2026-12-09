@@ -30,13 +30,56 @@ describe('workspace resources', () => {
 			WorkspaceDatabase,
 			'request'
 		>);
-		await workspace.addProperty('parents', { name: 'Related documents', type: 'document' });
+		await workspace.addProperty('parents', {
+			name: 'A'.repeat(39) + ' Related documents',
+			description: 'Documents attached to the record.',
+			type: 'document'
+		});
 		expect(request).toHaveBeenCalledWith(
 			'saveCatalogProperty',
 			expect.objectContaining({
-				fields: expect.objectContaining({ type: 'multi_ref', ref_table: 'documents' })
+				column: expect.stringMatching(/^p_a{39}_[a-f0-9]{12}_ids$/),
+				fields: expect.objectContaining({
+					type: 'multi_ref',
+					ref_table: 'documents',
+					description: 'Documents attached to the record.'
+				})
 			})
 		);
+	});
+	it('repairs the description on a rejected column without adding it again', async () => {
+		const revision = '2026-01-01T00:00:00.000Z';
+		const property = {
+			id: 'widgets.p_effort_abcdef012345',
+			tbl: 'widgets',
+			col: 'p_effort_abcdef012345',
+			label: 'Effort',
+			type: 'number',
+			updated_at: revision
+		};
+		const request = vi.fn(async (method: string) => {
+			if (method === 'snapshot')
+				return { catalog: { tables: [{ id: 'widgets' }], properties: [property] } };
+			if (method === 'rejections')
+				return {
+					rejections: [{ table: 'catalog_properties', rowID: property.id, submitted: property }],
+					nextOffset: null
+				};
+			return {};
+		});
+		const workspace = new CutoutWorkspace({ request } as unknown as Pick<
+			WorkspaceDatabase,
+			'request'
+		>);
+		await expect(
+			workspace.addProperty('widgets', { name: 'Effort', type: 'number', description: 'Hours.' })
+		).resolves.toBe(property.col);
+		expect(request).toHaveBeenCalledWith('saveCatalogProperty', {
+			table: 'widgets',
+			column: property.col,
+			expectedUpdatedAt: revision,
+			fields: { description: 'Hours.' }
+		});
 	});
 	it('uploads opaque, checksummed bytes and requires the returned receipt to match', async () => {
 		const id = '11111111111111111111111111111111';

@@ -10,12 +10,39 @@ logDDL(hub.db, `CREATE TABLE catalog_log (
 	id TEXT PRIMARY KEY, tbl TEXT, row_id TEXT, action TEXT, payload TEXT,
 	created_at TEXT, updated_at TEXT, deleted_at TEXT, hub_at TEXT
 )`);
+hub.db.db.query(`INSERT INTO catalog_rules (id,scope,tbl,kind,text,sql,enforce)
+	VALUES (?,'table','catalog_properties','invariant',?,?,1)`).run(
+	'fixture-requires-property-description',
+	'New column definitions require a description.',
+	`SELECT id FROM changed WHERE deleted_at IS NULL AND trim(coalesce(description,'')) = ''`
+);
 const browser = await chromium.launch({
 	executablePath: process.env.IRIS_CHROME,
 	headless: true
 });
 try {
 	const page = await browser.newPage();
+	await page.addInitScript(() => {
+		// Replay one write from the old form through the real worker and hub.
+		const post = Worker.prototype.postMessage;
+		let omitDescription = true;
+		Worker.prototype.postMessage = function (message, transfer) {
+			if (omitDescription && message.method === 'saveCatalogProperty' &&
+				message.args.fields.label === 'Review effort') {
+				omitDescription = false;
+				const { description: _description, ...fields } = message.args.fields;
+				message = { ...message, args: { ...message.args, fields } };
+				this.addEventListener('message', ({ data }) => {
+					if (data.result?.rejected?.page?.rejections.some((entry) =>
+						entry.table === 'catalog_properties' && entry.submitted.label === 'Review effort'
+					)) {
+						sessionStorage.setItem('fixture-column-rejected', 'true');
+					}
+				});
+			}
+			return post.call(this, message, transfer);
+		};
+	});
 	await page.goto(origin + '/workspace');
 	await page.getByRole('button', { name: 'Connect to a hub', exact: true }).click();
 	await page.getByLabel('Hub address').fill(hub.server.url.origin);
@@ -31,12 +58,25 @@ try {
 	await expect(panel.getByLabel('Name', { exact: true })).toBeFocused();
 	await panel.getByLabel('Name', { exact: true }).fill('Review effort');
 	await panel.getByLabel('Type', { exact: true }).selectOption('number');
+	const description = panel.getByLabel('Description', { exact: true });
+	await description.fill('   ');
+	await panel.getByRole('button', { name: 'Add column' }).click();
+	await expect(panel.getByRole('alert')).toHaveText('Enter a description for this column.');
+	await description.fill('  Estimated effort in hours.  ');
 	await panel.getByRole('button', { name: 'Add column' }).click();
 	await expect(page.getByRole('button', { name: 'Review effort column' })).toBeVisible();
+	await page.waitForFunction(() => sessionStorage.getItem('fixture-column-rejected') === 'true');
+	await add.click();
+	await panel.getByLabel('Name', { exact: true }).fill('Review effort');
+	await panel.getByLabel('Type', { exact: true }).selectOption('number');
+	await description.fill('  Estimated effort in hours.  ');
+	await panel.getByRole('button', { name: 'Add column' }).click();
+	await expect(panel).not.toBeVisible();
+	await expect(page.getByRole('button', { name: 'Review effort column' })).toHaveCount(1);
 	const getProperty = () => hub.db.db.query(
-		"SELECT col,type FROM catalog_properties WHERE tbl='widgets' AND label='Review effort'"
+		"SELECT col,type,description FROM catalog_properties WHERE tbl='widgets' AND label='Review effort'"
 	).get() as {col:string;type:string} | null;
-	await expect.poll(getProperty, { timeout: 20_000 }).toMatchObject({ type: 'number' });
+	await expect.poll(getProperty, { timeout: 20_000 }).toMatchObject({ type: 'number', description: 'Estimated effort in hours.' });
 	const property = getProperty()!;
 	expect(hub.db.db.query('SELECT name,type FROM pragma_table_info(?) WHERE name=?').get('widgets', property.col))
 		.toMatchObject({ name: property.col, type: 'REAL' });
@@ -50,6 +90,7 @@ try {
 	await expect(panel).not.toBeVisible();
 	await add.click();
 	await panel.getByLabel('Name', { exact: true }).fill('review effort');
+	await description.fill('Milestone reached in the review.');
 	await panel.getByRole('button', { name: 'Add column' }).click();
 	await expect(panel.getByRole('alert')).toHaveText('A property with this name already exists.');
 	await panel.getByLabel('Name', { exact: true }).fill('Review stage');

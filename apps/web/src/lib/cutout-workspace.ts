@@ -4,6 +4,7 @@ import {
 	displayName,
 	validEditTimestamp,
 	type Property,
+	type RejectionsPage,
 	type RunRowActionArgs,
 	type SavedViewDefinition,
 	type Row
@@ -49,7 +50,7 @@ type CutoutView = {
 	dateField?: string;
 };
 type Patch = Row & { id: string };
-type NewProperty = { name: string; type: string; options?: string };
+type NewProperty = { name: string; description: string; type: string; options?: string };
 const creatableTypes = new Set([
 	'text',
 	'markdown',
@@ -280,6 +281,8 @@ export class CutoutWorkspace {
 	async addProperty(table: string, input: NewProperty) {
 		const name = input.name.trim();
 		if (!name || name.length > 100) throw new Error('Enter a property name up to 100 characters.');
+		const description = input.description.trim();
+		if (!description) throw new Error('Enter a description for this column.');
 		if (!creatableTypes.has(input.type)) throw new Error('Choose a supported property type.');
 		const { catalog } = await this.database.request('snapshot');
 		const target = catalog.tables.find((item) => item.id === table);
@@ -300,25 +303,36 @@ export class CutoutWorkspace {
 				))
 		)
 			throw new Error('Set up the matching Soma resource table before adding this property.');
-		if (
-			properties.some(
-				(property) =>
-					!property.deprecated &&
-					(property.label || property.col).toLocaleLowerCase() === name.toLocaleLowerCase()
+		const type = typedResource ? 'multi_ref' : input.type;
+		const existing = properties.find(
+			(property) =>
+				!property.deprecated &&
+				(property.label || property.col).toLocaleLowerCase() === name.toLocaleLowerCase()
+		);
+		if (existing) {
+			if (
+				existing.type === type &&
+				(!refTable || existing.ref_table === refTable) &&
+				(await this.retryPropertyDescription(table, existing, description))
 			)
-		)
+				return existing.col;
 			throw new Error('A property with this name already exists.');
+		}
 		const slug = name
 			.normalize('NFKD')
 			.replace(/\p{Mark}/gu, '')
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, '_')
-			.replace(/^_+|_+$/g, '')
-			.slice(0, 40);
+			.slice(0, 40)
+			.replace(/^_+|_+$/g, '');
 		// The physical ID must be stable and independent of both its label and
 		// any uncatalogued column that may already use the same human name.
 		const column =
-			'p_' + (slug || 'column') + '_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+			'p_' +
+			(slug || 'column') +
+			'_' +
+			crypto.randomUUID().replaceAll('-', '').slice(0, 12) +
+			(typedResource ? '_ids' : '');
 		const sort = properties.reduce((last, property) => Math.max(last, property.sort ?? 0), 0) + 1;
 		const choiceType = input.type === 'select' || input.type === 'multi_select';
 		const choices = [
@@ -337,13 +351,49 @@ export class CutoutWorkspace {
 			addColumn: true,
 			fields: {
 				label: name,
-				type: typedResource ? 'multi_ref' : input.type,
+				description,
+				type,
 				...(refTable ? { ref_table: refTable } : {}),
 				sort,
 				...(choiceType ? { options: choices.map((v, index) => ({ v, sort: index })) } : {})
 			}
 		});
 		return column;
+	}
+
+	private async retryPropertyDescription(table: string, property: Property, description: string) {
+		const revision = property.updated_at;
+		if (
+			property.description?.trim() ||
+			!property.id ||
+			typeof revision !== 'string' ||
+			!/^p_[a-z0-9]+(?:_[a-z0-9]+)*_[a-f0-9]{12}(?:_ids)?$/.test(property.col) ||
+			(property.type === 'multi_ref' && !property.col.endsWith('_ids'))
+		)
+			return false;
+
+		let offset: number | null = 0;
+		while (offset !== null) {
+			const page: RejectionsPage = await this.database.request('rejections', { offset });
+			if (
+				page.rejections.some(
+					(edit) =>
+						edit.table === 'catalog_properties' &&
+						edit.rowID === property.id &&
+						edit.submitted.updated_at === revision
+				)
+			) {
+				await this.database.request('saveCatalogProperty', {
+					table,
+					column: property.col,
+					expectedUpdatedAt: revision,
+					fields: { description }
+				});
+				return true;
+			}
+			offset = page.nextOffset;
+		}
+		return false;
 	}
 
 	async loadRecord(table: string, id: string) {
