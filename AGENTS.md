@@ -28,6 +28,15 @@ schema from the operator. Ordinary table defaults are unaffected.
   SQLite runs through wa-sqlite/OPFSCoopSyncVFS in a dedicated Worker. The pinned
   FTS5-enabled JS/WASM pair is in `vendor/wa-sqlite`; regenerate through its Nix
   package and `scripts/build-wa-sqlite.ts`, preserving the matching API/VFS pin.
+- Scoped read-only browser caches use a separate OPFS database and exclusive
+  per-workspace Web Lock. The Worker only accepts read-only cache operations
+  on that database. A refresh validates the enrolled profile and projection,
+  then applies rows, tombstones and the cursor in one SQLite transaction.
+  Offline reads use the shared view compiler. Forgetting the cache holds its
+  lease until the database and sidecars are removed. Credentials stay in
+  memory and are never part of the cache manifest. The dependency-free Soma
+  table-pull helper in `vendor/soma` is pinned to upstream revision
+  `f66ab925504485ac0d9376a7762b3e17eca8f9e1`.
 - `apps/ios`, `apps/macos`: XcodeGen SwiftUI targets consuming IrisKit.
 - `packages/IrisKit/Sources/IrisExtensionSupport`: portable generated DTOs, shared
   calendar policy and bounded read-only SQLite extension reader. No JavaScriptCore,

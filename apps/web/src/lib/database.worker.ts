@@ -2,6 +2,12 @@
 import { prepareLocalCatalog } from '../../../../scripts/local-catalog';
 import { enrollmentEndpoint } from './enrollment-binding';
 import { rejectionSnapshot } from './rejection-inbox';
+import {
+	readCachedRows,
+	readCachedView,
+	readCacheStatus,
+	refreshReadOnlyCache
+} from './read-only-cache';
 import SQLiteFactory from '../../../../vendor/wa-sqlite/wa-sqlite.mjs';
 import wasmUrl from '../../../../vendor/wa-sqlite/wa-sqlite.wasm?url';
 import * as SQLite from 'wa-sqlite';
@@ -29,6 +35,25 @@ const respond = (data: Record<string, unknown>) =>
 let sqlite: ReturnType<typeof SQLite.Factory>;
 let connection: number | undefined;
 let databaseName: string | undefined;
+let readOnlyName: string | undefined;
+let releaseReadOnlyCache: (() => void) | undefined;
+
+async function claimReadOnlyCache(name: string) {
+	await new Promise<void>((resolve, reject) => {
+		void navigator.locks
+			.request(`iris:read-only-cache:${name}`, { ifAvailable: true }, (lock) => {
+				if (!lock) {
+					reject(new Error('Close this read-only cache in the other tab first.'));
+					return;
+				}
+				return new Promise<void>((release) => {
+					releaseReadOnlyCache = release;
+					resolve();
+				});
+			})
+			.catch(reject);
+	});
+}
 let channel: BroadcastChannel | undefined;
 let queue = Promise.resolve();
 let reading = false;
@@ -422,13 +447,20 @@ const local = createCoreHandlers(
 
 async function dispatch(request: DatabaseRequest) {
 	const { method, args } = request;
-	if (method === 'open') {
-		if (args.demo !== undefined && typeof args.demo !== 'boolean')
+	if (method === 'open' || method === 'openReadOnlyCache') {
+		let cacheName: string | undefined;
+		if (method === 'openReadOnlyCache') {
+			if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(args.workspace))
+				throw new Error('The read-only cache needs a valid workspace ID.');
+			cacheName = 'iris-read-only-' + args.workspace;
+		} else if (args.demo !== undefined && typeof args.demo !== 'boolean') {
 			throw new Error('demo must be a boolean.');
-		const name = args.demo ? 'iris-demo' : 'iris';
+		}
+		const demo = method === 'open' && args.demo === true;
+		const name = cacheName ?? (demo ? 'iris-demo' : 'iris');
 		if (databaseName && name !== databaseName)
 			throw new Error('Close this database before switching workspaces.');
-		if (connection !== undefined) return snapshot();
+		if (connection !== undefined) return cacheName ? readCacheStatus(db) : snapshot();
 		if (
 			!navigator.storage?.getDirectory ||
 			typeof FileSystemFileHandle === 'undefined' ||
@@ -440,14 +472,19 @@ async function dispatch(request: DatabaseRequest) {
 		}
 		if (args.existing !== undefined && typeof args.existing !== 'boolean')
 			throw new Error('existing must be a boolean.');
-		if (args.existing)
-			await (await navigator.storage.getDirectory()).getFileHandle(name).catch(() => {
+		if (args.existing) {
+			try {
+				const root = await navigator.storage.getDirectory();
+				await root.getFileHandle(name);
+			} catch {
 				throw new Error('This workspace is no longer stored in this browser.');
-			});
+			}
+		}
 		const module = await SQLiteFactory({ locateFile: () => wasmUrl });
 		sqlite = SQLite.Factory(module);
 		// Exported by this WASM build, but not wrapped in wa-sqlite's typed API.
 		statementReadOnly = module.cwrap('sqlite3_stmt_readonly', 'number', ['number']);
+		if (cacheName) await claimReadOnlyCache(cacheName);
 		try {
 			const vfs = await OPFSCoopSyncVFS.create('iris', module);
 			sqlite.vfs_register(vfs, true);
@@ -467,21 +504,32 @@ async function dispatch(request: DatabaseRequest) {
 					await new Promise((resolve) => setTimeout(resolve, 50));
 				}
 			}
+			if (cacheName) {
+				const status = await readCacheStatus(db);
+				databaseName = name;
+				readOnlyName = cacheName;
+				return status;
+			}
 			await db.transaction(async () => {
 				const isNew = !(await db.all("SELECT name FROM sqlite_master WHERE type='table' LIMIT 1"))
 					.length;
 				await initCore(db);
-				if (args.demo && isNew) await seedDemo();
-				if (args.demo) await migrateDemo();
+				if (demo && isNew) await seedDemo();
+				if (demo) await migrateDemo();
 			});
-			if (args.demo) {
+			if (demo) {
 				await prepareLocalCatalog(db);
 				await prepareLocalViews(db);
 				await prepareLocalPins(db);
 			}
 		} catch {
-			if (connection !== undefined) await sqlite.close(connection);
-			connection = undefined;
+			try {
+				if (connection !== undefined) await sqlite.close(connection);
+			} finally {
+				connection = undefined;
+				releaseReadOnlyCache?.();
+				releaseReadOnlyCache = undefined;
+			}
 			throw new Error(
 				'Could not open persistent OPFS storage. Check browser storage permissions and available space.'
 			);
@@ -495,9 +543,39 @@ async function dispatch(request: DatabaseRequest) {
 		if (connection !== undefined) await sqlite.close(connection);
 		connection = undefined;
 		channel?.close();
+		releaseReadOnlyCache?.();
+		releaseReadOnlyCache = undefined;
 		return null;
 	}
 	if (connection === undefined) throw new Error('Open a workspace first.');
+	if (readOnlyName) {
+		switch (method) {
+			case 'refreshReadOnlyCache':
+				return refreshReadOnlyCache(db, args);
+			case 'readCachedRows':
+				return readCachedRows(db, args.table, args.limit, args.after);
+			case 'readCachedView':
+				return readCachedView(db, args.view, args.properties);
+			case 'forgetReadOnlyCache':
+				await sqlite.close(connection);
+				connection = undefined;
+				try {
+					const root = await navigator.storage.getDirectory();
+					// OPFSCoopSyncVFS puts SQLite's sidecars beside the database.
+					for (const suffix of ['-journal', '-wal', '']) {
+						await root.removeEntry(readOnlyName + suffix).catch((error) => {
+							if (error.name !== 'NotFoundError') throw error;
+						});
+					}
+				} finally {
+					releaseReadOnlyCache?.();
+					releaseReadOnlyCache = undefined;
+				}
+				return null;
+			default:
+				throw new Error('This operation is unavailable in a read-only cache.');
+		}
+	}
 	switch (method) {
 		case 'enrollmentEndpoint':
 			return enrollmentEndpoint(db, createHttpHub(args.endpoint, 'endpoint-check', fetch).endpoint);

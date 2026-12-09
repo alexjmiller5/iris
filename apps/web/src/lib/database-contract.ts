@@ -1,5 +1,6 @@
-import type { CoreArgs, CoreResult } from 'iris-core/client';
+import type { CoreArgs, CoreResult, Property } from 'iris-core/client';
 import type { RejectionSnapshot } from './rejection-inbox';
+import type { ReadOnlyCacheStatus, ReadOnlySource } from './read-only-cache';
 
 // Host lifecycle and credentials are local to the browser. Shared operations
 // refer to the generated contract, including their argument/result pairing.
@@ -42,6 +43,20 @@ export interface DatabaseOperations {
 	};
 	// existing: reopen only a database this browser still stores, never create one.
 	open: { args: { demo?: boolean; existing?: boolean }; result: WorkspaceSnapshot };
+	openReadOnlyCache: {
+		args: { workspace: string; existing?: boolean };
+		result: ReadOnlyCacheStatus | null;
+	};
+	refreshReadOnlyCache: { args: ReadOnlySource; result: ReadOnlyCacheStatus };
+	readCachedRows: {
+		args: { table: string; limit: number; after?: string };
+		result: { rows: CoreResult<'rows'>[number]['record'][]; next: string | null };
+	};
+	readCachedView: {
+		args: { view: CoreArgs<'rows'>; properties: Property[] };
+		result: CoreResult<'rows'>[number]['record'][];
+	};
+	forgetReadOnlyCache: { args: Record<string, never>; result: null };
 	close: { args: Record<string, never>; result: null };
 	snapshot: { args: Record<string, never>; result: WorkspaceSnapshot };
 	rejections: { args: CoreArgs<'rejections'>; result: CoreResult<'rejections'> };
