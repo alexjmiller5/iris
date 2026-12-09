@@ -237,8 +237,7 @@ never enter the browser bundle. Workers Scripts Write is account-scoped in
 Cloudflare; `scripts/provision.py` mints Iris's own token during bootstrap.
 Pushes to main deploy the web Worker through `.github/workflows/deploy.yml` once
 bootstrap has set `OP_SERVICE_ACCOUNT_TOKEN` (until then the job skips with a
-notice). The legacy Worker has no enabled routes or preview URLs. Keep those
-entry points disabled. The public repository is `alexjmiller5/iris`.
+notice). The web Worker uses its existing Cloudflare Access-protected workers.dev origin. Preview URLs remain disabled. Browser devices enroll directly with the Soma hub through owner approval; the Worker holds no Soma credential. The public repository is `alexjmiller5/iris`.
 
 Apple validation uses `macos-latest`; signing workflows use standard
 `macos-26-intel` hosted runners. Legacy Mac distribution is disabled in `.github/workflows/release-macos.yml`,

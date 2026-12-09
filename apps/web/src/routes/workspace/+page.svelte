@@ -7,6 +7,7 @@
 	import RecordPresentations from '$lib/RecordPresentations.svelte';
 	import type { ViewPresentation, ViewDefault } from 'iris-core/client';
 	let presentation = $state<ViewPresentation>({ kind: 'table' });
+	let recordLayout = $state<'center' | 'side' | 'full'>('center');
 	let relatedView = $state<ViewDefault | null>(null);
 	let relatedPermission = $state<Writeability | null>(null);
 	let preferredView = $state<ViewDefault | null>(null);
@@ -2949,8 +2950,8 @@
 {#if !opened && !restoring}
 	<main class="start">
 		<a class="back" href="/"><IconArrowLeft size={18} /> Iris</a>
-		<h1>Your data, within reach.</h1>
-		<p>Open a workspace on this device. Your records stay available between sessions.</p>
+		<h1>Open Iris</h1>
+		<p>Connect your Soma workspace to browse and edit records on this device.</p>
 		<div class="start-actions">
 			<button onclick={() => openWorkspace(false)} disabled={busy || !ready}
 				>Open my workspace</button
@@ -3253,12 +3254,12 @@
 							disabled={busy || writing || navigationLoading || !table || readOnly}
 							onclick={() => {
 								if (discard()) catalogEditing = true;
-							}}>Edit catalog</button
+							}}>Catalog</button
 						>
 						<button
 							onclick={newGridRecord}
 							disabled={busy || navigationLoading || !table || readOnly || blocked || trash}
-							><IconPlus size={17} />New record</button
+							><IconPlus size={17} />New</button
 						>
 					</header>
 					{#if !table && workspaceReady}<div class="empty">
@@ -3633,7 +3634,16 @@
 				{/if}
 			</main>
 			{#if editing}
-				<aside class="record-panel" aria-label="Record editor">
+				{#if recordLayout !== 'side'}
+					<button
+						type="button"
+						class="record-backdrop"
+						tabindex="-1"
+						aria-label="Dismiss record"
+						onclick={closeRecord}
+					></button>
+				{/if}
+				<aside class="record-panel" data-layout={recordLayout} aria-label="Record editor">
 					<header>
 						<div>
 							<p class="eyebrow">{selected ? 'Edit record' : 'New record'}</p>
@@ -3642,6 +3652,11 @@
 							</h2>
 						</div>
 						<div class="record-navigation">
+							<select aria-label="Record layout" bind:value={recordLayout}>
+								<option value="center">Center view</option>
+								<option value="side">Side view</option>
+								<option value="full">Full page</option>
+							</select>
 							<button
 								class="secondary"
 								disabled={navigationLoading || !selected}
@@ -3961,10 +3976,10 @@
 		overflow-y: auto;
 		background: var(--color-paper);
 		border-right: 1px solid var(--color-rule);
-		padding: 24px 16px;
+		padding: 14px 10px;
 		display: flex;
 		flex-direction: column;
-		gap: 26px;
+		gap: 16px;
 	}
 	.wordmark {
 		font-size: 20px;
@@ -4069,7 +4084,8 @@
 	}
 	.records {
 		min-width: 0;
-		padding: 32px;
+		padding: clamp(24px, 4vw, 60px);
+		background: var(--color-paper);
 	}
 	.records-heading {
 		display: flex;
@@ -4090,7 +4106,8 @@
 		min-height: 88px;
 	}
 	h1 {
-		font-size: 32px;
+		font-size: 40px;
+		font-weight: 720;
 		letter-spacing: -1px;
 		margin: 0 0 8px;
 	}
@@ -4266,6 +4283,31 @@
 		box-shadow: -12px 0 40px #0000000c;
 		padding: 28px;
 		z-index: 5;
+	}
+	.record-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 4;
+		background: rgb(0 0 0 / 30%);
+		border: 0;
+		border-radius: 0;
+	}
+	.record-backdrop:hover {
+		background: rgb(0 0 0 / 30%);
+	}
+	.record-panel[data-layout='center'] {
+		inset: 0;
+		margin: auto;
+		width: min(690px, calc(100vw - 32px));
+		height: min(780px, calc(100dvh - 48px));
+		border: 1px solid var(--color-rule);
+		border-radius: 12px;
+		box-shadow: 0 20px 65px rgb(0 0 0 / 30%);
+	}
+	.record-panel[data-layout='full'] {
+		inset: 0;
+		width: 100vw;
+		border: 0;
 	}
 	.record-navigation {
 		display: flex;

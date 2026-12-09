@@ -649,7 +649,11 @@
 											tabindex="-1"
 											aria-label={format(property, row[property.col]) || cell.rowId}
 											title="Open record"
-											onclick={() => open(cell.rowId)}><IconArrowsDiagonal size={14} /></button
+											onclick={() => open(cell.rowId)}
+											><IconArrowsDiagonal size={14} aria-hidden="true" /><span aria-hidden="true"
+												>Open</span
+											></button
+										>
 										>
 									</div>
 								{:else if isFlag(property) && flagValue(row[property.col]) !== null}{@const on =
@@ -738,8 +742,7 @@
 		overflow: auto;
 		max-height: min(60vh, 640px);
 		min-height: 84px;
-		border: 1px solid var(--color-rule);
-		border-radius: 6px;
+		border-top: 1px solid var(--color-rule);
 		overflow-anchor: none;
 	}
 	table {
@@ -764,7 +767,7 @@
 	th,
 	td {
 		min-width: 0;
-		padding: 10px 12px;
+		padding: 7px 9px;
 		border-bottom: 1px solid var(--color-rule);
 		border-right: 1px solid var(--color-rule);
 	}
@@ -774,7 +777,7 @@
 		font-weight: 600;
 	}
 	td {
-		min-height: 44px;
+		min-height: 36px;
 		font-size: 14px;
 		background: var(--color-paper);
 	}
@@ -902,7 +905,7 @@
 	}
 	.title-cell {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 6px;
 	}
 	.title-cell .cell-value {
@@ -910,14 +913,32 @@
 		min-width: 0;
 	}
 	.record-open {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
 		flex: none;
-		color: var(--color-accent);
+		color: var(--color-muted);
 		background: transparent;
 		border: 0;
-		padding: 0;
+		padding: 1px 4px;
 		text-align: left;
 		font: inherit;
+		font-size: 11px;
 		cursor: pointer;
+	}
+	@media (hover: hover) {
+		.record-open,
+		.selection input {
+			opacity: 0;
+		}
+		:global(.record-grid tr:hover) .record-open,
+		:global(.record-grid tr:focus-within) .record-open,
+		tr:hover .selection input,
+		tr:focus-within .selection input,
+		.selection input:checked,
+		.selection input:indeterminate {
+			opacity: 1;
+		}
 	}
 	.cell-editor {
 		display: grid;
