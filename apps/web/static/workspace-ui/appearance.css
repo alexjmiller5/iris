@@ -1,0 +1,55 @@
+:root {
+	color-scheme: light dark;
+}
+:root[data-appearance='light'] {
+	color-scheme: light;
+}
+:root[data-appearance='dark'] {
+	color-scheme: dark;
+}
+
+.appearance-slot {
+	margin-left: auto;
+}
+.appearance-control {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	justify-content: space-between;
+	padding: 4px 6px;
+	color: var(--muted);
+	font-size: 13px;
+}
+.appearance-control select {
+	appearance: none;
+	min-width: 85px;
+	padding: 4px 23px 4px 8px;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	color: light-dark(#4c4943, #ddd9d1);
+	background: light-dark(#f7f7f5, #30302e);
+	font-size: 13px;
+	cursor: pointer;
+}
+.appearance-control {
+	position: relative;
+}
+.appearance-chevron {
+	position: absolute;
+	pointer-events: none;
+	right: 12px;
+	display: flex;
+	align-items: center;
+}
+.appearance-chevron .ico {
+	width: 13px;
+	height: 13px;
+}
+
+/* Elevated surfaces use their own shade so borders stay visible over the workspace. */
+dialog:not([hidden]),
+#menu,
+#query-picker,
+.slash-palette {
+	background: light-dark(#fff, #292a27);
+}

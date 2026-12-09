@@ -1,0 +1,78 @@
+import type { WorkspaceDatabase } from './database';
+import type { HubConnection } from './device-enrollment';
+import { ChangeSocket, leadership, SyncScheduler } from './sync-status';
+
+export function replicaSettings() {
+	try {
+		const { maxRows, tables } = JSON.parse(localStorage.getItem('iris:replica') ?? '{}');
+		return {
+			maxRows: Number.isSafeInteger(maxRows) && maxRows >= 0 ? (maxRows as number) : 50_000,
+			tables: Object.fromEntries(
+				Object.entries(tables ?? {}).filter(
+					(entry): entry is [string, boolean] => typeof entry[1] === 'boolean'
+				)
+			)
+		};
+	} catch {
+		return { maxRows: 50_000, tables: {} };
+	}
+}
+
+/** Run the same wake socket and single-visible-tab policy as the local replica. */
+export function runReplicaSync(
+	database: WorkspaceDatabase,
+	connection: HubConnection,
+	report: (error: string, syncing: boolean) => void
+) {
+	let leader = false;
+	let error = '';
+	const online = () => leader && navigator.onLine && document.visibilityState === 'visible';
+	const scheduler = new SyncScheduler(
+		{
+			ready: online,
+			async run() {
+				try {
+					await database.request('sync', { ...connection, ...replicaSettings() });
+					error = '';
+				} catch (cause) {
+					error = cause instanceof Error ? cause.message : String(cause);
+					throw cause;
+				}
+			}
+		},
+		() => report(error, scheduler.syncing)
+	);
+	const socket = new ChangeSocket(connection.endpoint, connection.token, {
+		wake: () => scheduler.wake(),
+		state: (state) => scheduler.cadence(state === 'reconnecting' ? 2000 : 60_000)
+	});
+	const lead = leadership(navigator.locks, 'iris:sync-leader:workspace', (on) => {
+		leader = on;
+		socket.want(online());
+		if (on) scheduler.wake();
+	});
+	const wake = () => {
+		lead.want(document.visibilityState === 'visible');
+		socket.want(online());
+		scheduler.wake();
+	};
+	const changed = (event: Event) => {
+		if ((event as CustomEvent).detail !== 'sync') scheduler.wrote();
+	};
+	database.addEventListener('change', changed);
+	document.addEventListener('visibilitychange', wake);
+	window.addEventListener('online', wake);
+	window.addEventListener('offline', wake);
+	window.addEventListener('focus', wake);
+	wake();
+	return () => {
+		scheduler.stop();
+		socket.want(false);
+		lead.want(false);
+		database.removeEventListener('change', changed);
+		document.removeEventListener('visibilitychange', wake);
+		window.removeEventListener('online', wake);
+		window.removeEventListener('offline', wake);
+		window.removeEventListener('focus', wake);
+	};
+}

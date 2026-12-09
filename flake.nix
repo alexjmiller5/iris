@@ -1,8 +1,7 @@
 {
-  description = "Iris signed macOS application and web development tools";
+  description = "Iris Tauri desktop workspace and web development tools";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/2bd3427b41d10b8318383195efe502ed1baca6cd";
-  # Bun matches packageManager/CI. App packaging keeps the last Intel-capable
-  # stable branch; the current toolchain no longer supports Intel macOS.
+  # The development shell pins the Bun toolchain used by web CI.
   inputs.tooling.url = "github:NixOS/nixpkgs/8d5d270900d3fc75655ea2d9d248b234f6631439";
 
   outputs = { nixpkgs, tooling, ... }:
@@ -10,19 +9,19 @@
       systems = [ "aarch64-darwin" "aarch64-linux" "x86_64-linux" ];
       darwinSystems = [ "aarch64-darwin" "x86_64-darwin" ];
       forSystems = names: f: nixpkgs.lib.genAttrs names (system: f nixpkgs.legacyPackages.${system});
-      homeModule = import ./nix/home-manager.nix;
+      desktopModule = ./nix/desktop-darwin.nix;
     in {
       packages = forSystems darwinSystems (pkgs:
-        let package = pkgs.callPackage ./nix/package.nix {}; in {
+        let package = pkgs.callPackage ./nix/desktop.nix {}; in {
           default = package;
           iris = package;
-          iris-desktop = pkgs.callPackage ./nix/desktop.nix {};
+          iris-desktop = package;
         });
-      darwinModules.default = import ./nix/darwin.nix;
-      darwinModules.iris = import ./nix/darwin.nix;
-      darwinModules.desktop = import ./nix/desktop-darwin.nix;
-      homeModules.default = homeModule;
-      homeModules.iris = homeModule;
+      darwinModules = {
+        default = desktopModule;
+        iris = desktopModule;
+        desktop = desktopModule;
+      };
       devShells = nixpkgs.lib.genAttrs systems (system:
         let pkgs = tooling.legacyPackages.${system}; in {
         default = assert pkgs.bun.version == "1.4.2"; pkgs.mkShellNoCC {
@@ -30,8 +29,8 @@
         };
       });
       checks = forSystems darwinSystems (pkgs: import ./nix/checks.nix {
-        inherit pkgs homeModule;
-        package = pkgs.callPackage ./nix/package.nix {};
+        inherit pkgs desktopModule;
+        package = pkgs.callPackage ./nix/desktop.nix {};
       });
     };
 }

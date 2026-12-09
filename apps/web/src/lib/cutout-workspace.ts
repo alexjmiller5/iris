@@ -1,0 +1,285 @@
+import {
+	allowed,
+	displayName,
+	validEditTimestamp,
+	type Property,
+	type Row
+} from 'iris-core/client';
+import type { WorkspaceDatabase } from './database';
+
+type Column = {
+	id: string;
+	label: string;
+	type: string;
+	icon: string;
+	width: number;
+	description?: string;
+	readOnly: boolean;
+};
+type Entry = { column: Column; property: Property | null };
+type Table = { id: string; title: string };
+type CutoutView = {
+	id?: string;
+	name: string;
+	type: string;
+	groupBy?: string;
+	dateField?: string;
+};
+type Patch = Row & { id: string };
+const systemColumns = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'hub_at']);
+const icons: Record<string, string> = {
+	bool: 'checkbox',
+	checkbox: 'checkbox',
+	date: 'calendar',
+	datetime: 'calendar',
+	date_or_datetime: 'calendar',
+	int: 'number',
+	number: 'number',
+	select: 'tag',
+	multi_select: 'tag',
+	status: 'status',
+	ref: 'link',
+	multi_ref: 'link',
+	url: 'link',
+	markdown: 'file',
+	json: 'file'
+};
+
+function titleOf(table: Row) {
+	const label = table.label || table.title || table.name;
+	if (label) return String(label);
+	return String(table.id)
+		.replaceAll('_', ' ')
+		.replace(/^./, (initial) => initial.toUpperCase());
+}
+
+function entries(properties: Property[], display: string | undefined, writable: boolean): Entry[] {
+	const displayProperty = properties.find((property) => property.col === display) ?? null;
+	const title: Entry = {
+		column: {
+			id: 'name',
+			label: displayProperty?.label || 'Name',
+			type: 'text',
+			icon: 'Aa',
+			width: 277,
+			readOnly:
+				!writable ||
+				!displayProperty ||
+				Boolean(displayProperty.immutable || displayProperty.derived_by)
+		},
+		property: displayProperty
+	};
+	return [
+		title,
+		...properties
+			.filter(
+				(property) =>
+					property.col !== display && !systemColumns.has(property.col) && !property.deprecated
+			)
+			.map((property) => {
+				const type = property.type ?? 'text';
+				return {
+					property,
+					column: {
+						id: property.col === 'name' ? 'property:name' : property.col,
+						label: property.label || property.col,
+						type,
+						icon: icons[type] ?? 'Aa',
+						width: 145,
+						description: property.description ?? undefined,
+						readOnly: !writable || Boolean(property.immutable || property.derived_by)
+					}
+				};
+			})
+	];
+}
+
+function shapeRow(row: Row, columns: Entry[]): Patch {
+	const shaped: Patch = { id: String(row.id) };
+	for (const { column, property } of columns)
+		shaped[column.id] = property ? (row[property.col] ?? null) : displayName(row);
+	return shaped;
+}
+
+export class CutoutWorkspace {
+	private readonly columnsByTable = new Map<string, Entry[]>();
+	private readonly revisions = new Map<string, Map<string, Row>>();
+	private lastTable = '';
+	private writes: Promise<void> = Promise.resolve();
+
+	constructor(private readonly database: Pick<WorkspaceDatabase, 'request'>) {}
+
+	async load(tableId?: string, viewName?: string, offset = 0) {
+		const { catalog } = await this.database.request('snapshot');
+		const tables: Table[] = catalog.tables.map((table) => ({
+			id: String(table.id),
+			title: titleOf(table)
+		}));
+		const table =
+			catalog.tables.find((entry) => entry.id === (tableId || this.lastTable)) ??
+			catalog.tables.find((entry) => !entry.readOnly) ??
+			catalog.tables[0];
+		if (!table) {
+			return {
+				tables,
+				table: '',
+				title: 'Workspace',
+				columns: [],
+				rows: [],
+				options: {},
+				views: [],
+				activeView: '',
+				readOnly: true,
+				more: false
+			};
+		}
+		const id = String(table.id);
+		const [permissions, viewList, defaultView] = await Promise.all([
+			this.database.request('writeability', { table: id }),
+			this.database.request('listViews', { table: id }),
+			this.database.request('getViewDefault', { table: id })
+		]);
+		const display = typeof table.display === 'string' ? table.display : undefined;
+		const columns = entries(
+			catalog.properties.filter((property) => property.tbl === id),
+			display,
+			permissions.writable
+		);
+		const usable = viewList.views.filter(
+			(view) => view.view && view.definition && !view.unavailable
+		);
+		const view =
+			usable.find((item) => item.id === viewName || item.name === viewName) ??
+			usable.find((item) => item.id === defaultView.viewId) ??
+			usable[0];
+		const views: CutoutView[] = usable.map((item) => {
+			const presentation = item.definition?.presentation;
+			const keyFor = (column?: string) =>
+				columns.find((entry) => entry.property?.col === column)?.column.id;
+			return {
+				id: item.id,
+				name: item.name,
+				type: presentation?.kind ?? 'table',
+				groupBy: keyFor(presentation?.groupColumn),
+				dateField: keyFor(presentation?.dateColumn)
+			};
+		});
+		if (!views.length) views.push({ name: 'All pages', type: 'table' });
+		const { columns: _projection, ...query } = view?.view ?? { table: id };
+		const [rows, optionPairs] = await Promise.all([
+			this.database.request('rows', { view: { ...query, table: id, limit: 201, offset } }),
+			Promise.all(
+				columns
+					.filter(
+						({ property }) => property?.type === 'select' || property?.type === 'multi_select'
+					)
+					.map(async ({ column, property }) => {
+						if (!property) return [column.id, []] as const;
+						const labels = property.options_sql
+							? await this.database
+									.request('options', { table: id, column: property.col })
+									.catch(() => allowed(property))
+							: allowed(property);
+						return [
+							column.id,
+							labels.map((label): [string, string] => [
+								label,
+								property.options?.find((option) => option.v === label)?.color ?? 'gray'
+							])
+						] as const;
+					})
+			)
+		]);
+		this.lastTable = id;
+		this.columnsByTable.set(id, columns);
+		const page = rows.slice(0, 200);
+		const canonical = offset
+			? (this.revisions.get(id) ?? new Map<string, Row>())
+			: new Map<string, Row>();
+		for (const row of page) canonical.set(String(row.id), row);
+		this.revisions.set(id, canonical);
+		return {
+			tables,
+			table: id,
+			title: titleOf(table),
+			columns: columns.map(({ column }) => column),
+			rows: page.map((row) => shapeRow(row, columns)),
+			options: Object.fromEntries(optionPairs),
+			views,
+			activeView: view?.name ?? views[0].name,
+			readOnly: !permissions.writable,
+			more: rows.length > page.length
+		};
+	}
+
+	async loadRecord(table: string, id: string) {
+		const columns = this.columnsByTable.get(table);
+		if (!columns) throw new Error('Open this table first.');
+		const [row] = await this.database.request('rows', {
+			view: { table, filters: [{ column: 'id', op: 'eq', value: id }], limit: 1 }
+		});
+		if (!row) throw new Error('This record is unavailable.');
+		this.revisions.get(table)?.set(id, row);
+		return shapeRow(row, columns);
+	}
+
+	async search(text: string) {
+		const [{ catalog }, rows] = await Promise.all([
+			this.database.request('snapshot'),
+			this.database.request('search', { text, limit: 30 })
+		]);
+		const names = new Map(catalog.tables.map((table) => [String(table.id), titleOf(table)]));
+		return rows.map((row) => ({
+			tableId: row.table,
+			id: row.id,
+			name: row.label,
+			tableTitle: names.get(row.table) ?? row.table
+		}));
+	}
+
+	async write(table: string, values: Patch) {
+		const columns = this.columnsByTable.get(table);
+		if (!columns || !values.id) throw new Error('Open this table before editing.');
+		const patch: Row = { id: values.id };
+		for (const [id, value] of Object.entries(values)) {
+			if (id === 'id') continue;
+			const entry = columns.find(({ column }) => column.id === id);
+			if (!entry?.property || entry.column.readOnly) throw new Error('This property is read-only.');
+			patch[entry.property.col] = value;
+		}
+		if (Object.keys(patch).length > 1)
+			await this.queue(() => this.persist(table, values.id, patch, true));
+	}
+
+	async trash(table: string, id: string) {
+		await this.queue(() => this.persist(table, id, { id, deleted_at: true }, false));
+	}
+
+	private queue(write: () => Promise<void>) {
+		const next = this.writes.then(write);
+		this.writes = next.catch(() => {});
+		return next;
+	}
+
+	private async persist(table: string, id: string, patch: Row, mayCreate: boolean) {
+		const records = this.revisions.get(table);
+		if (!records) throw new Error('Open this table before editing.');
+		const before = records.get(id);
+		if (!before) {
+			const [existing] = await this.database.request('rows', {
+				view: { table, filters: [{ column: 'id', op: 'eq', value: id }], limit: 1 }
+			});
+			if (existing || !mayCreate) throw new Error('Refresh the table before editing this record.');
+		}
+		const revision = before?.updated_at;
+		if (before && (typeof revision !== 'string' || !validEditTimestamp(revision))) {
+			throw new Error('Refresh the table before editing this record.');
+		}
+		const saved = await this.database.request('write', {
+			table,
+			patch,
+			...(typeof revision === 'string' ? { expectedUpdatedAt: revision } : {})
+		});
+		records.set(id, saved);
+	}
+}

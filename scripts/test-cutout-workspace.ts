@@ -1,0 +1,78 @@
+import { chromium, expect } from '@playwright/test';
+import { enrollmentHub } from './enrollment-hub';
+
+const origin = 'http://127.0.0.1:19614';
+const source = process.argv[2];
+if (!source) throw new Error('Provide a Soma checkout for the isolated Worker fixture.');
+const hub = await enrollmentHub(source, origin);
+const cdp = process.env.IRIS_TEST_CDP;
+const browser = cdp
+	? await chromium.connectOverCDP(cdp)
+	: await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
+const page = cdp
+	? browser.contexts().flatMap((context) => context.pages()).find((page) => new URL(page.url()).origin === origin)
+	: await browser.newPage();
+if (!page) throw new Error('Open the isolated cutout-smoke page before running through CDP.');
+const tab = await page.context().newCDPSession(page);
+const setOffline = (offline: boolean) => tab.send('Network.emulateNetworkConditions', {
+	offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1
+});
+try {
+	await tab.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
+	const errors: string[] = [];
+	page.on('pageerror', (error) => errors.push(error.message));
+	await page.goto(origin);
+	await expect(page).toHaveURL(/\/workspace/);
+	const connect = page.getByRole('button', { name: 'Connect to a hub', exact: true });
+	await expect(connect).toBeVisible();
+	await expect(page.locator('.iris-workspace #sidebar')).toBeVisible();
+	await expect(page.getByText('Refresh the brand guidelines', { exact: true })).toHaveCount(0);
+	await connect.click();
+	await page.getByLabel('Hub address').fill(hub.server.url.origin);
+	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
+	const approval = page.getByRole('link', { name: 'Open approval page' });
+	await expect(approval).toBeVisible();
+	const link = await approval.getAttribute('href');
+	if (!link) throw new Error('Approval link missing.');
+	expect((await hub.approve(link)).status).toBe(200);
+	const row = page.locator('[data-record="fixture-record"]');
+	await expect(row).toContainText('Fixture record', { timeout: 45_000 });
+	const offsets = await row.evaluate((element) =>
+		[...element.querySelectorAll<HTMLTableCellElement>('td[data-col]')].map((cell) => {
+			const header = element.closest('table')?.querySelector(
+				'th[data-col="' + CSS.escape(cell.dataset.col ?? '') + '"]'
+			);
+			return Math.abs((header?.getBoundingClientRect().left ?? -1000) - cell.getBoundingClientRect().left);
+		})
+	);
+	expect(offsets.length).toBeGreaterThan(1);
+	expect(Math.max(...offsets)).toBeLessThan(2);
+
+	if (process.env.IRIS_CUTOUT_SCREENSHOT) await page.screenshot({ path: process.env.IRIS_CUTOUT_SCREENSHOT });
+	await setOffline(true);
+	expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+	const title = row.locator('td[data-col="name"]').getByText('Fixture record', { exact: true });
+	await title.click();
+	const input = page.locator('input.cell-input');
+	await input.fill('Edited in the connected cutout');
+	await input.press('Enter');
+	await expect(row).toContainText('Edited in the connected cutout');
+	const titleOnHub = () => (hub.db.db.query("SELECT title FROM widgets WHERE id='fixture-record'").get() as {
+		title: string;
+	}).title;
+	expect(titleOnHub()).toBe('Fixture record');
+	await setOffline(false);
+	await expect.poll(titleOnHub, { timeout: 20_000 }).toBe('Edited in the connected cutout');
+	await page.reload();
+	await expect(row).toContainText('Edited in the connected cutout', { timeout: 20_000 });
+	expect(errors).toEqual([]);
+	console.log('Iris cutout opened at the normal route, enrolled against Soma, edited offline, synced on reconnect and reopened its replica.');
+} finally {
+	await setOffline(false);
+	await tab.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
+	await tab.detach();
+	await browser.close();
+	hub.server.stop(true);
+	hub.db.db.close();
+	hub.auth.db.close();
+}

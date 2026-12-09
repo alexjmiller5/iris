@@ -9,17 +9,13 @@
   ],
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
-    "test": "bun test scripts/workspace-sqlite-copy.test.ts scripts/workspace-migration-host.test.ts scripts/workspace-file-tree.test.ts scripts/workspace-inventory-source.test.ts scripts/workspace-file-store.test.ts scripts/workspace-host-cell.test.ts scripts/workspace-auxiliary-inventory.test.ts scripts/journal-channel.test.ts scripts/workspace-sqlite-inventory.test.ts scripts/workspace-legacy-journals.test.ts scripts/workspace-control.test.ts scripts/workspace-control-store.test.ts scripts/worker-journal.test.ts scripts/protected-journal.test.ts scripts/workspace-migration-runner.test.ts scripts/opfs-key-lease.test.ts scripts/workspace-database-key.test.ts scripts/enrollment-binding.test.ts scripts/read-only-cache.test.ts scripts/test-origin.test.ts scripts/contract.test.ts scripts/release-macos.test.ts scripts/changeset-journal.test.ts scripts/changeset-review.test.ts scripts/governance-journal.test.ts scripts/governance-approval.test.ts && bun run test:export && bun run --cwd apps/web test",
-    "test:export": "bun test scripts/record-export.test.ts scripts/bundle-record-export.test.ts",
-    "check": "bun run check:contract && bun run check:bridge && bun run --cwd apps/web check",
+    "test": "bun test scripts/workspace-sqlite-copy.test.ts scripts/workspace-migration-host.test.ts scripts/workspace-file-tree.test.ts scripts/workspace-inventory-source.test.ts scripts/workspace-file-store.test.ts scripts/workspace-host-cell.test.ts scripts/workspace-auxiliary-inventory.test.ts scripts/journal-channel.test.ts scripts/workspace-sqlite-inventory.test.ts scripts/workspace-legacy-journals.test.ts scripts/workspace-control.test.ts scripts/workspace-control-store.test.ts scripts/worker-journal.test.ts scripts/protected-journal.test.ts scripts/workspace-migration-runner.test.ts scripts/opfs-key-lease.test.ts scripts/workspace-database-key.test.ts scripts/enrollment-binding.test.ts scripts/read-only-cache.test.ts scripts/test-origin.test.ts scripts/contract.test.ts scripts/changeset-journal.test.ts scripts/changeset-review.test.ts scripts/governance-journal.test.ts scripts/governance-approval.test.ts && bun run test:export && bun run --cwd apps/web test",
+    "test:export": "bun test scripts/record-export.test.ts",
+    "check": "bun run check:contract && bun run check:core-tooling && bun run --cwd apps/web check",
     "build": "bun run --cwd apps/web build",
     "bundle:core": "bun scripts/bundle-core.ts",
-    "bundle:native": "bun scripts/bundle-core.ts --native",
-    "bundle:graph": "bun run --cwd apps/web bundle:graph",
     "check:contract": "bun scripts/check-contract.ts",
-    "check:bridge": "bun x --no-install tsc --ignoreConfig --strict --types bun --noEmit --target ES2022 --module esnext --moduleResolution bundler --allowImportingTsExtensions --resolveJsonModule --skipLibCheck scripts/native-core.ts scripts/contract.test.ts scripts/check-contract.ts scripts/bundle-core.ts",
-    "bundle:editor": "bun run --cwd apps/web bundle:editor",
-    "bundle:export": "bun scripts/bundle-record-export.ts"
+    "check:core-tooling": "bun x --no-install tsc --ignoreConfig --strict --types bun --noEmit --target ES2022 --module esnext --moduleResolution bundler --allowImportingTsExtensions --resolveJsonModule --skipLibCheck scripts/contract.test.ts scripts/check-contract.ts scripts/bundle-core.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

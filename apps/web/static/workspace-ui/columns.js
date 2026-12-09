@@ -1,0 +1,61 @@
+const columnButton = (id) => $('#database .head-cell[data-field="' + CSS.escape(id) + '"]');
+let describedColumn = null;
+
+function columnInfoMarkup(col) {
+	return columnDescription(col)
+		? '<span class="column-info" data-column-info aria-hidden="true">' + icon('info') + '</span>'
+		: '';
+}
+function hideColumnDescription() {
+	const tip = $('#column-tooltip');
+	if (!tip || tip.hidden) return;
+	tip.hidden = true;
+	describedColumn?.removeAttribute('aria-describedby');
+	describedColumn = null;
+}
+function showColumnDescription(button) {
+	if (drag || !$('#menu').hidden) return;
+	const col = columns.find((item) => item.id === button.dataset.field);
+	const description = col && columnDescription(col);
+	if (!description) return;
+	hideColumnDescription();
+	const tip = $('#column-tooltip');
+	tip.firstElementChild.textContent = col.label;
+	tip.lastElementChild.textContent = description;
+	tip.hidden = false;
+	const rect = button.closest('th').getBoundingClientRect();
+	const gap = 6,
+		gutter = 8;
+	const above = rect.top - tip.offsetHeight - gap;
+	const top = above >= gutter ? above : rect.bottom + gap;
+	tip.style.left =
+		Math.max(gutter, Math.min(rect.left, innerWidth - tip.offsetWidth - gutter)) + 'px';
+	tip.style.top = Math.max(gutter, Math.min(top, innerHeight - tip.offsetHeight - gutter)) + 'px';
+	button.setAttribute('aria-describedby', tip.id);
+	describedColumn = button;
+}
+const columnDescription = (col) => col.description ?? '';
+function columnEditorMarkup(col) {
+	const description = columnDescription(col);
+	const choices = options[col.id] ?? [];
+	return (
+		menuLabel(esc(col.label)) +
+		(description ? '<p class="column-catalog-description">' + esc(description) + '</p>' : '') +
+		(choices.length
+			? '<div class="catalog-options">' +
+				choices.map(([value]) => badge(col.id, value)).join(' ') +
+				'</div>'
+			: '')
+	);
+}
+function installColumnEditor() {
+	const database = $('#database');
+	database.addEventListener('pointerover', (event) => {
+		const button = event.target.closest('[data-column-info]')?.closest('.head-cell');
+		if (button && !button.contains(event.relatedTarget)) showColumnDescription(button);
+	});
+	database.addEventListener('pointerout', (event) => {
+		const button = event.target.closest('[data-column-info]')?.closest('.head-cell');
+		if (button && !button.contains(event.relatedTarget)) hideColumnDescription();
+	});
+}

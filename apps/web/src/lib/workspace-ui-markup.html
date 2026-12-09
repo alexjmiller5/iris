@@ -1,0 +1,128 @@
+<div class="iris-workspace">
+	<aside id="sidebar" aria-label="Workspace"></aside>
+	<button
+		type="button"
+		id="sidebar-backdrop"
+		data-action="collapse-sidebar"
+		tabindex="-1"
+		aria-label="Close workspace navigation"
+		hidden
+	></button>
+	<main id="iris-workspace-main">
+		<header id="top"></header>
+		<section id="workspace">
+			<div id="heading"></div>
+			<div id="toolbar"></div>
+			<div id="filterbar" hidden></div>
+			<div id="bulkbar" hidden></div>
+			<p id="workspace-error" class="catalog-error" role="alert" hidden></p>
+			<p id="workspace-status" role="status" hidden></p>
+			<div id="database" aria-busy="false"></div>
+		</section>
+	</main>
+	<button
+		id="record-backdrop"
+		type="button"
+		data-action="close-peek"
+		tabindex="-1"
+		aria-label="Close record"
+		hidden
+	></button>
+	<aside id="peek" role="dialog" aria-label="Record page" hidden>
+		<div class="peek-top"></div>
+		<div id="record-scroll"><div class="paper"></div></div>
+	</aside>
+	<dialog id="workspace-search" aria-label="Search workspace">
+		<div class="workspace-search-surface">
+			<div class="workspace-search-field">
+				<span data-workspace-icon="search"></span>
+				<input
+					id="global-query"
+					type="text"
+					role="combobox"
+					aria-label="Search workspace"
+					aria-autocomplete="list"
+					aria-expanded="true"
+					aria-controls="workspace-results"
+					placeholder="Search records…"
+					autocomplete="off"
+					autofocus
+				/>
+				<button type="button" data-close-workspace-search aria-label="Close search">
+					<kbd>Esc</kbd>
+				</button>
+			</div>
+			<p id="workspace-search-status" role="status"></p>
+			<div id="workspace-results" role="listbox" aria-label="Search results"></div>
+		</div>
+	</dialog>
+	<div id="column-tooltip" role="tooltip" hidden><strong></strong><span></span></div>
+	<div id="cell-notice" role="status" aria-live="polite" hidden>
+		<span data-workspace-icon="info"></span><span id="cell-notice-message"></span>
+	</div>
+	<dialog id="view-options" aria-labelledby="view-menu-title">
+		<header class="query-menu-header">
+			<h2 id="view-menu-title" tabindex="-1"></h2>
+			<button
+				type="button"
+				data-action="close-view-options"
+				aria-label="Close view menu"
+				data-workspace-icon="close"
+			></button>
+		</header>
+		<form id="view-options-fields">
+			<section id="view-filter-panel">
+				<div id="view-filter-rules"></div>
+				<div id="view-filter-add"></div>
+				<div class="query-property-picker">
+					<label class="query-property-search"
+						><span data-workspace-icon="search"></span
+						><input
+							type="search"
+							data-view-property-search="filter"
+							aria-label="Search filter properties"
+							placeholder="Search properties…"
+					/></label>
+					<div id="view-filter-properties" class="query-property-results"></div>
+				</div>
+				<div id="view-filter-mode"></div>
+			</section>
+			<section id="view-sort-panel" hidden>
+				<div id="view-sort-rules"></div>
+				<div class="query-sort-add">
+					<div id="view-sort-add"></div>
+					<div id="view-sort-mode"></div>
+				</div>
+				<div class="query-property-picker" id="sort-property-picker">
+					<label class="query-property-search"
+						><span data-workspace-icon="search"></span
+						><input
+							type="search"
+							data-view-property-search="sort"
+							aria-label="Search sort properties"
+							placeholder="Search properties…"
+					/></label>
+					<div id="view-sort-properties" class="query-property-results"></div>
+				</div>
+			</section>
+			<details id="view-sql">
+				<summary>SQL preview</summary>
+				<pre><code></code></pre>
+				<p id="view-query-bindings"></p>
+			</details>
+		</form>
+		<div id="query-picker" popover="manual" role="listbox"></div>
+	</dialog>
+	<div id="menu" role="dialog" hidden></div>
+	<dialog id="trash-confirmation" aria-labelledby="trash-title">
+		<form method="dialog">
+			<h2 id="trash-title">Move rows to trash?</h2>
+			<p id="trash-detail"></p>
+			<div class="confirmation-actions">
+				<button type="submit" value="cancel">Cancel</button
+				><button type="submit" value="trash" autofocus>Move to trash</button>
+			</div>
+		</form>
+	</dialog>
+	<div id="live" role="status" class="sr-only"></div>
+</div>

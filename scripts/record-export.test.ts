@@ -1,10 +1,6 @@
-import { beforeAll, expect, test } from "bun:test";
-import { runInNewContext } from "node:vm";
-import { resolve } from "node:path";
+import { expect, test } from "bun:test";
 import {
   serializeExport,
-  type ExportArtifact,
-  type ExportOptions,
   type ExportSnapshot,
 } from "../apps/web/src/lib/export/serialize";
 
@@ -40,39 +36,8 @@ const snapshot: ExportSnapshot = {
   },
 };
 
-let script: string;
-beforeAll(async () => {
-  const result = await Bun.build({
-    entrypoints: [
-      resolve(import.meta.dir, "../apps/web/src/lib/export/native-entry.ts"),
-    ],
-    target: "browser",
-    format: "iife",
-  });
-  if (!result.success)
-    throw new AggregateError(result.logs, "Native export bundle failed");
-  script = await result.outputs[0].text();
-});
-
-function bridge() {
-  const context: {
-    IrisRecordExport?: {
-      serialize: (snapshot: string, options: string) => string;
-    };
-  } = {};
-  runInNewContext(script, context);
-  expect(typeof context.IrisRecordExport?.serialize).toBe("function");
-  return context.IrisRecordExport!.serialize;
-}
-function exported(
-  input = snapshot,
-  options: ExportOptions = { format: "json" },
-): ExportArtifact {
-  return JSON.parse(bridge()(JSON.stringify(input), JSON.stringify(options)));
-}
-
-test("native boundary retains exact IDs, raw Markdown, null, empty and absent values", () => {
-  const artifact = exported();
+test("JSON export retains exact IDs, raw Markdown, null, empty and absent values", () => {
+  const artifact = serializeExport(snapshot, { format: "json" });
   expect(artifact.rowCount).toBe(2);
   const data = JSON.parse(artifact.files[0].text);
   expect(data.rows).toEqual([
@@ -97,8 +62,8 @@ test("native boundary retains exact IDs, raw Markdown, null, empty and absent va
   expect(data.completeness.rows).toBe("unknown");
 });
 
-test("native CSV keeps formula protection and a sidecar from the same capture", () => {
-  const artifact = exported(snapshot, { format: "csv" });
+test("CSV keeps formula protection and a sidecar from the same capture", () => {
+  const artifact = serializeExport(snapshot, { format: "csv" });
   expect(artifact.files).toHaveLength(2);
   expect(artifact.files[0].text).toBe(
     '"id","body","empty","nullable"\r\n' +
@@ -113,21 +78,11 @@ test("native CSV keeps formula protection and a sidecar from the same capture", 
   expect(sidecar).not.toHaveProperty("rows");
 });
 
-test.each(["json", "csv"] as const)(
-  "native and web %s artifacts have identical bytes",
-  (format) => {
-    // Cross-boundary parity supplements independently asserted values above.
-    expect(exported(snapshot, { format })).toEqual(
-      serializeExport(snapshot, { format }),
-    );
-  },
-);
-
 test("empty selection differs from omitted selection and Unicode IDs stay distinct", () => {
-  expect(exported(snapshot, { format: "json", selectedIds: [] }).rowCount).toBe(
+  expect(serializeExport(snapshot, { format: "json", selectedIds: [] }).rowCount).toBe(
     0,
   );
-  const selected = exported(snapshot, {
+  const selected = serializeExport(snapshot, {
     format: "json",
     selectedIds: ["\u00e9"],
   });
@@ -135,45 +90,37 @@ test("empty selection differs from omitted selection and Unicode IDs stay distin
     { id: "\u00e9", body: "=2+2", empty: null },
   ]);
   for (const selectedIds of [["missing"], ["\u00e9", "\u00e9"]]) {
-    expect(() => exported(snapshot, { format: "json", selectedIds })).toThrow(
+    expect(() => serializeExport(snapshot, { format: "json", selectedIds })).toThrow(
       /selection/i,
     );
   }
 });
 
-test("invalid input throws through the string boundary and does not poison later exports", () => {
-  const serialize = bridge();
-  expect(() => serialize("{", '{"format":"json"}')).toThrow();
-  for (const value of ["-0", "9007199254740992", "1e999"]) {
-    const input = JSON.stringify({
-      ...snapshot,
-      rows: [{ id: "one", value: "REPLACE" }],
-    }).replace('"REPLACE"', value);
-    expect(() => serialize(input, '{"format":"json"}')).toThrow(/number/i);
+test("invalid numbers do not poison later exports", () => {
+  for (const value of [-0, 9007199254740992, Infinity]) {
+    const input = { ...snapshot, rows: [{ id: "one", value }] };
+    expect(() => serializeExport(input, { format: "json" })).toThrow(/number/i);
   }
-  expect(
-    JSON.parse(serialize(JSON.stringify(snapshot), '{"format":"json"}'))
-      .rowCount,
-  ).toBe(2);
+  expect(serializeExport(snapshot, { format: "json" }).rowCount).toBe(2);
 });
 
 test("content crosses as data without evaluating its Markdown or quoted IDs", () => {
   const body = "'); globalThis.injected = true; //\n<script>throw 1</script>";
-  const result = exported({ ...snapshot, rows: [{ id: '"\\opaque', body }] });
+  const result = serializeExport({ ...snapshot, rows: [{ id: '"\\opaque', body }] }, { format: "json" });
   expect(JSON.parse(result.files[0].text).rows).toEqual([
     { id: '"\\opaque', body },
   ]);
 });
 
-test("native boundary refuses false table completeness and duplicate identities", () => {
+test("JSON export refuses false table completeness and duplicate identities", () => {
   expect(() =>
-    exported({
+    serializeExport({
       ...snapshot,
       scope: "table",
       completeness: { ...snapshot.completeness, rows: "complete" },
-    }),
+    }, { format: "json" }),
   ).toThrow(/coverage/i);
   expect(() =>
-    exported({ ...snapshot, rows: [{ id: "same" }, { id: "same" }] }),
+    serializeExport({ ...snapshot, rows: [{ id: "same" }, { id: "same" }] }, { format: "json" }),
   ).toThrow(/identity/i);
 });

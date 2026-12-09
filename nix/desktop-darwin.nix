@@ -22,10 +22,6 @@ in {
         assertion = isHttps cfg.workspaceUrl && lib.all isHttps cfg.accessOrigins;
         message = "Iris desktop requires HTTPS workspace and identity URLs.";
       }
-      {
-        assertion = !(config.programs.iris.enable or false);
-        message = "Disable the legacy Iris app before enabling Iris desktop; both use Iris.app.";
-      }
     ];
     environment.systemPackages = [
       (pkgs.callPackage ./desktop.nix {

@@ -1,0 +1,194 @@
+let activeTableId = null;
+let tableEntries = [];
+let remoteRecord = null;
+let loadSequence = 0;
+let loadingTable = false;
+let moreRows = false;
+let loadedOffset = 0;
+
+function readPreference(key) {
+	try {
+		return JSON.parse(localStorage.getItem(key));
+	} catch {
+		return null;
+	}
+}
+function writePreference(key, value) {
+	try {
+		localStorage.setItem(key, JSON.stringify(value));
+	} catch {}
+}
+function viewPreference(table, view) {
+	return 'iris.workspace.layout.' + table + '.' + (view.id ?? view.name);
+}
+function setFavorite(id, favorite) {
+	if (!id) return;
+	const favorites = new Set(readPreference('iris.workspace.favorites') ?? []);
+	if (favorite) favorites.add(id);
+	else favorites.delete(id);
+	writePreference('iris.workspace.favorites', [...favorites]);
+	const entry = tableEntries.find((table) => table.id === id);
+	if (entry) entry.favorite = favorite;
+}
+function tableLinks(favorites) {
+	return tableEntries
+		.filter((table) => !favorites || table.favorite)
+		.map((table) =>
+			action(
+				'open-table',
+				'',
+				icon('table') + '<span>' + esc(table.title) + '</span>',
+				table.id === activeTableId ? 'active' : '',
+				'data-table="' +
+					esc(table.id) +
+					'"' +
+					(table.id === activeTableId ? ' aria-current="page"' : '')
+			)
+		)
+		.join('');
+}
+function writingOrEditing() {
+	return (
+		pendingWrites > 0 ||
+		Boolean(inlineEdit || finishInlineRecord || recordTitleDraft || newRecord) ||
+		document.activeElement?.matches('.record-title:not([readonly])') ||
+		!$('#menu').hidden ||
+		$('#view-options').open ||
+		workspaceSearch.open
+	);
+}
+function flushDeferredRefresh() {
+	if (deferredRefresh && !writingOrEditing() && !loadingTable) {
+		deferredRefresh = false;
+		void openLocalTable(activeTableId ?? undefined, currentView()?.id ?? current ?? undefined, {
+			refresh: true
+		});
+	}
+}
+window.irisWorkspaceRefresh = () => {
+	deferredRefresh = true;
+	flushDeferredRefresh();
+};
+
+function showWorkspaceStatus(message) {
+	const status = $('#workspace-status');
+	status.textContent = message;
+	status.hidden = !message;
+}
+function canCreate() {
+	return (
+		writable && Boolean(activeTableId) && columns.some((col) => col.id === 'name' && !col.readOnly)
+	);
+}
+function installTable(payload, refreshing) {
+	const favorites = new Set(readPreference('iris.workspace.favorites') ?? []);
+	tableEntries = payload.tables.map((table) => ({ ...table, favorite: favorites.has(table.id) }));
+	const sameTable = (payload.table ?? null) === activeTableId;
+	if (!sameTable) remoteRecord = null;
+	activeTableId = payload.table || null;
+	favorite = favorites.has(activeTableId);
+	title = payload.title || 'Iris workspace';
+	writable = Boolean(activeTableId) && !payload.readOnly;
+	options = payload.options ?? {};
+	rows = payload.rows ?? [];
+	moreRows = Boolean(payload.more);
+	loadedOffset = rows.length;
+	catalogColumns = (payload.columns ?? []).map((col) => ({
+		...col,
+		width: Number.isFinite(col.width) ? Math.min(620, Math.max(42, col.width)) : 145
+	}));
+	columns = [...catalogColumns];
+	views = (payload.views ?? []).map((view) => ({
+		...view,
+		...readPreference(viewPreference(activeTableId, view))
+	}));
+	if (activeTableId && !views.length)
+		views = [
+			{
+				name: 'Table',
+				type: 'table',
+				...readPreference(viewPreference(activeTableId, { name: 'Table' }))
+			}
+		];
+	current =
+		(
+			views.find((view) => view.id === payload.activeView || view.name === payload.activeView) ??
+			views[0]
+		)?.name ?? null;
+	applyViewLayout(currentView());
+	if (columns.some((col) => col.id === 'name')) hiddenColumns.delete('name');
+	if (!refreshing || !sameTable) {
+		query = '';
+		searchOpen = false;
+		loadedRowLimit = viewPageSize;
+		clearSelection();
+	}
+	if (peekId !== null) {
+		if (findRecord(peekId)) peek();
+		else closePeek(false);
+	}
+	refresh();
+	showWorkspaceStatus(
+		activeTableId
+			? ''
+			: tableEntries.length
+				? 'Choose a table.'
+				: 'Connect to a hub to browse a workspace.'
+	);
+}
+
+async function openLocalTable(id, view, { refresh = false, track = true, append = false } = {}) {
+	if (!backend) {
+		showWorkspaceStatus('Workspace connection is unavailable.');
+		return false;
+	}
+	if (
+		!refresh &&
+		(inlineEdit || finishInlineRecord || recordTitleDraft || pendingWrites || newRecord)
+	) {
+		showWriteError('Finish or cancel your edit before switching tables.', Boolean(newRecord));
+		return false;
+	}
+	if (append && loadingTable) return false;
+	const request = ++loadSequence;
+	loadingTable = true;
+	$('#database').setAttribute('aria-busy', 'true');
+	if (!refresh && !append) showWorkspaceStatus('Loading workspace…');
+	try {
+		const payload = await backend.load(id, view, append ? loadedOffset : undefined);
+		if (request !== loadSequence) return false;
+		if (refresh && writingOrEditing()) {
+			deferredRefresh = true;
+			return false;
+		}
+		if (append) {
+			const ids = new Set(rows.map((row) => row.id));
+			const next = payload.rows ?? [];
+			rows.push(...next.filter((row) => !ids.has(row.id)));
+			moreRows = Boolean(payload.more);
+			loadedOffset += next.length;
+			loadedRowLimit += viewPageSize;
+			database();
+		} else {
+			if (!refresh) {
+				closeMenu();
+				if (peekId !== null) closePeek(false);
+			}
+			installTable(payload, refresh);
+			if (!refresh) $('#iris-workspace-main').scrollTop = 0;
+			if (track) recordNavigation(refresh || !history.state?.irisWorkspace);
+		}
+		return true;
+	} catch (error) {
+		if (request === loadSequence) {
+			showWorkspaceStatus('Could not load workspace. ' + (error?.message ?? error));
+		}
+		return false;
+	} finally {
+		if (request === loadSequence) {
+			loadingTable = false;
+			$('#database').setAttribute('aria-busy', 'false');
+			flushDeferredRefresh();
+		}
+	}
+}
