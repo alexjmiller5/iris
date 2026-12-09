@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { Window } from 'happy-dom';
 import HubEnrollment from './HubEnrollment.svelte';
 
-test('enrollment offers explicit approval and a separate manual token alternative without persistence', () => {
+test('enrollment offers explicit approval and a separate manual token alternative', () => {
 	const window = new Window();
 	const { body } = render(HubEnrollment, {
 		props: { core: {} as never, onconnect: async () => {}, endpoint: '', token: '' }
@@ -18,6 +18,6 @@ test('enrollment offers explicit approval and a separate manual token alternativ
 	expect(manual?.hasAttribute('open')).toBe(false);
 	expect(manual?.querySelector('input')?.type).toBe('password');
 	expect(manual?.querySelector('input')?.autocomplete).toBe('off');
-	expect(window.document.body.textContent).toContain('memory');
+	expect(manual?.textContent).toContain('Use a dedicated full device token.');
 	window.close();
 });
