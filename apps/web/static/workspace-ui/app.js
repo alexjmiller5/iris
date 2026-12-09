@@ -62,8 +62,6 @@ function animateSurface(node, keyframes, duration, easing = 'cubic-bezier(.2,.7,
 const announce = (message) => {
 	$('#live').textContent = message;
 };
-const propIcon = (col) =>
-	col.icon === 'Aa' ? '<span class="property-icon">Aa</span>' : icon(col.icon);
 const badge = (key, value) => {
 	const candidate = options[key]?.find(([label]) => label === value)?.[1];
 	const tone = ['gray', 'blue', 'green', 'red', 'orange', 'purple', 'pink', 'yellow'].includes(
@@ -318,6 +316,14 @@ function visibleRows() {
 	return configuredRows(list, view);
 }
 function cell(col, row, inPeek = false) {
+	if (col.actionId)
+		return action(
+			'row-action',
+			col.label,
+			esc(col.label),
+			'cell row-action',
+			'data-row="' + esc(row.id) + '" data-row-action="' + esc(col.actionId) + '"'
+		);
 	if (
 		col.readOnly ||
 		!writable ||
@@ -520,9 +526,13 @@ function updateBulk() {
 	positionBulkBar();
 }
 function gridColumns() {
-	return columns.filter(
+	const result = columns.filter(
 		(col) => !hiddenColumns.has(col.id) && (!col.secondary || currentView()?.showSecondary)
 	);
+	const view = currentView();
+	if (writable && view?.type === 'table')
+		for (const col of view.actionColumns ?? []) result.splice(col.index, 0, col);
+	return result;
 }
 function gridWidth() {
 	return 70 + gridColumns().reduce((sum, col) => sum + col.width, 0);
@@ -621,26 +631,33 @@ function database() {
 						'"' +
 						(wrappedColumns.has(col.id) ? ' class="wrapped-column"' : '') +
 						'>' +
-						action(
-							'column',
-							col.label + ' column',
-							propIcon(col) +
+						(col.actionId
+							? '<span class="head-cell">' +
+								propIcon(col) +
 								'<span class="column-label">' +
 								esc(col.label) +
-								'</span>' +
-								columnInfoMarkup(col),
-							'head-cell',
-							'data-field="' +
+								'</span></span>'
+							: action(
+									'column',
+									col.label + ' column',
+									propIcon(col) +
+										'<span class="column-label">' +
+										esc(col.label) +
+										'</span>' +
+										columnInfoMarkup(col),
+									'head-cell',
+									'data-field="' +
+										esc(col.id) +
+										'" aria-haspopup="dialog" aria-controls="menu" aria-expanded="' +
+										($('#menu').dataset.column === col.id) +
+										'"'
+								) +
+								'<span class="resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize ' +
+								esc(col.label) +
+								' column" title="Drag to resize. Double-click to fit." data-resize="' +
 								esc(col.id) +
-								'" aria-haspopup="dialog" aria-controls="menu" aria-expanded="' +
-								($('#menu').dataset.column === col.id) +
-								'"'
-						) +
-						'<span class="resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize ' +
-						esc(col.label) +
-						' column" title="Drag to resize. Double-click to fit." data-resize="' +
-						esc(col.id) +
-						'"></span></th>'
+								'"></span>') +
+						'</th>'
 				)
 				.join('') +
 			'<th>' +
@@ -996,6 +1013,58 @@ async function persistRow(patch, fromPeek = false) {
 		return false;
 	} finally {
 		pendingWrites--;
+	}
+}
+async function runGridAction(button, row) {
+	const view = currentView();
+	if (
+		!writable ||
+		pendingWrites ||
+		loadingTable ||
+		inlineEdit ||
+		finishInlineRecord ||
+		!row ||
+		!view?.id ||
+		!view.revision
+	)
+		return;
+	const table = activeTableId;
+	const actionId = button.dataset.rowAction;
+	const label = button.getAttribute('aria-label');
+	const restoreFocus = button.matches(':focus');
+	pendingWrites++;
+	button.disabled = true;
+	clearWriteError();
+	try {
+		const saved = await backend.runAction(table, view.id, view.revision, actionId, row.id);
+		Object.assign(row, saved);
+		database();
+		announce(label + ' applied.');
+	} catch (error) {
+		showWriteError('Could not run this action. ' + (error?.message ?? error));
+		if (restoreFocus) {
+			button.disabled = false;
+			button.focus({ preventScroll: true });
+		}
+		return;
+	} finally {
+		pendingWrites--;
+		button.disabled = false;
+	}
+	deferredRefresh = false;
+	await openLocalTable(table, view.id, { refresh: true });
+	if (
+		restoreFocus &&
+		activeTableId === table &&
+		currentView()?.id === view.id &&
+		document.activeElement === document.body
+	) {
+		const selector = '#database [data-row-action="' + CSS.escape(actionId) + '"]';
+		(
+			$(selector + '[data-row="' + CSS.escape(row.id) + '"]') ??
+			$(selector) ??
+			$('#toolbar [aria-selected="true"]')
+		)?.focus({ preventScroll: true });
 	}
 }
 function sameValue(left, right) {
@@ -1380,6 +1449,9 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'discard-new':
 			if (newRecord) closePeek();
+			break;
+		case 'row-action':
+			void runGridAction(button, page);
 			break;
 		case 'toggle-property':
 			if (page && col) writeValue(page, col, !page[col.id], button.hasAttribute('data-peek'));

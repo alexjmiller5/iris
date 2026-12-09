@@ -8,7 +8,9 @@ The project title is Iris and the slug is `iris`.
 - `apps/web` is the SvelteKit workspace served by a Cloudflare Worker.
   `/workspace` hosts the cutout workspace markup and `static/workspace-ui`
   interactions. `cutout-workspace.ts` maps them to catalogued columns and
-  revisioned worker writes. SQLite runs in a dedicated Worker
+  revisioned worker writes. Saved table action columns use the saved view
+  layout and send both row and view revisions to the worker. The column type
+  icons for the workspace live in `static/workspace-ui/icons.js`. SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.
 - `apps/desktop` is the Tauri launcher for that hosted workspace. Keep the

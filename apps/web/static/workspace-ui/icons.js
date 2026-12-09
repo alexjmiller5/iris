@@ -1,5 +1,17 @@
 // Tabler Icons from @iconify-json/tabler 1.2.49. MIT license in tabler-license.txt.
 const tablerIcons = {
+	phone:
+		'<path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2"/>',
+	mail: '<path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/>',
+	braces:
+		'<path d="M7 4a2 2 0 0 0 -2 2v3a2 3 0 0 1 -2 3a2 3 0 0 1 2 3v3a2 2 0 0 0 2 2"/><path d="M17 4a2 2 0 0 1 2 2v3a2 3 0 0 0 2 3a2 3 0 0 0 -2 3v3a2 2 0 0 1 -2 2"/>',
+	'arrow-up-right': '<path d="M17 7l-10 10"/><path d="M8 7l9 0l0 9"/>',
+	tags: '<path d="M3 8v4.172a2 2 0 0 0 .586 1.414l5.71 5.71a2.41 2.41 0 0 0 3.408 0l3.592 -3.592a2.41 2.41 0 0 0 0 -3.408l-5.71 -5.71a2 2 0 0 0 -1.414 -.586h-4.172a2 2 0 0 0 -2 2"/><path d="M18 19l1.592 -1.592a4.82 4.82 0 0 0 0 -6.816l-4.592 -4.592"/><path d="M7 10h-.01"/>',
+	'circle-chevron-down':
+		'<path d="M15 11l-3 3l-3 -3"/><path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18"/>',
+	hash: '<path d="M5 9l14 0"/><path d="M5 15l14 0"/><path d="M11 4l-4 16"/><path d="M17 4l-4 16"/>',
+	typography:
+		'<path d="M4 20l3 0"/><path d="M14 20l7 0"/><path d="M6.9 15l6.9 0"/><path d="M10.2 6.3l5.8 13.7"/><path d="M5 20l6 -16l2 0l7 16"/>',
 	copy: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M7 9.667A2.667 2.667 0 0 1 9.667 7h8.666A2.667 2.667 0 0 1 21 9.667v8.666A2.667 2.667 0 0 1 18.333 21H9.667A2.667 2.667 0 0 1 7 18.333z"/><path d="M4.012 16.737A2 2 0 0 1 3 15V5c0-1.1.9-2 2-2h10c.75 0 1.158.385 1.5 1"/></g>',
 	wrap: '<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 18h5m-5-6h13a3 3 0 0 1 0 6h-4l2-2m0 4l-2-2"/>',
 	collapse:
@@ -90,8 +102,39 @@ function icon(name) {
 	const body = tablerIcons[name];
 	if (!body) return '';
 	return (
-		'<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+		'<svg class="ico" data-icon="' +
+		name +
+		'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
 		body +
 		'</svg>'
 	);
+}
+
+const columnTypeIcons = new Map([
+	['text', 'typography'],
+	['number', 'hash'],
+	['int', 'hash'],
+	['select', 'circle-chevron-down'],
+	['multi_select', 'tags'],
+	['status', 'status'],
+	['date', 'calendar'],
+	['datetime', 'clock'],
+	['date_or_datetime', 'calendar'],
+	['bool', 'checkbox'],
+	['checkbox', 'checkbox'],
+	['ref', 'arrow-up-right'],
+	['multi_ref', 'arrow-up-right'],
+	['url', 'link'],
+	['email', 'mail'],
+	['phone', 'phone'],
+	['json', 'braces'],
+	['markdown', 'file'],
+	['file', 'attachment'],
+	['attachment', 'attachment'],
+	['button', 'bolt']
+]);
+
+function propIcon(col) {
+	const type = col.id === 'status' && col.type === 'select' ? 'status' : col.type;
+	return icon(columnTypeIcons.get(type) ?? 'typography');
 }

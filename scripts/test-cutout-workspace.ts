@@ -1,10 +1,23 @@
 import { chromium, expect } from '@playwright/test';
 import { enrollmentHub } from './enrollment-hub';
+import { installCoreSchemas } from './workspace-regression-hub';
 
 const origin = 'http://127.0.0.1:19614';
 const source = process.argv[2];
 if (!source) throw new Error('Provide a Soma checkout for the isolated Worker fixture.');
 const hub = await enrollmentHub(source, origin);
+await installCoreSchemas(hub.db, source, ['saved-views']);
+hub.db.db.exec(`UPDATE catalog_properties
+	SET options_sql = 'SELECT ''Dynamic'' AS value UNION ALL SELECT ''Completed'''
+	WHERE id = 'widgets.status'`);
+hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').run(
+	'fixture-view', 'Ready', 'widgets', JSON.stringify({
+		version: 2,
+		filters: [{ column: 'status', op: 'eq', value: 'Dynamic' }],
+		actions: [{ id: 'complete', label: 'Done!', values: { status: 'Completed' } }],
+		layout: [{ kind: 'action', id: 'complete' }, { kind: 'column', id: 'title' }]
+	})
+);
 const cdp = process.env.IRIS_TEST_CDP;
 const browser = cdp
 	? await chromium.connectOverCDP(cdp)
@@ -35,8 +48,20 @@ try {
 	const link = await approval.getAttribute('href');
 	if (!link) throw new Error('Approval link missing.');
 	expect((await hub.approve(link)).status).toBe(200);
+	await page.getByRole('button', { name: 'Widgets', exact: true }).click();
 	const row = page.locator('[data-record="fixture-record"]');
 	await expect(row).toContainText('Fixture record', { timeout: 45_000 });
+	const headers = page.locator('#database thead th[data-col]');
+	await expect(headers.nth(0)).toHaveText('Done!');
+	await expect(headers.nth(1)).toHaveText('Title');
+	await expect(headers.filter({ hasText: 'Quantity' }).locator('svg')).toHaveAttribute('data-icon', 'hash');
+	await expect(headers.filter({ hasText: 'Tags' }).locator('svg')).toHaveAttribute('data-icon', 'tags');
+	const secondRow = page.locator('[data-record="second-record"]');
+	await secondRow.getByRole('button', { name: 'Done!', exact: true }).press('Enter');
+	await expect(secondRow).toHaveCount(0);
+	await expect.poll(() =>
+		(hub.db.db.query("SELECT status FROM widgets WHERE id='second-record'").get() as { status: string }).status
+	).toBe('Completed');
 	const offsets = await row.evaluate((element) =>
 		[...element.querySelectorAll<HTMLTableCellElement>('td[data-col]')].map((cell) => {
 			const header = element.closest('table')?.querySelector(

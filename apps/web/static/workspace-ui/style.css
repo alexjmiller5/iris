@@ -368,10 +368,8 @@ td:last-child {
 .head-cell:active {
 	cursor: grabbing;
 }
-.property-icon {
-	color: light-dark(#898780, #bcbab6);
-	font-size: 15px;
-	line-height: 1;
+span.head-cell {
+	cursor: default;
 }
 .resize {
 	position: absolute;
@@ -410,6 +408,19 @@ td:last-child {
 	gap: 7px;
 	white-space: nowrap;
 	overflow: hidden;
+}
+.cell.row-action {
+	width: auto;
+	max-width: calc(100% - 12px);
+	height: 26px;
+	margin: 3px 6px;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	padding: 0 8px;
+	background: light-dark(#fff, #292929);
+}
+.cell.row-action:hover:not(:disabled) {
+	background: light-dark(#eee, #343434);
 }
 .cell-text {
 	overflow: hidden;
@@ -2740,10 +2751,6 @@ button,
 	#view-options[open] {
 		animation: none;
 	}
-}
-.query-choice-icon .property-icon {
-	font-size: 12px;
-	line-height: 1;
 }
 .query-sort {
 	position: relative;

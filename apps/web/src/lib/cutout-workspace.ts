@@ -4,6 +4,8 @@ import {
 	displayName,
 	validEditTimestamp,
 	type Property,
+	type RunRowActionArgs,
+	type SavedViewDefinition,
 	type Row
 } from 'iris-core/client';
 import { calendarContext } from './calendar-context';
@@ -13,17 +15,26 @@ type Column = {
 	id: string;
 	label: string;
 	type: string;
-	icon: string;
 	width: number;
 	description?: string;
 	readOnly: boolean;
 };
 type Entry = { column: Column; property: Property | null };
 type Table = { id: string; title: string };
+type ActionColumn = {
+	id: string;
+	actionId: string;
+	label: string;
+	type: 'button';
+	width: number;
+	index: number;
+};
 type CutoutView = {
 	id?: string;
 	name: string;
 	type: string;
+	revision?: string;
+	actionColumns?: ActionColumn[];
 	groupBy?: string;
 	dateField?: string;
 };
@@ -44,23 +55,31 @@ const creatableTypes = new Set([
 	'multi_select'
 ]);
 const systemColumns = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'hub_at']);
-const icons: Record<string, string> = {
-	bool: 'checkbox',
-	checkbox: 'checkbox',
-	date: 'calendar',
-	datetime: 'calendar',
-	date_or_datetime: 'calendar',
-	int: 'number',
-	number: 'number',
-	select: 'tag',
-	multi_select: 'tag',
-	status: 'status',
-	ref: 'link',
-	multi_ref: 'link',
-	url: 'link',
-	markdown: 'file',
-	json: 'file'
-};
+function actionColumns(definition: SavedViewDefinition, columnCount: number): ActionColumn[] {
+	const actions = definition.actions ?? [];
+	const layout =
+		definition.layout ??
+		actions.map(({ id }) => ({ kind: 'action' as const, id, width: undefined }));
+	let index = definition.layout ? 0 : columnCount;
+	return layout.flatMap((item) => {
+		if (item.kind === 'column') {
+			index++;
+			return [];
+		}
+		const action = actions.find(({ id }) => id === item.id);
+		if (!action) return [];
+		return [
+			{
+				id: 'action:' + action.id,
+				actionId: action.id,
+				label: action.label,
+				type: 'button',
+				width: item.width ?? 110,
+				index: index++
+			}
+		];
+	});
+}
 
 function titleOf(table: Row) {
 	const label = table.label || table.title || table.name;
@@ -77,7 +96,6 @@ function entries(properties: Property[], display: string | undefined, writable: 
 			id: 'name',
 			label: displayProperty?.label || 'Name',
 			type: 'text',
-			icon: 'Aa',
 			width: 277,
 			readOnly:
 				!writable ||
@@ -101,7 +119,6 @@ function entries(properties: Property[], display: string | undefined, writable: 
 						id: property.col === 'name' ? 'property:name' : property.col,
 						label: property.label || property.col,
 						type,
-						icon: icons[type] ?? 'Aa',
 						width: 145,
 						description: property.description ?? undefined,
 						readOnly: !writable || Boolean(property.immutable || property.derived_by)
@@ -171,10 +188,19 @@ export class CutoutWorkspace {
 			usable[0];
 		const views: CutoutView[] = usable.map((item) => {
 			const presentation = item.definition?.presentation;
+			const revision = item.updated_at;
+			const definition = item.definition;
+			const actionable =
+				permissions.writable &&
+				definition &&
+				typeof revision === 'string' &&
+				validEditTimestamp(revision);
 			const keyFor = (column?: string) =>
 				columns.find((entry) => entry.property?.col === column)?.column.id;
 			return {
 				id: item.id,
+				revision: revision ?? undefined,
+				actionColumns: actionable ? actionColumns(definition, columns.length) : [],
 				name: item.name,
 				type: presentation?.kind ?? 'table',
 				groupBy: keyFor(presentation?.groupColumn),
@@ -327,13 +353,47 @@ export class CutoutWorkspace {
 			await this.queue(() => this.persist(table, values.id, patch, true));
 	}
 
+	runAction(
+		table: string,
+		viewId: string,
+		expectedViewUpdatedAt: string,
+		actionId: string,
+		rowId: string
+	) {
+		return this.queue(async () => {
+			const columns = this.columnsByTable.get(table);
+			const records = this.revisions.get(table);
+			const expectedUpdatedAt = records?.get(rowId)?.updated_at;
+			if (
+				!columns ||
+				!records ||
+				typeof expectedUpdatedAt !== 'string' ||
+				!validEditTimestamp(expectedUpdatedAt)
+			)
+				throw new Error('Refresh the table before running this action.');
+			const args: RunRowActionArgs = {
+				viewId,
+				actionId,
+				rowId,
+				expectedUpdatedAt,
+				expectedViewUpdatedAt
+			};
+			const saved = await this.database.request('runRowAction', args);
+			records.set(rowId, saved);
+			return shapeRow(saved, columns);
+		});
+	}
+
 	async trash(table: string, id: string) {
 		await this.queue(() => this.persist(table, id, { id, deleted_at: true }, false));
 	}
 
-	private queue(write: () => Promise<void>) {
+	private queue<T>(write: () => Promise<T>) {
 		const next = this.writes.then(write);
-		this.writes = next.catch(() => {});
+		this.writes = next.then(
+			() => {},
+			() => {}
+		);
 		return next;
 	}
 

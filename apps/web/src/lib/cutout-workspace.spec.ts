@@ -4,8 +4,9 @@ import { CutoutWorkspace } from './cutout-workspace';
 import type { WorkspaceDatabase } from './database';
 
 const revision = '2026-02-01T12:00:00.000Z';
+const viewRevision = '2026-02-01T10:00:00.000Z';
 
-function fixture(relative = false) {
+function fixture(relative = false, writable = true) {
 	const groups = relative
 		? [{ match: 'all', filters: [{ column: 'due', op: 'eq', relative: 'today' }] }]
 		: undefined;
@@ -32,6 +33,7 @@ function fixture(relative = false) {
 						{
 							id: 'saved',
 							name: 'Ready',
+							updated_at: viewRevision,
 							view: {
 								table: 'widgets',
 								columns: ['title'],
@@ -41,6 +43,11 @@ function fixture(relative = false) {
 							definition: {
 								version: 2,
 								presentation: { kind: 'table' },
+								actions: [{ id: 'finish', label: 'Done!', values: { name: 'Finished' } }],
+								layout: [
+									{ kind: 'column', id: 'title' },
+									{ kind: 'action', id: 'finish', width: 90 }
+								],
 								...(relative ? { groups, timeZone: 'America/New_York', dayStartMinutes: 240 } : {})
 							}
 						}
@@ -56,7 +63,9 @@ function fixture(relative = false) {
 					]);
 				return [{ id: 'opaque-id', title: 'Real row', name: 'Other value', updated_at: revision }];
 			case 'writeability':
-				return { writable: true };
+				return { writable };
+			case 'runRowAction':
+				return { id: 'opaque-id', title: 'Real row', name: 'Finished', updated_at: revision };
 			case 'write':
 				return { id: 'opaque-id', title: 'Updated', updated_at: revision };
 			default:
@@ -83,6 +92,40 @@ describe('replacement workspace database adapter', () => {
 			view: { table: 'widgets', filters: [{ column: 'title', op: 'not_empty' }] }
 		});
 		expect(calls.find(([method]) => method === 'rows')?.[1]).not.toHaveProperty('view.columns');
+	});
+
+	it('renders saved actions at their layout position and sends the selected revisions', async () => {
+		const { calls, workspace } = fixture();
+		const loaded = await workspace.load('widgets');
+		expect(loaded.views[0].actionColumns).toEqual([
+			{
+				id: 'action:finish',
+				actionId: 'finish',
+				label: 'Done!',
+				type: 'button',
+				width: 90,
+				index: 1
+			}
+		]);
+		await expect(
+			workspace.runAction('widgets', 'saved', viewRevision, 'finish', 'opaque-id')
+		).resolves.toMatchObject({ 'property:name': 'Finished' });
+		expect(calls).toContainEqual([
+			'runRowAction',
+			{
+				viewId: 'saved',
+				actionId: 'finish',
+				rowId: 'opaque-id',
+				expectedUpdatedAt: revision,
+				expectedViewUpdatedAt: viewRevision
+			}
+		]);
+	});
+
+	it('omits mutation buttons from read-only tables', async () => {
+		const { workspace } = fixture(false, false);
+		const { views } = await workspace.load('widgets');
+		expect(views[0].actionColumns).toEqual([]);
 	});
 
 	it('uses the saved time zone and day boundary for a default view with relative groups', async () => {

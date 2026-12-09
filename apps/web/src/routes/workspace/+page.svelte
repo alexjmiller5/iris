@@ -88,6 +88,7 @@
 				load: (table?: string, view?: string, offset?: number) =>
 					workspace.load(table, view, offset),
 				write: workspace.write.bind(workspace),
+				runAction: workspace.runAction.bind(workspace),
 				trash: workspace.trash.bind(workspace),
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
