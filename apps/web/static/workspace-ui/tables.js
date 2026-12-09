@@ -18,6 +18,22 @@ function writePreference(key, value) {
 		localStorage.setItem(key, JSON.stringify(value));
 	} catch {}
 }
+function viewIdentity(view) {
+	return view.id ?? view.name;
+}
+function viewOrderPreference(table) {
+	return 'iris.workspace.view-order.' + table;
+}
+function orderViewTabs(table, items) {
+	const order = readPreference(viewOrderPreference(table));
+	if (!Array.isArray(order)) return items;
+	const rank = new Map(order.map((id, index) => [id, index]));
+	return items.sort(
+		(a, b) =>
+			(rank.get(viewIdentity(a)) ?? Number.MAX_SAFE_INTEGER) -
+			(rank.get(viewIdentity(b)) ?? Number.MAX_SAFE_INTEGER)
+	);
+}
 function viewPreference(table, view) {
 	return 'iris.workspace.layout.' + table + '.' + (view.id ?? view.name);
 }
@@ -50,7 +66,7 @@ function tableLinks(favorites) {
 function writingOrEditing() {
 	return (
 		pendingWrites > 0 ||
-		Boolean(inlineEdit || finishInlineRecord || recordTitleDraft || newRecord) ||
+		Boolean(inlineEdit || finishInlineRecord || recordTitleDraft || newRecord || stripPointer) ||
 		document.activeElement?.matches('.record-title:not([readonly])') ||
 		!$('#menu').hidden ||
 		$('#view-options').open ||
@@ -98,10 +114,13 @@ function installTable(payload, refreshing) {
 		width: Number.isFinite(col.width) ? Math.min(620, Math.max(42, col.width)) : 145
 	}));
 	columns = [...catalogColumns];
-	views = (payload.views ?? []).map((view) => ({
-		...view,
-		...readPreference(viewPreference(activeTableId, view))
-	}));
+	views = orderViewTabs(
+		activeTableId,
+		(payload.views ?? []).map((view) => ({
+			...view,
+			...readPreference(viewPreference(activeTableId, view))
+		}))
+	);
 	if (activeTableId && !views.length)
 		views = [
 			{

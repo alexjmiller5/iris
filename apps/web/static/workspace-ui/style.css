@@ -216,6 +216,17 @@ svg {
 	gap: 4px;
 	min-width: 0;
 }
+.tabs {
+	overflow-x: auto;
+	scrollbar-width: none;
+	padding-bottom: 2px;
+}
+.tabs button[data-view-id] {
+	flex: none;
+	cursor: grab;
+	user-select: none;
+	touch-action: pan-y;
+}
 .tabs button {
 	position: relative;
 	border-radius: 8px;
@@ -690,9 +701,6 @@ td:has(.cell-input) {
 	}
 	#toolbar {
 		gap: 4px;
-	}
-	.tabs .secondary {
-		display: none;
 	}
 }
 .avatar {
@@ -2802,11 +2810,13 @@ button,
 	justify-self: start;
 }
 
+#toolbar [data-view-id],
 #database th[data-col],
 #database tr[data-record] {
 	translate: var(--grid-drag-shift, none);
 	transition: translate 150ms cubic-bezier(0.2, 0.7, 0.25, 1);
 }
+#toolbar .grid-drag-source,
 #database .grid-drag-source {
 	opacity: 0;
 	pointer-events: none;
@@ -2877,6 +2887,11 @@ button,
 	box-shadow:
 		0 2px 10px #0004,
 		0 0 0 1px var(--line);
+}
+.view-drag-ghost {
+	min-height: 32px;
+	padding-inline: 8px;
+	font-weight: 570;
 }
 .column-drag-ghost .column-label {
 	overflow: hidden;

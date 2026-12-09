@@ -176,7 +176,7 @@ function sidebar() {
 			'Collapse sidebar',
 			icon('collapse'),
 			'collapse-sidebar',
-			'aria-controls="sidebar" aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\"'
+			'aria-controls="sidebar" aria-expanded="true" aria-keyshortcuts="Meta+\\ Control+\\ Meta+Shift+\\ Control+Shift+\\"'
 		) +
 		'</div>' +
 		action(
@@ -198,7 +198,7 @@ function renderTop() {
 			'Expand sidebar',
 			icon('expandSidebar'),
 			'tool',
-			'aria-controls="sidebar" aria-expanded="false" aria-keyshortcuts="Meta+\\ Control+\\"' +
+			'aria-controls="sidebar" aria-expanded="false" aria-keyshortcuts="Meta+\\ Control+\\ Meta+Shift+\\ Control+Shift+\\"' +
 				(sidebarIsOpen() ? ' hidden' : '')
 		) +
 		'<span class="crumb muted">Private</span><span class="slash">/</span>' +
@@ -226,20 +226,23 @@ function heading() {
 		'<span class="big-icon">' + icon('table') + '</span><h1>' + esc(title) + '</h1>';
 }
 function toolbar() {
+	const scrollLeft = $('#toolbar .tabs')?.scrollLeft ?? 0;
 	$('#toolbar').innerHTML =
 		'<div class="tabs" role="tablist" aria-label="Database views">' +
 		views
-			.map((view, index) =>
+			.map((view) =>
 				action(
 					'view',
 					'',
 					icon(viewIcons[view.type] ?? 'table') + ' ' + esc(view.name),
-					(current === view.name ? 'current ' : '') + (index === 2 ? 'secondary' : ''),
+					current === view.name ? 'current' : '',
 					'role="tab" aria-selected="' +
 						(current === view.name) +
 						'" data-view="' +
 						esc(view.name) +
-						'"'
+						'" data-view-id="' +
+						esc(viewIdentity(view)) +
+						'" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"'
 				)
 			)
 			.join('') +
@@ -281,6 +284,7 @@ function toolbar() {
 		) +
 		action('new-page', '', 'New', 'new-button', canCreate() ? '' : 'disabled') +
 		'</div>';
+	$('#toolbar .tabs').scrollLeft = scrollLeft;
 	const plan = buildViewPlan(currentView());
 	const definition = getViewQuery(currentView());
 	const hasFilters = Boolean(compileFilter(definition.filter));
@@ -1284,7 +1288,7 @@ document.addEventListener('click', (event) => {
 		return;
 	}
 	const type = button.dataset.action;
-	if (type === 'column' && (drag || columnClickSuppressed)) return;
+	if ((type === 'column' || type === 'view') && (drag || suppressedStripClick === type)) return;
 	if (closeAnchoredMenu(button)) return;
 	const page = findRecord(button.dataset.row);
 	const col = columns.find((column) => column.id === button.dataset.field);
@@ -1643,7 +1647,12 @@ document.addEventListener('keydown', (event) => {
 			}
 		}
 	}
-	if (shortcut === '\\') {
+	if (
+		command &&
+		!event.altKey &&
+		!event.isComposing &&
+		(event.code === 'Backslash' || event.key === '\\' || (event.shiftKey && event.key === '|'))
+	) {
 		event.preventDefault();
 		if (!event.repeat) setSidebar(!sidebarIsOpen());
 		return;
@@ -1772,25 +1781,26 @@ function clearTargets() {
 	$('#database .lane.over')?.classList.remove('over');
 }
 function startGridDrag(type, id) {
-	const grid = $('#database');
-	const horizontal = type === 'column';
+	const isView = type === 'view';
+	const horizontal = isView || type === 'column';
+	const grid = isView ? $('#toolbar .tabs') : $('#database');
+	const selector = isView ? '[data-view-id]' : horizontal ? 'th[data-col]' : 'tr[data-record]';
+	const gap = isView ? parseFloat(getComputedStyle(grid).columnGap) || 0 : 0;
 	const scroll = () => (horizontal ? grid.scrollLeft : grid.scrollTop + $('main').scrollTop);
 	const initialScroll = scroll();
-	const layout = [...grid.querySelectorAll(horizontal ? 'th[data-col]' : 'tr[data-record]')].map(
-		(node) => {
-			const id = horizontal ? node.dataset.col : node.dataset.record;
-			const rect = node.getBoundingClientRect();
-			return {
-				id,
-				size: horizontal ? rect.width : rect.height,
-				center:
-					(horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2) + initialScroll,
-				element: node
-			};
-		}
-	);
+	const layout = [...grid.querySelectorAll(selector)].map((node) => {
+		const id = isView ? node.dataset.viewId : horizontal ? node.dataset.col : node.dataset.record;
+		const rect = node.getBoundingClientRect();
+		return {
+			id,
+			size: horizontal ? rect.width + gap : rect.height,
+			center:
+				(horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2) + initialScroll,
+			element: node
+		};
+	});
 	const from = layout.findIndex((item) => item.id === id);
-	const dropSurface = horizontal ? grid.querySelector('thead') : grid;
+	const dropSurface = type === 'column' ? grid.querySelector('thead') : grid;
 	return {
 		type,
 		id,
@@ -1859,6 +1869,10 @@ function dropGridItem(event) {
 		previewGridDrop(null);
 		return;
 	}
+	if (type === 'view') {
+		moveViewTab(id, index);
+		return;
+	}
 	const before = layoutPositions(type, id);
 	const target = remaining[index] ?? remaining.at(-1);
 	const after = index === remaining.length;
@@ -1879,15 +1893,46 @@ function dropGridItem(event) {
 	animateReorder(before, false);
 	announce(type === 'column' ? 'Column moved' : 'Row moved in this view');
 }
-let columnPointer = null;
-let columnClickSuppressed = false;
-$('#database').addEventListener('pointerdown', (event) => {
-	const head = event.target.closest('.head-cell');
-	if (!head || event.button !== 0 || !event.isPrimary || drag) return;
-	columnClickSuppressed = false;
+let stripPointer = null;
+let suppressedStripClick = null;
+function moveViewTab(id, index) {
+	const from = views.findIndex((view) => viewIdentity(view) === id);
+	if (!activeTableId || from < 0 || index < 0 || index >= views.length || index === from) return;
+	const [view] = views.splice(from, 1);
+	views.splice(index, 0, view);
+	writePreference(viewOrderPreference(activeTableId), views.map(viewIdentity));
+	toolbar();
+	const moved = $('#toolbar [data-view-id="' + CSS.escape(id) + '"]');
+	moved?.focus({ preventScroll: true });
+	moved?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	announce(view.name + ' moved to position ' + (index + 1));
+}
+$('#toolbar').addEventListener('keydown', (event) => {
+	const tab = event.target.closest('[data-view-id]');
+	if (
+		!tab ||
+		!event.altKey ||
+		!event.shiftKey ||
+		event.metaKey ||
+		event.ctrlKey ||
+		!['ArrowLeft', 'ArrowRight'].includes(event.key)
+	)
+		return;
+	event.preventDefault();
+	const id = tab.dataset.viewId;
+	const index = views.findIndex((view) => viewIdentity(view) === id);
+	moveViewTab(id, index + (event.key === 'ArrowLeft' ? -1 : 1));
+});
+function beginStripPointer(event, type) {
+	const head = event.target.closest(type === 'view' ? '[data-view-id]' : '.head-cell');
+	if (!head || event.button !== 0 || !event.isPrimary || drag || stripPointer) return;
+	if (type === 'view' && views.length < 2) return;
+	suppressedStripClick = null;
 	const rect = head.getBoundingClientRect();
-	columnPointer = {
+	stripPointer = {
 		id: event.pointerId,
+		itemId: type === 'view' ? head.dataset.viewId : head.dataset.field,
+		type,
 		head,
 		startX: event.clientX,
 		startY: event.clientY,
@@ -1897,16 +1942,18 @@ $('#database').addEventListener('pointerdown', (event) => {
 		ghost: null
 	};
 	head.setPointerCapture(event.pointerId);
-});
-function renderColumnPointer() {
-	const pointer = columnPointer;
+}
+$('#database').addEventListener('pointerdown', (event) => beginStripPointer(event, 'column'));
+$('#toolbar').addEventListener('pointerdown', (event) => beginStripPointer(event, 'view'));
+function renderStripPointer() {
+	const pointer = stripPointer;
 	if (!pointer?.ghost) return;
 	pointer.ghost.style.left = pointer.clientX - pointer.offset + 'px';
 	pointer.ghost.style.top = drag.dropSurface.getBoundingClientRect().top + 'px';
 	previewGridDrop(gridDropSlot(pointer));
 }
-function scrollColumnDrag() {
-	const pointer = columnPointer;
+function scrollStripDrag() {
+	const pointer = stripPointer;
 	if (!pointer?.ghost) return;
 	pointer.frame = 0;
 	const viewport = drag.grid.getBoundingClientRect();
@@ -1919,61 +1966,63 @@ function scrollColumnDrag() {
 	const previous = drag.grid.scrollLeft;
 	drag.grid.scrollLeft += delta;
 	if (drag.grid.scrollLeft === previous) return;
-	renderColumnPointer();
-	pointer.frame = requestAnimationFrame(scrollColumnDrag);
+	renderStripPointer();
+	pointer.frame = requestAnimationFrame(scrollStripDrag);
 }
 document.addEventListener('pointermove', (event) => {
-	const pointer = columnPointer;
+	const pointer = stripPointer;
 	if (!pointer || event.pointerId !== pointer.id) return;
 	const { clientX, clientY } = event;
 	if (!pointer.ghost) {
 		if (Math.hypot(clientX - pointer.startX, clientY - pointer.startY) < 5) return;
-		drag = startGridDrag('column', pointer.head.dataset.field);
+		drag = startGridDrag(pointer.type, pointer.itemId);
 		closeMenu();
 		hideColumnDescription();
 		const ghost = document.createElement('div');
-		ghost.className = 'column-drag-ghost';
+		ghost.className = 'column-drag-ghost' + (pointer.type === 'view' ? ' view-drag-ghost' : '');
 		ghost.setAttribute('aria-hidden', 'true');
 		ghost.style.width = pointer.width + 'px';
 		ghost.innerHTML = pointer.head.innerHTML;
-		document.body.append(ghost);
+		workspaceRoot.append(ghost);
 		pointer.ghost = ghost;
 	}
 	event.preventDefault();
 	pointer.clientX = clientX;
 	pointer.clientY = clientY;
-	renderColumnPointer();
-	if (!pointer.frame) pointer.frame = requestAnimationFrame(scrollColumnDrag);
+	renderStripPointer();
+	if (!pointer.frame) pointer.frame = requestAnimationFrame(scrollStripDrag);
 });
-$('#database').addEventListener('scroll', renderColumnPointer, { passive: true });
-function endColumnPointer(event, commit) {
-	const pointer = columnPointer;
+$('#database').addEventListener('scroll', renderStripPointer, { passive: true });
+$('#toolbar').addEventListener('scroll', renderStripPointer, { capture: true, passive: true });
+function endStripPointer(event, commit) {
+	const pointer = stripPointer;
 	if (!pointer || (event?.pointerId !== undefined && event.pointerId !== pointer.id)) return;
-	columnPointer = null;
+	stripPointer = null;
 	cancelAnimationFrame(pointer.frame);
 	if (pointer.ghost) {
-		columnClickSuppressed = true;
+		suppressedStripClick = pointer.type;
 		pointer.ghost.remove();
 		if (commit) dropGridItem(event);
 		else previewGridDrop(null);
 		drag = null;
 		setTimeout(() => {
-			columnClickSuppressed = false;
+			suppressedStripClick = null;
 		}, 0);
 	}
 	if (pointer.head.hasPointerCapture(pointer.id)) pointer.head.releasePointerCapture(pointer.id);
+	setTimeout(flushDeferredRefresh, 0);
 }
-document.addEventListener('pointerup', (event) => endColumnPointer(event, true));
+document.addEventListener('pointerup', (event) => endStripPointer(event, true));
 for (const type of ['pointercancel', 'lostpointercapture'])
-	document.addEventListener(type, (event) => endColumnPointer(event, false));
-window.addEventListener('blur', () => endColumnPointer(null, false));
+	document.addEventListener(type, (event) => endStripPointer(event, false));
+window.addEventListener('blur', () => endStripPointer(null, false));
 document.addEventListener(
 	'keydown',
 	(event) => {
-		if (event.key !== 'Escape' || !columnPointer?.ghost) return;
+		if (event.key !== 'Escape' || !stripPointer?.ghost) return;
 		event.preventDefault();
 		event.stopImmediatePropagation();
-		endColumnPointer(null, false);
+		endStripPointer(null, false);
 	},
 	true
 );
