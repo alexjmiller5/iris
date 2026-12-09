@@ -4,7 +4,7 @@
   apple-sdk,
   makeWrapper,
   workspaceUrl ? "",
-  accessUrl ? "",
+  accessOrigins ? [],
 }:
 rustPlatform.buildRustPackage {
   pname = "iris-desktop";
@@ -20,7 +20,7 @@ rustPlatform.buildRustPackage {
     cp icons/Iris.icns "$bundle/Contents/Resources/"
     makeWrapper "$out/bin/iris-desktop" "$bundle/Contents/MacOS/Iris" \
       --set-default IRIS_WORKSPACE_URL ${lib.escapeShellArg workspaceUrl} \
-      --set-default IRIS_ACCESS_URL ${lib.escapeShellArg accessUrl}
+      --set-default IRIS_ACCESS_ORIGINS ${lib.escapeShellArg (lib.concatStringsSep "," accessOrigins)}
     cat > "$bundle/Contents/Info.plist" <<'PLIST'
     <?xml version="1.0" encoding="UTF-8"?>
     <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

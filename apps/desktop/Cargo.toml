@@ -8,4 +8,5 @@ publish = false
 tauri-build = "2"
 
 [dependencies]
+url = "2"
 tauri = { version = "2", default-features = false, features = ["wry"] }

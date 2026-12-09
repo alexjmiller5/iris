@@ -185,8 +185,8 @@ results when tables are excluded from sync.
 The Tauri app opens your hosted Iris workspace in a macOS window. Install
 the app with the `darwinModules.desktop` module and set
 `programs.iris-desktop.workspaceUrl` to the workspace's HTTPS address. If your
-workspace uses Cloudflare Access, supply its exact identity origin as
-`programs.iris-desktop.accessUrl`. Disable the older Iris package before
+workspace uses Cloudflare Access, list the exact team and sign-in provider origins in
+`programs.iris-desktop.accessOrigins`. Disable the older Iris package before
 installing this app. Both packages use the `Iris.app` bundle name.
 
 Sign in to the protected site, choose **Open my workspace**, then use

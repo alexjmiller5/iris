@@ -9,17 +9,17 @@ in {
       type = lib.types.str;
       description = "HTTPS address of the Iris workspace to open.";
     };
-    accessUrl = lib.mkOption {
-      type = lib.types.str;
-      default = "";
-      description = "Optional HTTPS identity origin allowed inside the Iris window.";
+    accessOrigins = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      description = "HTTPS identity origins allowed inside the Iris window.";
     };
   };
 
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = isHttps cfg.workspaceUrl && (cfg.accessUrl == "" || isHttps cfg.accessUrl);
+        assertion = isHttps cfg.workspaceUrl && lib.all isHttps cfg.accessOrigins;
         message = "Iris desktop requires HTTPS workspace and identity URLs.";
       }
       {
@@ -29,7 +29,7 @@ in {
     ];
     environment.systemPackages = [
       (pkgs.callPackage ./desktop.nix {
-        inherit (cfg) workspaceUrl accessUrl;
+        inherit (cfg) workspaceUrl accessOrigins;
       })
     ];
   };
