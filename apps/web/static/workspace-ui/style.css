@@ -2934,3 +2934,71 @@ button,
 	min-height: 100px;
 	resize: vertical;
 }
+
+#add-property-dialog {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	width: min(292px, calc(100vw - 16px));
+	max-height: calc(100dvh - 16px);
+	overflow: auto;
+	padding: 14px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: light-dark(#fff, #242424);
+	color: var(--text);
+	box-shadow: 0 8px 26px #0003;
+}
+#add-property-dialog::backdrop {
+	background: transparent;
+}
+#add-property-dialog h2 {
+	margin: 0 0 12px;
+	font-size: 14px;
+	font-weight: 650;
+}
+#add-property-dialog fieldset,
+#add-property-dialog label {
+	display: grid;
+	gap: 5px;
+	min-width: 0;
+}
+#add-property-dialog fieldset {
+	gap: 10px;
+	border: 0;
+	margin: 0;
+	padding: 0;
+}
+#add-property-dialog label {
+	font-size: 12px;
+}
+#add-property-dialog :is(input, select, textarea) {
+	width: 100%;
+	min-width: 0;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	background: light-dark(#fcfcfb, #191919);
+	padding: 6px 8px;
+	font-size: 13px;
+}
+#add-property-dialog .add-property-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 6px;
+}
+#add-property-dialog .add-property-actions button {
+	padding: 5px 9px;
+}
+#add-property-dialog .add-property-submit {
+	background: #246eba;
+	color: #fff;
+	font-weight: 600;
+}
+#add-property-dialog .add-property-submit:enabled:hover {
+	background: #1b5d9f;
+}
+#add-property-error {
+	margin: 8px 0 0;
+	font-size: 12px;
+	color: light-dark(#9b2d25, #ffad98);
+}

@@ -645,12 +645,13 @@ function database() {
 				.join('') +
 			'<th>' +
 			action(
-				'unavailable',
+				'add-property',
 				'Add property',
 				icon('plus'),
 				'tool',
-				'disabled',
-				'Properties are managed in the catalog'
+				'aria-haspopup="dialog" aria-controls="add-property-dialog"' +
+					(writable && backend?.addProperty ? '' : ' disabled'),
+				writable ? 'Add property' : 'This table is read-only'
 			) +
 			'</th></tr></thead><tbody>' +
 			data
@@ -1338,6 +1339,9 @@ document.addEventListener('click', (event) => {
 			setFavorite(activeTableId, favorite);
 			sidebar();
 			renderTop();
+			break;
+		case 'add-property':
+			openPropertyCreator(button);
 			break;
 		case 'view':
 			changeView(button.dataset.view);

@@ -70,6 +70,7 @@ function writingOrEditing() {
 		document.activeElement?.matches('.record-title:not([readonly])') ||
 		!$('#menu').hidden ||
 		$('#view-options').open ||
+		$('#add-property-dialog').open ||
 		workspaceSearch.open
 	);
 }

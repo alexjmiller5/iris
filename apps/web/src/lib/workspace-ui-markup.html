@@ -60,6 +60,51 @@
 	<div id="cell-notice" role="status" aria-live="polite" hidden>
 		<span data-workspace-icon="info"></span><span id="cell-notice-message"></span>
 	</div>
+	<dialog id="add-property-dialog" aria-labelledby="add-property-title">
+		<form id="add-property-form">
+			<h2 id="add-property-title">Add property</h2>
+			<fieldset>
+				<label
+					>Name<input
+						name="name"
+						maxlength="100"
+						autocomplete="off"
+						placeholder="Property name"
+						required
+						autofocus
+				/></label>
+				<label
+					>Type<select name="type" aria-label="Type">
+						<option value="text">Text</option>
+						<option value="number">Number</option>
+						<option value="int">Whole number</option>
+						<option value="select">Select</option>
+						<option value="multi_select">Multi-select</option>
+						<option value="date">Date</option>
+						<option value="datetime">Date and time</option>
+						<option value="bool">Checkbox</option>
+						<option value="url">URL</option>
+						<option value="email">Email</option>
+						<option value="phone">Phone</option>
+						<option value="markdown">Markdown</option>
+					</select></label
+				>
+				<label hidden id="new-property-options"
+					>Options<textarea
+						name="options"
+						rows="3"
+						maxlength="4000"
+						placeholder="One option per line"
+					></textarea>
+				</label>
+				<div class="add-property-actions">
+					<button type="button" id="cancel-add-property">Cancel</button>
+					<button type="submit" class="add-property-submit">Add column</button>
+				</div>
+			</fieldset>
+			<p id="add-property-error" role="alert" hidden></p>
+		</form>
+	</dialog>
 	<dialog id="view-options" aria-labelledby="view-menu-title">
 		<header class="query-menu-header">
 			<h2 id="view-menu-title" tabindex="-1"></h2>

@@ -91,6 +91,7 @@
 				trash: workspace.trash.bind(workspace),
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
+				addProperty: workspace.addProperty.bind(workspace),
 				connect
 			};
 			await tick();

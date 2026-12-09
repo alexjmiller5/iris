@@ -49,6 +49,7 @@ function columnEditorMarkup(col) {
 	);
 }
 function installColumnEditor() {
+	installPropertyCreator();
 	const database = $('#database');
 	database.addEventListener('pointerover', (event) => {
 		const button = event.target.closest('[data-column-info]')?.closest('.head-cell');
@@ -57,5 +58,74 @@ function installColumnEditor() {
 	database.addEventListener('pointerout', (event) => {
 		const button = event.target.closest('[data-column-info]')?.closest('.head-cell');
 		if (button && !button.contains(event.relatedTarget)) hideColumnDescription();
+	});
+}
+
+function openPropertyCreator(anchor) {
+	if (!activeTableId || !writable || !backend?.addProperty) return;
+	const panel = $('#add-property-dialog');
+	if (panel.open) return;
+	const form = $('#add-property-form');
+	form.reset();
+	$('#new-property-options').hidden = true;
+	$('#add-property-error').hidden = true;
+	closeMenu();
+	hideColumnDescription();
+	const rect = anchor.getBoundingClientRect();
+	panel.showModal();
+	const gutter = 8;
+	const below = rect.bottom + 6;
+	const top =
+		below + panel.offsetHeight <= innerHeight - gutter ? below : rect.top - panel.offsetHeight - 6;
+	panel.style.left =
+		Math.max(gutter, Math.min(rect.left, innerWidth - panel.offsetWidth - gutter)) + 'px';
+	panel.style.top = Math.max(gutter, top) + 'px';
+	form.elements.name.focus({ preventScroll: true });
+}
+
+function installPropertyCreator() {
+	const panel = $('#add-property-dialog');
+	const form = $('#add-property-form');
+	const type = form.elements.type;
+	const fields = form.querySelector('fieldset');
+	const error = $('#add-property-error');
+	type.addEventListener('change', () => {
+		$('#new-property-options').hidden = !['select', 'multi_select'].includes(type.value);
+	});
+	$('#cancel-add-property').addEventListener('click', () => panel.close());
+	panel.addEventListener('cancel', (event) => {
+		if (fields.disabled) event.preventDefault();
+	});
+	panel.addEventListener('close', () => setTimeout(flushDeferredRefresh, 0));
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		if (fields.disabled || !writable || !activeTableId) return;
+		const table = activeTableId;
+		const view = currentView()?.id ?? current;
+		fields.disabled = true;
+		error.hidden = true;
+		let id;
+		try {
+			id = await backend.addProperty(table, {
+				name: form.elements.name.value,
+				type: type.value,
+				options: form.elements.options.value
+			});
+		} catch (failure) {
+			error.textContent = failure?.message ?? String(failure);
+			error.hidden = false;
+		} finally {
+			fields.disabled = false;
+		}
+		if (!id) return;
+		panel.close();
+		if (activeTableId !== table) return;
+		deferredRefresh = false;
+		if (await openLocalTable(table, view, { refresh: true, track: false })) {
+			const button = columnButton(id);
+			button?.focus({ preventScroll: true });
+			button?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+			announce('Column added');
+		}
 	});
 }

@@ -28,6 +28,21 @@ type CutoutView = {
 	dateField?: string;
 };
 type Patch = Row & { id: string };
+type NewProperty = { name: string; type: string; options?: string };
+const creatableTypes = new Set([
+	'text',
+	'markdown',
+	'number',
+	'int',
+	'bool',
+	'date',
+	'datetime',
+	'url',
+	'email',
+	'phone',
+	'select',
+	'multi_select'
+]);
 const systemColumns = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'hub_at']);
 const icons: Record<string, string> = {
 	bool: 'checkbox',
@@ -218,6 +233,59 @@ export class CutoutWorkspace {
 			readOnly: !permissions.writable,
 			more: rows.length > page.length
 		};
+	}
+
+	async addProperty(table: string, input: NewProperty) {
+		const name = input.name.trim();
+		if (!name || name.length > 100) throw new Error('Enter a property name up to 100 characters.');
+		if (!creatableTypes.has(input.type)) throw new Error('Choose a supported property type.');
+		const { catalog } = await this.database.request('snapshot');
+		const target = catalog.tables.find((item) => item.id === table);
+		if (!target || target.readOnly) throw new Error('This table is read-only.');
+		const properties = catalog.properties.filter((property) => property.tbl === table);
+		if (
+			properties.some(
+				(property) =>
+					!property.deprecated &&
+					(property.label || property.col).toLocaleLowerCase() === name.toLocaleLowerCase()
+			)
+		)
+			throw new Error('A property with this name already exists.');
+		const slug = name
+			.normalize('NFKD')
+			.replace(/\p{Mark}/gu, '')
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '_')
+			.replace(/^_+|_+$/g, '')
+			.slice(0, 40);
+		// The physical ID must be stable and independent of both its label and
+		// any uncatalogued column that may already use the same human name.
+		const column =
+			'p_' + (slug || 'column') + '_' + crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+		const sort = properties.reduce((last, property) => Math.max(last, property.sort ?? 0), 0) + 1;
+		const choiceType = input.type === 'select' || input.type === 'multi_select';
+		const choices = [
+			...new Set(
+				(input.options ?? '')
+					.split(/\r?\n/)
+					.map((value) => value.trim())
+					.filter(Boolean)
+			)
+		];
+		if (choiceType && !choices.length) throw new Error('Enter at least one option.');
+		await this.database.request('saveCatalogProperty', {
+			table,
+			column,
+			expectedUpdatedAt: null,
+			addColumn: true,
+			fields: {
+				label: name,
+				type: input.type,
+				sort,
+				...(choiceType ? { options: choices.map((v, index) => ({ v, sort: index })) } : {})
+			}
+		});
+		return column;
 	}
 
 	async loadRecord(table: string, id: string) {
