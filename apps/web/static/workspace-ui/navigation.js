@@ -33,6 +33,16 @@ async function restoreNavigation(location) {
 	try {
 		closeMenu();
 		for (const dialog of workspaceRoot.querySelectorAll('dialog[open]')) dialog.close('cancel');
+		if (location.table && location.row && backend?.resolveRecordLink) {
+			try {
+				const { destination } = await backend.resolveRecordLink(location.table, location.row);
+				if (destination && (destination.table !== location.table || destination.row !== location.row))
+					location = { ...location, table: destination.table, row: destination.row, view: null };
+			} catch (error) {
+				showWriteError('Could not resolve the record link. ' + (error?.message ?? error));
+				return;
+			}
+		}
 		const needsTable =
 			!activeTableId || location.table !== activeTableId || location.view !== currentView()?.id;
 		if (

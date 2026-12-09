@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { createHttpHub } from 'iris-core/client';
+	import { createHttpHub, irisHref } from 'iris-core/client';
 	import { CutoutWorkspace } from '$lib/cutout-workspace';
 	import { replicaSettings, runReplicaSync } from '$lib/cutout-sync';
 	import { WorkspaceDatabase } from '$lib/database';
@@ -93,6 +93,8 @@
 				trash: workspace.trash.bind(workspace),
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
+				resolveRecordLink: (table: string, row: string) =>
+					worker.request('resolveSourceLink', { url: irisHref('row', table, row) }),
 				addProperty: workspace.addProperty.bind(workspace),
 				getResource: workspace.getResource.bind(workspace),
 				saveDocument: workspace.saveDocument.bind(workspace),
