@@ -817,17 +817,28 @@ function peek(shouldFocus = false) {
 		) +
 		'</div>';
 	const editable = writable && !columns.find((col) => col.id === 'name')?.readOnly;
+	const title = esc(row.name ?? '');
 	paper.innerHTML =
-		'<input class="record-title" aria-label="Page title" aria-required="true" aria-describedby="record-error" placeholder="Untitled" value="' +
-		esc(row.name ?? '') +
-		'"' +
+		'<div class="record-heading" data-title="' +
+		title +
+		'"><textarea class="record-title" rows="1" aria-label="Page title" aria-required="true" aria-describedby="record-error" placeholder="Untitled"' +
 		(editable ? '' : ' readonly') +
-		'>' +
+		'>\n' +
+		title +
+		'</textarea></div>' +
 		'<p id="record-error" class="catalog-error" role="alert" hidden></p>' +
 		'<div class="properties">' +
 		columns
 			.filter((col) => col.id !== 'name')
-			.map((col) => '<span>' + propIcon(col) + esc(col.label) + '</span>' + cell(col, row, true))
+			.map(
+				(col) =>
+					'<span class="record-property-label">' +
+					propIcon(col) +
+					'<span>' +
+					esc(col.label) +
+					'</span></span>' +
+					cell(col, row, true)
+			)
 			.join('') +
 		'</div>' +
 		(row === newRecord ? action('save-record', '', 'Create page', 'new-button save-record') : '');
@@ -1674,6 +1685,7 @@ document.addEventListener('input', (event) => {
 		database();
 	}
 	if (el.classList.contains('record-title')) {
+		el.parentElement.dataset.title = el.value;
 		if (newRecord) newRecord.name = el.value;
 		else {
 			const row = findRecord(peekId);

@@ -3,7 +3,7 @@
 	"name": "iris",
 	"compatibility_date": "2026-10-01",
 	"compatibility_flags": ["nodejs_als"],
-	"main": "worker.ts",
+	"main": "worker.js",
 	"assets": { "binding": "ASSETS", "directory": ".svelte-kit/cloudflare" },
 	"durable_objects": { "bindings": [{ "name": "IRIS_SESSIONS", "class_name": "IrisSession" }] },
 	"migrations": [{ "tag": "iris-session-v1", "new_sqlite_classes": ["IrisSession"] }],

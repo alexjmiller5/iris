@@ -29,6 +29,10 @@ hub.db.db.query("UPDATE catalog_properties SET description=? WHERE id='widgets.q
 hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').run(
 	'fixture-other-view', 'Unfiltered', 'widgets', JSON.stringify({ version: 2 })
 );
+const longTitle = 'fixture_' + '0123456789abcdef'.repeat(8);
+const longLabel = 'external_provider_account_reference_identifier';
+hub.db.db.query("UPDATE widgets SET title=? WHERE id='legacy-record'").run(longTitle);
+hub.db.db.query("UPDATE catalog_properties SET label=? WHERE id='widgets.body'").run(longLabel);
 const cdp = process.env.IRIS_TEST_CDP;
 const browser = cdp
 	? await chromium.connectOverCDP(cdp)
@@ -67,6 +71,37 @@ try {
 
 	await expect(row.locator('td[data-col="scheduled_on"]')).toHaveText('Feb 3, 2027');
 	await expect(page.locator('[data-record="legacy-record"] td[data-col="scheduled_on"]')).toHaveText('Undated');
+	const legacy = page.locator('[data-record="legacy-record"]');
+	await legacy.getByRole('button', { name: 'Open ' + longTitle, exact: true }).click();
+	const peek = page.getByRole('dialog', { name: 'Record page' });
+	const assertReadable = async () => {
+		const label = peek.getByText(longLabel, { exact: true });
+		const value = peek.getByRole('button', { name: longLabel + ' for ' + longTitle });
+		const valueLeft = (await value.boundingBox())!.x;
+		expect(await label.evaluate((element) => {
+			const range = document.createRange();
+			range.selectNodeContents(element);
+			return range.getBoundingClientRect().right;
+		})).toBeLessThan(valueLeft);
+		const title = peek.getByRole('textbox', { name: 'Page title' });
+		await expect(title).toHaveValue(longTitle);
+		expect(
+			await title.evaluate(
+				(element) =>
+					element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight + 1
+			)
+		).toBe(true);
+	};
+	await assertReadable();
+	await peek.getByRole('button', { name: 'Side view', exact: true }).click();
+	await assertReadable();
+	await peek.getByRole('button', { name: 'Center view', exact: true }).click();
+	const titleEditor = peek.getByRole('textbox', { name: 'Page title' });
+	const editedTitle = longTitle + '-updated';
+	await titleEditor.fill(editedTitle);
+	await titleEditor.press('Enter');
+	await expect(legacy.getByRole('button', { name: 'Open ' + editedTitle })).toHaveCount(1);
+	await peek.getByRole('button', { name: 'Close page', exact: true }).click();
 	const headers = page.locator('#database thead th[data-col]');
 	await expect(headers.nth(0)).toHaveText('Done!');
 	await expect(headers.nth(1)).toHaveText('Title');
@@ -119,7 +154,7 @@ try {
 	expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 	const title = row.locator('td[data-col="name"]').getByText('Fixture record', { exact: true });
 	await title.click();
-	const input = page.locator('input.cell-input');
+	const input = row.getByRole('textbox', { name: 'Title', exact: true });
 	await input.fill('Edited in the connected cutout');
 	await input.press('Enter');
 	await expect(row).toContainText('Edited in the connected cutout');
