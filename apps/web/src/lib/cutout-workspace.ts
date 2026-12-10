@@ -7,6 +7,7 @@ import {
 	type RejectionsPage,
 	type RunRowActionArgs,
 	type SavedViewDefinition,
+	type View,
 	type Row
 } from 'iris-core/client';
 import { calendarContext } from './calendar-context';
@@ -159,7 +160,7 @@ export class CutoutWorkspace {
 		private readonly connection: () => HubConnection | null = () => null
 	) {}
 
-	async load(tableId?: string, viewName?: string, offset = 0) {
+	async load(tableId?: string, viewName?: string, offset = 0, minimumRows = 0) {
 		const { catalog } = await this.database.request('snapshot');
 		const tables: Table[] = catalog.tables.map((table) => ({
 			id: String(table.id),
@@ -229,10 +230,12 @@ export class CutoutWorkspace {
 		const calendar = policy
 			? calendarContext(policy.timeZone, undefined, policy.dayStartMinutes)
 			: query.calendar;
+		const pageSize = Math.max(
+			minimumRows,
+			(views.find((item) => item.id === view?.id)?.type ?? 'table') === 'table' ? 500 : 200
+		);
 		const [rows, optionPairs] = await Promise.all([
-			this.database.request('rows', {
-				view: { ...query, calendar, table: id, limit: 201, offset }
-			}),
+			this.readPage({ ...query, calendar, table: id }, offset, pageSize),
 			Promise.all(
 				columns
 					.filter(
@@ -257,7 +260,7 @@ export class CutoutWorkspace {
 		]);
 		this.lastTable = id;
 		this.columnsByTable.set(id, columns);
-		const page = rows.slice(0, 200);
+		const page = rows.slice(0, pageSize);
 		const canonical = offset
 			? (this.revisions.get(id) ?? new Map<string, Row>())
 			: new Map<string, Row>();
@@ -276,6 +279,20 @@ export class CutoutWorkspace {
 			readOnly: !permissions.writable,
 			more: rows.length > page.length
 		};
+	}
+
+	private async readPage(view: View, offset: number, size: number) {
+		// The shared read operation caps each query at 200, including the lookahead row.
+		const rows: Row[] = [];
+		while (rows.length <= size) {
+			const limit = Math.min(200, size + 1 - rows.length);
+			const batch = await this.database.request('rows', {
+				view: { ...view, offset: offset + rows.length, limit }
+			});
+			rows.push(...batch);
+			if (batch.length < limit) break;
+		}
+		return rows;
 	}
 
 	async addProperty(table: string, input: NewProperty) {

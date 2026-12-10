@@ -48,10 +48,9 @@ function openInlineRecord(button) {
 				input.setAttribute('aria-invalid', 'true');
 				return;
 			}
-			const displayed = footer ? displayRows() : [];
+			const displayed = footer ? visibleRows() : [];
 			const last = displayed.at(-1);
 			rows.splice(last ? rows.indexOf(last) + 1 : rows.length, 0, row);
-			if (footer && displayed.length === loadedRowLimit) loadedRowLimit++;
 			finishInlineRecord = null;
 			host.remove();
 			database();

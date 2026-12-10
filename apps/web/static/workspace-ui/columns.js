@@ -54,13 +54,15 @@ function installColumnEditor() {
 	installPropertyCreator();
 	const database = $('#database');
 	database.addEventListener('pointerover', (event) => {
-		const button = event.target.closest('[data-column-info]')?.closest('.head-cell');
-		if (button && !button.contains(event.relatedTarget)) showColumnDescription(button);
+		const info = event.target.closest('[data-column-info]');
+		if (info && !info.contains(event.relatedTarget))
+			showColumnDescription(info.closest('.head-cell'));
 	});
 	database.addEventListener('pointerout', (event) => {
-		const button = event.target.closest('[data-column-info]')?.closest('.head-cell');
-		if (button && !button.contains(event.relatedTarget)) hideColumnDescription();
+		const info = event.target.closest('[data-column-info]');
+		if (info && !info.contains(event.relatedTarget)) hideColumnDescription();
 	});
+	window.addEventListener('blur', hideColumnDescription);
 }
 
 function openPropertyCreator(anchor) {

@@ -494,11 +494,8 @@ function clearSelection() {
 	selectedRows.clear();
 	selectionAnchor = null;
 }
-function displayRows() {
-	return currentView()?.type === 'table' ? visibleRows().slice(0, loadedRowLimit) : visibleRows();
-}
 function selectedVisibleRows() {
-	return displayRows().filter((row) => selectedRows.has(row.id));
+	return visibleRows().filter((row) => selectedRows.has(row.id));
 }
 function positionBulkBar() {
 	const bar = $('#bulkbar');
@@ -552,6 +549,8 @@ function database() {
 	if (inlineEdit || finishInlineRecord) return;
 	hideColumnDescription();
 	galleryObserver.disconnect();
+	tableContinuationObserver.disconnect();
+	deferredTableContinuation = false;
 	if (currentView()) currentView().layout = layoutForCurrentView();
 	rememberWorkspaceChange();
 	const db = $('#database');
@@ -563,9 +562,8 @@ function database() {
 		updateBulk();
 		return;
 	}
-	const matches = visibleRows();
+	const data = visibleRows();
 	const type = currentView()?.type ?? 'table';
-	const data = type === 'table' ? matches.slice(0, loadedRowLimit) : matches;
 	if (type === 'calendar') db.innerHTML = calendar(data);
 	else if (type === 'gallery') {
 		db.innerHTML = gallery(data);
@@ -723,12 +721,12 @@ function database() {
 						'<td></td></tr>'
 				)
 				.join('') +
-			(!data.length
+			(!data.length && !moreRows
 				? '<tr><td class="selection-cell"></td><td colspan="' +
 					(cols.length + 1) +
 					'" class="empty">No matching pages</td></tr>'
 				: '') +
-			(canCreate()
+			(!moreRows && canCreate()
 				? '<tr><td class="selection-cell"></td><td colspan="' +
 					(cols.length + 1) +
 					'">' +
@@ -736,15 +734,11 @@ function database() {
 					'</td></tr>'
 				: '') +
 			'</tbody></table>' +
-			'<div class="count">' +
-			(matches.length > data.length || moreRows
-				? 'Showing ' +
-					data.length +
-					(moreRows ? '' : ' of ' + matches.length) +
-					' ' +
-					action('load-more', '', 'Load more', 'chip')
-				: 'Count ' + data.length) +
-			'</div>';
+			(moreRows
+				? '<div class="table-continuation" aria-hidden="true"></div>'
+				: '<div class="count">Count ' + data.length + '</div>');
+		const continuation = db.querySelector('.table-continuation');
+		if (continuation) tableContinuationObserver.observe(continuation);
 	}
 	if (type !== 'table' && moreRows)
 		db.insertAdjacentHTML(
@@ -939,7 +933,7 @@ function hideCellNotice() {
 	clearTimeout(cellNoticeTimer);
 	$('#cell-notice').hidden = true;
 }
-function showCellNotice(anchor, message) {
+function showCellNotice(anchor, message, untilEdit = false) {
 	const notice = $('#cell-notice');
 	const content = $('#cell-notice-message');
 	if (content.textContent !== message) content.textContent = message;
@@ -951,14 +945,15 @@ function showCellNotice(anchor, message) {
 		Math.max(8, rect.bottom + height + 14 < innerHeight ? rect.bottom + 7 : rect.top - height - 7) +
 		'px';
 	clearTimeout(cellNoticeTimer);
-	cellNoticeTimer = setTimeout(hideCellNotice, 3600);
+	if (!untilEdit) cellNoticeTimer = setTimeout(hideCellNotice, 3600);
 }
 function announceNewRecord(row, anchor) {
-	if (!displayRows().includes(row) && anchor) {
+	if (!visibleRows().includes(row) && anchor) {
 		showCellNotice(anchor, 'Page saved. Find it with workspace search.');
 	} else announce('Page created');
 }
 function dismissScrolledPopups() {
+	hideColumnDescription();
 	if (menuAnchor && !$('#menu').hidden) {
 		const rect = menuAnchor.getBoundingClientRect();
 		const viewport = menuAnchor.closest('#database,#record-scroll')?.getBoundingClientRect();
@@ -1037,7 +1032,11 @@ async function persistRow(patch, fromPeek = false) {
 		await backend.write(activeTableId, patch);
 		return true;
 	} catch (error) {
-		showWriteError('Could not save. ' + (error?.message ?? error), fromPeek);
+		const detail = error?.violations
+			?.map((item) => item.message)
+			.filter(Boolean)
+			.join(' ');
+		showWriteError(detail || 'Could not save. ' + (error?.message ?? error), fromPeek);
 		return false;
 	} finally {
 		pendingWrites--;
@@ -1179,7 +1178,7 @@ function editCell(button, row, col) {
 		const parsed = parsePropertyInput(input, col);
 		if (!cancel) {
 			if (parsed.error) {
-				showWriteError(parsed.error, fromPeek);
+				showCellNotice(input, parsed.error, true);
 				input.setAttribute('aria-invalid', 'true');
 				failed = true;
 				return;
@@ -1190,6 +1189,9 @@ function editCell(button, row, col) {
 			input.readOnly = false;
 			finishing = false;
 			if (!saved) {
+				const error = $(fromPeek ? '#record-error' : '#workspace-error');
+				showCellNotice(input, error.textContent, true);
+				clearWriteError(fromPeek);
 				input.setAttribute('aria-invalid', 'true');
 				failed = true;
 				return;
@@ -1200,6 +1202,7 @@ function editCell(button, row, col) {
 		const replacement = wrapper.firstElementChild;
 		const toggle = input.nextElementSibling;
 		input.replaceWith(replacement);
+		hideCellNotice();
 		inlineEdit = null;
 		if (toggle?.classList.contains('title-cell-open')) updateTitleOpen(toggle, row.name);
 		if (focus) replacement.focus({ preventScroll: true });
@@ -1212,6 +1215,7 @@ function editCell(button, row, col) {
 	});
 	input.addEventListener('input', () => {
 		if (expanding) sizeEditor();
+		if (failed) hideCellNotice();
 		failed = false;
 		input.removeAttribute('aria-invalid');
 	});
@@ -1571,10 +1575,7 @@ document.addEventListener('click', (event) => {
 			$('#view-options').close();
 			break;
 		case 'load-more':
-			if (currentView()?.type === 'table' && loadedRowLimit < visibleRows().length) {
-				loadedRowLimit += viewPageSize;
-				database();
-			} else if (moreRows)
+			if (moreRows && currentView()?.type !== 'table')
 				void openLocalTable(activeTableId, currentView()?.id ?? current, { append: true });
 			break;
 		case 'filter':
@@ -1659,7 +1660,7 @@ $('#database').addEventListener('click', (event) => {
 		updateBulk();
 	} else if (input.hasAttribute('data-select-row')) {
 		const id = input.dataset.selectRow;
-		const order = displayRows().map((row) => row.id);
+		const order = visibleRows().map((row) => row.id);
 		const anchor = order.indexOf(selectionAnchor);
 		if (event.shiftKey && anchor >= 0) {
 			const end = order.indexOf(id);
@@ -1680,7 +1681,6 @@ document.addEventListener('input', (event) => {
 	const el = event.target;
 	if (el.id === 'query') {
 		query = el.value;
-		loadedRowLimit = viewPageSize;
 		clearSelection();
 		database();
 	}
@@ -1797,7 +1797,6 @@ document.addEventListener('keydown', (event) => {
 			event.preventDefault();
 			query = '';
 			$('#query').value = '';
-			loadedRowLimit = viewPageSize;
 			toggleSearch(false);
 			database();
 			$('#toolbar [data-action=search]').focus({ preventScroll: true });

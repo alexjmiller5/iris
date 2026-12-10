@@ -6,6 +6,19 @@ let loadingTable = false;
 let moreRows = false;
 let loadedOffset = 0;
 
+let deferredTableContinuation = false;
+const tableContinuationObserver = new IntersectionObserver(
+	([entry]) => {
+		if (!entry?.isIntersecting || !entry.target.isConnected) return;
+		if (writingOrEditing() || loadingTable) {
+			deferredTableContinuation = true;
+			return;
+		}
+		void openLocalTable(activeTableId, currentView()?.id ?? current, { append: true });
+	},
+	{ root: document.querySelector('#iris-workspace-main'), rootMargin: '0px 0px 800px 0px' }
+);
+
 function readPreference(key) {
 	try {
 		return JSON.parse(localStorage.getItem(key));
@@ -76,11 +89,19 @@ function writingOrEditing() {
 	);
 }
 function flushDeferredRefresh() {
-	if (deferredRefresh && !writingOrEditing() && !loadingTable) {
+	if (writingOrEditing() || loadingTable) return;
+	if (deferredRefresh) {
 		deferredRefresh = false;
 		void openLocalTable(activeTableId ?? undefined, currentView()?.id ?? current ?? undefined, {
 			refresh: true
 		});
+	} else if (deferredTableContinuation) {
+		deferredTableContinuation = false;
+		const continuation = $('#database .table-continuation');
+		if (continuation) {
+			tableContinuationObserver.unobserve(continuation);
+			tableContinuationObserver.observe(continuation);
+		}
 	}
 }
 window.irisWorkspaceRefresh = () => {
@@ -141,7 +162,6 @@ function installTable(payload, refreshing) {
 	if (!refreshing || !sameTable) {
 		query = '';
 		searchOpen = false;
-		loadedRowLimit = viewPageSize;
 		clearSelection();
 	}
 	if (peekId !== null) {
@@ -176,19 +196,26 @@ async function openLocalTable(id, view, { refresh = false, track = true, append 
 	$('#database').setAttribute('aria-busy', 'true');
 	if (!refresh && !append) showWorkspaceStatus('Loading workspace…');
 	try {
-		const payload = await backend.load(id, view, append ? loadedOffset : undefined);
+		const payload = await backend.load(
+			id,
+			view,
+			append ? loadedOffset : undefined,
+			refresh && id === activeTableId && currentView()?.type === 'table' ? loadedOffset : undefined
+		);
 		if (request !== loadSequence) return false;
-		if (refresh && writingOrEditing()) {
-			deferredRefresh = true;
+		if ((refresh || append) && writingOrEditing()) {
+			if (append) deferredTableContinuation = true;
+			else deferredRefresh = true;
 			return false;
 		}
+		const scroller = $('#iris-workspace-main');
+		const scrollTop = scroller.scrollTop;
 		if (append) {
 			const ids = new Set(rows.map((row) => row.id));
 			const next = payload.rows ?? [];
 			rows.push(...next.filter((row) => !ids.has(row.id)));
 			moreRows = Boolean(payload.more);
 			loadedOffset += next.length;
-			loadedRowLimit += viewPageSize;
 			database();
 		} else {
 			if (!refresh) {
@@ -196,9 +223,10 @@ async function openLocalTable(id, view, { refresh = false, track = true, append 
 				if (peekId !== null) closePeek(false);
 			}
 			installTable(payload, refresh);
-			if (!refresh) $('#iris-workspace-main').scrollTop = 0;
+			if (!refresh) scroller.scrollTop = 0;
 			if (track) recordNavigation(refresh || !history.state?.irisWorkspace);
 		}
+		if (append || refresh) scroller.scrollTop = scrollTop;
 		return true;
 	} catch (error) {
 		if (request === loadSequence) {

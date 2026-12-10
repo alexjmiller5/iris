@@ -86,6 +86,13 @@ async function restoreNavigation(location) {
 		restoringNavigation = false;
 	}
 }
+window.irisWorkspaceReviewEdit = async (table, row, message) => {
+	await restoreNavigation({ table, row });
+	if (activeTableId === table && peekId === row) {
+		recordNavigation();
+		showWriteError(message, true);
+	}
+};
 async function installNavigation() {
 	const params = new URLSearchParams(window.location.search);
 	const initial = { table: params.get('table'), view: params.get('view'), row: params.get('row') };

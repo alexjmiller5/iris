@@ -166,13 +166,22 @@ svg {
 	color: light-dark(#b3b1ac, #a4a298);
 	padding: 0 2px;
 }
-.starred {
-	color: light-dark(#ca991a, #eac46e);
+#top [data-action='favorite'] {
+	color: light-dark(#a77713, #eac46e);
+}
+#top [data-action='favorite'].starred svg path {
+	fill: currentColor;
 }
 #workspace {
 	--workspace-inset: clamp(36px, 5.4vw, 92px);
 	padding: 46px var(--workspace-inset) 75px;
 	min-width: 0;
+}
+#workspace:has(.table-continuation) {
+	padding-bottom: 0;
+}
+.table-continuation {
+	height: 1px;
 }
 #heading {
 	display: flex;
@@ -1760,9 +1769,6 @@ button,
 	.loading-skeleton span::after {
 		animation: none;
 	}
-}
-#database:has(table) {
-	max-height: min(65dvh, 780px);
 }
 #database th {
 	position: sticky;

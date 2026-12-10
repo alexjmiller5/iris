@@ -42,13 +42,8 @@ export function workspaceSyncIndicator(
 	error: string,
 	snapshot?: SyncStatus
 ) {
-	const pending = snapshot?.pendingUiEdits ?? 0;
 	const rejected = snapshot?.rejected ?? 0;
-	if (rejected)
-		return {
-			tone: 'error',
-			label: rejected + (rejected === 1 ? ' edit rejected' : ' edits rejected')
-		};
+	const pending = Math.max(0, (snapshot?.pendingUiEdits ?? 0) - rejected);
 	if (online && connected && syncing) return { tone: 'syncing', label: 'Syncing…' };
 	if (pending)
 		return {
@@ -56,7 +51,7 @@ export function workspaceSyncIndicator(
 			label: pending + (pending === 1 ? ' change queued' : ' changes queued')
 		};
 	if (!online) return { tone: 'offline', label: 'Offline' };
-	if (!connected) return { tone: 'offline', label: 'Sync paused' };
+	if (!connected || rejected) return { tone: 'offline', label: 'Sync paused' };
 	if (error) return { tone: 'error', label: 'Sync issue' };
 	return { tone: 'clean', label: 'Up to date' };
 }

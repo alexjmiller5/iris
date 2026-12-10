@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import { enrollmentHub } from './enrollment-hub';
 import { logDDL } from './workspace-regression-hub';
 
-const origin = 'http://127.0.0.1:19617';
+const origin = process.env.IRIS_TEST_ORIGIN ?? 'http://127.0.0.1:19617';
 const source = process.argv[2];
 if (!source) throw new Error('Provide a Soma checkout to run the isolated Worker fixture.');
 const hub = await enrollmentHub(source, origin);
@@ -21,7 +21,7 @@ const browser = await chromium.launch({
 	headless: true
 });
 try {
-	const page = await browser.newPage();
+	const page = await browser.newPage({ ignoreHTTPSErrors: new URL(origin).hostname === '127.0.0.1' });
 	await page.addInitScript(() => {
 		// Replay one write from the old form through the real worker and hub.
 		const post = Worker.prototype.postMessage;
@@ -66,6 +66,13 @@ try {
 	await panel.getByRole('button', { name: 'Add column' }).click();
 	await expect(page.getByRole('button', { name: 'Review effort column' })).toBeVisible();
 	await page.waitForFunction(() => sessionStorage.getItem('fixture-column-rejected') === 'true');
+	await expect(page.locator('#top')).not.toContainText('edit rejected');
+	await page.getByRole('button', { name: 'Connected to Soma', exact: true }).click();
+	const review = page.getByText('1 rejected edit needs attention', { exact: true });
+	await expect(review).toBeVisible();
+	await review.click();
+	await expect(page.getByRole('button', { name: 'Review rejected edit' })).toBeVisible();
+	await page.keyboard.press('Escape');
 	await add.click();
 	await panel.getByLabel('Name', { exact: true }).fill('Review effort');
 	await panel.getByLabel('Type', { exact: true }).selectOption('number');

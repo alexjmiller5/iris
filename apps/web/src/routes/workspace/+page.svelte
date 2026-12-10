@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { createHttpHub, irisHref, type SyncStatus } from 'iris-core/client';
+	import { createHttpHub, irisHref, type RejectedEdit, type SyncStatus } from 'iris-core/client';
 	import { CutoutWorkspace } from '$lib/cutout-workspace';
 	import { replicaSettings, runReplicaSync } from '$lib/cutout-sync';
 	import { WorkspaceDatabase } from '$lib/database';
 	import { sessionRequest, type HubConnection } from '$lib/device-enrollment';
 	import { browserSession, workspaceSyncIndicator } from '$lib/workspace-session';
 	import HubEnrollment from '$lib/HubEnrollment.svelte';
+	import RejectedEdits from '$lib/RejectedEdits.svelte';
+	import { rejectionSnapshot, type RejectionSnapshot } from '$lib/rejection-inbox';
 	import markup from '$lib/workspace-ui-markup.html?raw';
 
 	const styles = ['appearance.css', 'style.css', 'title-cell.css', 'property-pickers.css'];
@@ -32,6 +34,7 @@
 		irisWorkspaceBackend?: object;
 		irisWorkspaceRefresh?: () => void;
 		irisWorkspaceConnectionChanged?: () => void;
+		irisWorkspaceReviewEdit?: (table: string, row: string, message: string) => Promise<void>;
 	};
 	const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 	let database = $state<WorkspaceDatabase | null>(null);
@@ -45,6 +48,7 @@
 	let stopSync: (() => void) | undefined;
 	let expirationTimer: ReturnType<typeof setTimeout>;
 	let syncSnapshot: SyncStatus | undefined;
+	let rejectionReview = $state<{ total: number; snapshot: RejectionSnapshot }>();
 	let syncing = false;
 	let syncError = '';
 	let sessionGeneration = 0;
@@ -159,13 +163,31 @@
 			if (database !== worker) return;
 			syncSnapshot = snapshot;
 			updateConnection();
+			if (dialog?.open) {
+				const review = snapshot.rejected
+					? await rejectionSnapshot(() => worker.request('rejections', { limit: 100, offset: 0 }))
+					: undefined;
+				if (database === worker && dialog.open)
+					rejectionReview = review ? { total: snapshot.rejected, snapshot: review } : undefined;
+			}
 		} catch {
 			// The database can close while a status read is in flight.
 		}
 	}
 
 	function connect() {
-		if (database && dialog && !dialog.open) dialog.showModal();
+		if (database && dialog && !dialog.open) {
+			dialog.showModal();
+			void updateSyncSnapshot(database);
+		}
+	}
+
+	async function reviewEdit(entry: RejectedEdit) {
+		dialog?.close();
+		const detail = entry.errors
+			.map((error) => String(error.message ?? error.rule ?? 'Could not sync.'))
+			.join(' ');
+		await (window as WorkspaceWindow).irisWorkspaceReviewEdit?.(entry.table, entry.rowID, detail);
 	}
 
 	async function install(candidate: HubConnection, current: () => boolean) {
@@ -220,8 +242,8 @@
 			endpoint = boundEndpoint = opened.hubEndpoint ?? '';
 			syncSnapshot = opened.status;
 			surface.irisWorkspaceBackend = {
-				load: (table?: string, view?: string, offset?: number) =>
-					workspace.load(table, view, offset),
+				load: (table?: string, view?: string, offset?: number, minimumRows?: number) =>
+					workspace.load(table, view, offset, minimumRows),
 				write: workspace.write.bind(workspace),
 				runAction: workspace.runAction.bind(workspace),
 				trash: workspace.trash.bind(workspace),
@@ -285,6 +307,7 @@
 			delete surface.irisWorkspaceBackend;
 			delete surface.irisWorkspaceRefresh;
 			delete surface.irisWorkspaceConnectionChanged;
+			delete surface.irisWorkspaceReviewEdit;
 		};
 	});
 </script>
@@ -308,6 +331,15 @@
 			disabled={busy}
 			onconnect={install}
 		/>{/if}
+	{#if database && rejectionReview}
+		<RejectedEdits
+			core={database}
+			total={rejectionReview.total}
+			snapshot={rejectionReview.snapshot}
+			disabled={busy}
+			onreview={reviewEdit}
+		/>
+	{/if}
 	{#if connection}
 		<p role="status">{status}</p>
 		<button class="sign-out" type="button" onclick={signOut} disabled={busy}

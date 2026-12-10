@@ -1,5 +1,3 @@
-const viewPageSize = 80;
-let loadedRowLimit = viewPageSize;
 function layoutForCurrentView() {
 	return {
 		widths: Object.fromEntries(columns.map((col) => [col.id, col.width])),
@@ -401,7 +399,6 @@ function applyViewQuery(rebuild) {
 	delete view.sort;
 	delete view.typedFilter;
 	delete view.sortOrder;
-	loadedRowLimit = viewPageSize;
 	clearSelection();
 	toolbar();
 	database();
