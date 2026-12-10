@@ -17,7 +17,8 @@ The project title is Iris and the slug is `iris`.
   Workspace and view preferences use the cataloged Soma `iris_preferences` table.
   Read and write them through the replica and the core write session so they
   sync and join the same undo history as record edits. Query filters belong in
-  the saved view definition so the core applies them before pagination.
+  the saved view definition so the core applies them before pagination. Complete
+  filter edits apply automatically through the revisioned write session.
   The `button:copy-id` view layout entry is a Copy ID button column that uses the browser clipboard.
   Browser key-value storage is read only to import legacy preferences.
   SQLite runs in a dedicated Worker

@@ -2586,9 +2586,6 @@ button,
 .sort-actions {
 	gap: 1px;
 }
-[data-view-edit='sort-up'] .ico {
-	transform: rotate(180deg);
-}
 #query-picker {
 	position: fixed;
 	inset: auto;

@@ -526,7 +526,7 @@ export class CutoutWorkspace {
 				definition,
 				...(current ? { id: current.id, expectedUpdatedAt: revision } : {})
 			});
-			return saved.id;
+			return { id: saved.id, revision: saved.updated_at };
 		});
 	}
 

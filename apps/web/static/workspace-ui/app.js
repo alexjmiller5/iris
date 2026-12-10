@@ -964,7 +964,7 @@ async function offerColumnDescriptionRepair(id, anchor) {
 		'afterend',
 		'<form id="column-description-repair"><label>Column description' +
 			'<textarea name="description" required rows="2"></textarea></label>' +
-			'<button type="submit" class="new-button">Save and retry</button>' +
+			'<button type="submit" class="new-button">Retry change</button>' +
 			'<p role="alert" class="catalog-error" hidden></p></form>'
 	);
 	const form = $('#column-description-repair');

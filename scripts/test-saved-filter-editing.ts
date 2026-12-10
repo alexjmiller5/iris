@@ -30,7 +30,8 @@ hub.db.db.exec(`
 		('iris_preferences.scope','iris_preferences','scope','text'),
 		('iris_preferences.value','iris_preferences','value','json');
 	INSERT INTO iris_preferences(id,key,scope,value) VALUES
-		('layout-fixture','iris.workspace.layout.widgets.fixture-filter','table:widgets','{"copyIdAfter":"done","wrapped":["name"]}');
+		('layout-fixture','iris.workspace.layout.widgets.fixture-filter','table:widgets','{"copyIdAfter":"done","wrapped":["name"]}'),
+		('query-fixture','iris.workspace.query.widgets.fixture-filter','table:widgets','{"sorts":[{"field":"name","direction":"asc"},{"field":"due","direction":"desc"}]}');
 `);
 const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
 try {
@@ -119,6 +120,7 @@ try {
 	await expect(editor.getByRole('button', { name: 'Property: Status' })).toBeVisible();
 	await editor.getByRole('button', { name: 'Add filter', exact: true }).click();
 	await editor.getByRole('button', { name: 'Due date', exact: true }).click();
+	await expect(second).toBeVisible();
 	await editor.getByRole('button', { name: 'Condition: Is', exact: true }).last().click();
 	await page.getByRole('option', { name: 'On or before', exact: true }).click();
 	await editor.getByRole('button', { name: 'Date: Specific date' }).click();
@@ -129,7 +131,7 @@ try {
 	await page.getByRole('option', { name: 'On or before', exact: true }).click();
 	await editor.getByRole('button', { name: 'Date: Specific date' }).click({ timeout: 3000 });
 	await page.getByRole('option', { name: 'Today', exact: true }).click();
-	await editor.getByRole('button', { name: 'Save filters' }).click();
+	await expect(editor.getByRole('button', { name: 'Save filters' })).toHaveCount(0);
 	await expect(second).toHaveCount(0);
 	await expect(page.locator('[data-record="fixture-record"]')).toBeVisible();
 	await expect(page.locator('[data-record="legacy-record"]')).toHaveCount(0);
@@ -143,11 +145,14 @@ try {
 		],
 		wrap: ['title']
 	});
+	await expect(editor).toBeVisible();
+	await editor.getByRole('button', { name: 'Close view menu' }).click();
 	const filterPills = page.locator('#filterbar [data-action="filter"]');
 	await expect(filterPills).toHaveCount(2);
 	const hidePills = page.getByRole('button', { name: 'Hide filter pills' });
 	await hidePills.click({ timeout: 4000 });
 	await expect(filterPills.first()).toBeHidden();
+	await expect(page.locator('#filterbar [data-action="sort"]')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Filter', exact: true })).toHaveClass(/\bon\b/);
 	await expect(second).toHaveCount(0);
 	await expect.poll(() => hub.db.db.query(`SELECT json_extract(value,'$.filterPillsHidden') AS hidden
@@ -159,6 +164,22 @@ try {
 	await expect(filterPills.first()).toBeHidden();
 	await page.getByRole('button', { name: 'Show filter pills' }).click();
 	await expect(filterPills.first()).toBeVisible();
+	await page.getByRole('button', { name: 'Sort', exact: true }).click();
+	const sorts = page.getByRole('dialog', { name: 'Sorts', exact: true });
+	await expect(sorts.getByRole('button', { name: /Move sort/ })).toHaveCount(0);
+	const sortGrips = sorts.getByRole('button', { name: /^Reorder / });
+	const order = () => sortGrips.evaluateAll((grips) => grips.map((grip) => grip.getAttribute('aria-label')));
+	await expect.poll(order).toEqual(['Reorder Title sort', 'Reorder Due date sort']);
+	const firstSort = (await sortGrips.first().boundingBox())!;
+	const lastSort = (await sortGrips.last().boundingBox())!;
+	await page.mouse.move(firstSort.x + firstSort.width / 2, firstSort.y + firstSort.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(lastSort.x + lastSort.width / 2, lastSort.y + lastSort.height / 2, { steps: 6 });
+	await page.mouse.up();
+	await expect.poll(order).toEqual(['Reorder Due date sort', 'Reorder Title sort']);
+	await sortGrips.first().press('ArrowDown');
+	await expect.poll(order).toEqual(['Reorder Title sort', 'Reorder Due date sort']);
+	await sorts.getByRole('button', { name: 'Close view menu' }).click();
 	await row.hover();
 	await row.getByRole('checkbox', { name: 'Select Fixture record' }).check();
 	const matchingRows = page.locator('[data-record]').filter({

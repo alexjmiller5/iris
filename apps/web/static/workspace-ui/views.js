@@ -56,6 +56,7 @@ function selectMarkup(values, selected, empty = 'None') {
 	);
 }
 let editedQuery;
+let filterEditor;
 let advancedFilters = false;
 let advancedSorts = false;
 let viewMenuAnchor = null;
@@ -290,9 +291,11 @@ function renderViewEditor() {
 				'<div class="query-sort" data-sort-row="' +
 				index +
 				'">' +
-				'<span class="query-sort-grip" aria-hidden="true">' +
+				'<button type="button" class="query-sort-grip" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Reorder ' +
+				esc(queryField(sort.field)?.col.label ?? sort.field) +
+				' sort">' +
 				icon('grip') +
-				'</span><div class="query-criteria">' +
+				'</button><div class="query-criteria">' +
 				queryPicker(
 					'Property',
 					'data-sort-control="field" ' + attr,
@@ -316,13 +319,6 @@ function renderViewEditor() {
 						)
 					: '') +
 				'</div><div class="sort-actions">' +
-				viewEditButton('sort-up', 'Move sort earlier', attr + (!index ? ' disabled' : ''), 'down') +
-				viewEditButton(
-					'sort-down',
-					'Move sort later',
-					attr + (index === query.sorts.length - 1 ? ' disabled' : ''),
-					'down'
-				) +
 				viewEditButton('remove-sort', 'Remove sort', attr, 'close') +
 				'</div></div>'
 			);
@@ -401,18 +397,33 @@ function sortByColumn(field, direction) {
 	columnButton(field)?.focus({ preventScroll: true });
 }
 function openViewOptions(section, button, field) {
+	if (filterEditor?.saving) return;
 	closeMenu();
-	editedQuery = structuredClone(getViewQuery(currentView()));
+	const view = currentView();
+	editedQuery = structuredClone(getViewQuery(view));
 	const { filter } = editedQuery;
-	const earlier = currentView()?.queryDefinition?.filter;
+	const earlier = view?.queryDefinition?.filter;
+	filterEditor =
+		section === 'filter' && !viewCreationError
+			? {
+					table: activeTableId,
+					id: view?.id,
+					revision: view?.revision,
+					legacy: earlier ? view.queryDefinition : null,
+					applied: JSON.stringify(savedFilterDraft(filter)),
+					pending: null,
+					timer: null,
+					saving: false
+				}
+			: null;
 	const hasEarlier = section === 'filter' && Boolean(earlier?.rules?.length);
 	if (hasEarlier) {
 		const legacy = structuredClone(earlier);
 		filter.rules.push(...(legacy.join === 'or' ? [legacy] : legacy.rules));
 	}
 	$('#view-filter-import-note').hidden = !hasEarlier;
-	$('#view-filter-error').hidden = true;
-	$('[data-view-edit="save-filters"]').disabled = Boolean(viewCreationError);
+	$('#view-filter-error').textContent = section === 'filter' ? viewCreationError : '';
+	$('#view-filter-error').hidden = !$('#view-filter-error').textContent;
 	let fieldIndex = -1;
 	if (field) {
 		fieldIndex = filter.rules.findIndex((rule) => rule.field === field);
@@ -453,6 +464,7 @@ function openViewOptions(section, button, field) {
 	if (fieldControl) fieldControl.focus({ preventScroll: true });
 	else if (first?.getClientRects().length) first.focus({ preventScroll: true });
 	else $('#view-menu-title').focus({ preventScroll: true });
+	if (hasEarlier) queueFilterEdits();
 }
 function addressRule(path) {
 	const indexes = path ? path.split('.').map(Number) : [];
@@ -473,38 +485,76 @@ function applyViewQuery(rebuild, section = viewMenuSection) {
 		clearSelection();
 		toolbar();
 		database();
+	} else {
+		queueFilterEdits(!rebuild);
 	}
 	if (rebuild) renderViewEditor();
 	else if ($('#view-options').open) renderViewSQL();
 }
-async function saveFilters(button) {
-	const view = currentView();
-	const table = activeTableId;
-	const error = $('#view-filter-error');
-	error.hidden = true;
-	button.disabled = true;
-	pendingWrites++;
-	let id;
+function filterEditError(error) {
+	const message = error?.violations?.[0]?.message || error?.message || String(error);
+	if ($('#view-options').open && viewMenuSection === 'filter') {
+		const alert = $('#view-filter-error');
+		alert.textContent = message;
+		alert.hidden = false;
+	} else showWriteError(message);
+}
+function queueFilterEdits(typing = false) {
+	const editor = filterEditor;
+	if (!editor) return;
+	clearTimeout(editor.timer);
+	editor.pending = null;
 	try {
 		const draft = savedFilterDraft(editedQuery.filter);
-		id = await backend.saveViewFilters(table, view?.id, view?.revision, draft);
-		if (view.queryDefinition?.filter) {
-			const preference = { sorts: view.queryDefinition.sorts ?? [] };
-			await writePreference(viewQueryPreference(table, view), preference, table);
+		editor.pending = { draft, key: JSON.stringify(draft) };
+	} catch (error) {
+		filterEditError(error);
+		return;
+	}
+	if (typing) editor.timer = setTimeout(() => void applyFilterEdits(editor), 180);
+	else void applyFilterEdits(editor);
+}
+async function applyFilterEdits(editor) {
+	if (!editor) return;
+	clearTimeout(editor.timer);
+	if (editor.saving || !editor.pending) return;
+	editor.saving = true;
+	pendingWrites++;
+	const previousId = editor.id;
+	let changed = false;
+	try {
+		while (editor.pending) {
+			const { draft, key } = editor.pending;
+			editor.pending = null;
+			if (key === editor.applied) continue;
+			const result = await backend.saveViewFilters(editor.table, editor.id, editor.revision, draft);
+			editor.id = result.id;
+			editor.revision = result.revision;
+			editor.applied = key;
+			changed = true;
+			$('#view-filter-error').hidden = true;
+			if (editor.legacy) {
+				const view = { id: previousId, name: currentView()?.name };
+				const preference = { sorts: editor.legacy.sorts ?? [] };
+				await writePreference(viewQueryPreference(editor.table, view), preference, editor.table);
+				editor.legacy = null;
+				$('#view-filter-import-note').hidden = true;
+			}
 		}
 	} catch (failure) {
-		error.textContent = failure?.violations?.[0]?.message || failure?.message || String(failure);
-		error.hidden = false;
+		editor.pending = null;
+		filterEditError(failure);
 	} finally {
 		pendingWrites--;
-		button.disabled = false;
 	}
-	if (!id) return;
-	$('#view-options').close();
-	clearSelection();
-	deferredRefresh = false;
-	await openLocalTable(table, id, { refresh: true });
-	announce('Filters saved to Soma');
+	if (changed && activeTableId === editor.table && currentView()?.id === previousId) {
+		clearSelection();
+		deferredRefresh = false;
+		await openLocalTable(editor.table, editor.id, { refresh: true, allowFilterDialog: true });
+	}
+	editor.saving = false;
+	if (editor.pending) void applyFilterEdits(editor);
+	else flushDeferredRefresh();
 }
 function closeSortProperties(returnFocus = false) {
 	const picker = $('#sort-property-picker');
@@ -688,6 +738,7 @@ function installViewOptions() {
 			closeSortProperties();
 	});
 	dialog.addEventListener('close', () => {
+		void applyFilterEdits(filterEditor);
 		closePicker();
 		closeSortProperties();
 		cancelSortDrag();
@@ -751,10 +802,6 @@ function installViewOptions() {
 		const button = event.target.closest('[data-view-edit]');
 		if (!button) return;
 		const action = button.dataset.viewEdit;
-		if (action === 'save-filters') {
-			void saveFilters(button);
-			return;
-		}
 		if (action === 'choose-sort') {
 			toggleSortProperties(button);
 			return;
@@ -785,22 +832,11 @@ function installViewOptions() {
 			const { node, parent, index } = addressRule(button.dataset.path);
 			if (action === 'remove-rule') parent.rules.splice(index, 1);
 			else node.rules.push(action === 'add-group' ? group() : condition('', ''));
-		} else {
-			const index = Number(button.dataset.index);
-			const sorts = editedQuery.sorts;
-			if (action === 'remove-sort') sorts.splice(index, 1);
-			else {
-				const to = index + (action === 'sort-up' ? -1 : 1);
-				if (to >= 0 && to < sorts.length) sorts.splice(to, 0, ...sorts.splice(index, 1));
-			}
-		}
+		} else if (action === 'remove-sort') {
+			editedQuery.sorts.splice(Number(button.dataset.index), 1);
+		} else return;
 		applyViewQuery(true);
-		if (action === 'sort-up' || action === 'sort-down') {
-			const index = Number(button.dataset.index) + (action === 'sort-up' ? -1 : 1);
-			dialog
-				.querySelector('[data-sort-control="field"][data-index="' + index + '"]')
-				?.focus({ preventScroll: true });
-		} else if (action === 'add-rule' || action === 'add-group') {
+		if (action === 'add-rule' || action === 'add-group') {
 			const { node } = addressRule(button.dataset.path);
 			const path = (button.dataset.path ? button.dataset.path + '.' : '') + (node.rules.length - 1);
 			dialog
@@ -809,6 +845,22 @@ function installViewOptions() {
 		}
 	});
 	const sortList = $('#view-sort-rules');
+	function moveSort(index, target) {
+		const sorts = editedQuery.sorts;
+		if (target === index || target < 0 || target >= sorts.length) return;
+		sorts.splice(target, 0, ...sorts.splice(index, 1));
+		applyViewQuery(true);
+		sortList
+			.querySelector('[data-sort-row="' + target + '"] .query-sort-grip')
+			?.focus({ preventScroll: true });
+	}
+	sortList.addEventListener('keydown', (event) => {
+		const grip = event.target.closest('.query-sort-grip');
+		if (!grip || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+		event.preventDefault();
+		const index = Number(grip.closest('[data-sort-row]').dataset.sortRow);
+		moveSort(index, index + (event.key === 'ArrowUp' ? -1 : 1));
+	});
 	function cancelSortDrag() {
 		if (!draggedSort) return;
 		const { grip, pointer, row, items } = draggedSort;
@@ -872,12 +924,7 @@ function installViewOptions() {
 		if (!draggedSort || event.pointerId !== draggedSort.pointer) return;
 		const { index, target } = draggedSort;
 		cancelSortDrag();
-		if (index === target) return;
-		editedQuery.sorts.splice(target, 0, ...editedQuery.sorts.splice(index, 1));
-		applyViewQuery(true);
-		dialog
-			.querySelector('[data-sort-control="field"][data-index="' + target + '"]')
-			?.focus({ preventScroll: true });
+		moveSort(index, target);
 	});
 	for (const type of ['pointercancel', 'lostpointercapture']) {
 		sortList.addEventListener(type, (event) => {

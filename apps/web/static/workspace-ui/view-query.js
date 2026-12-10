@@ -88,8 +88,7 @@ function savedFilterDraft(root) {
 			return [[filter]];
 		}
 		const spec = queryField(node.field);
-		if (!spec?.col.source || !validCondition(node, spec))
-			throw new Error('Complete each filter condition or remove it before saving.');
+		if (!spec?.col.source || !validCondition(node, spec)) return [];
 		const filter = { column: spec.col.source, op: node.op === 'present' ? 'not_empty' : node.op };
 		if (node.relative) filter.relative = node.relative;
 		else if (!Object.hasOwn(emptyRules, node.op)) {
