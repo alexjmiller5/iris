@@ -18,13 +18,15 @@ if (!source)
     "Usage: bun scripts/test-source-navigation.ts <soma-checkout>",
   );
 const { server, db, auth } = await regressionHub(source, origin);
-const sourceID = "11111111222233334444555555555555";
-const sourceURL = `https://app.notion.com/p/Related-${sourceID}`;
-const body = `# Source document\n\n[Related record](${sourceURL})\n\n[Unmapped record](https://app.notion.com/p/Absent-aaaaaaaa222233334444555555555555)\n`;
+const body = `# Source document
+
+[Related record](widgets/second-record)
+
+[Unmapped record](widgets/missing)
+`;
 for (const ddl of [
   "ALTER TABLE widgets ADD COLUMN parent TEXT",
   "ALTER TABLE widgets ADD COLUMN output TEXT",
-  "CREATE TABLE provenance (id TEXT PRIMARY KEY,from_kind TEXT,from_ref TEXT,to_kind TEXT,to_ref TEXT,rel TEXT,field TEXT,created_at TEXT,updated_at TEXT,deleted_at TEXT,hub_at TEXT)",
 ]) {
   db.db.exec(ddl);
   db.db
@@ -35,28 +37,10 @@ db.db
   .query("UPDATE widgets SET body=?,parent=? WHERE id=?")
   .run(body, "legacy-record", "fixture-record");
 db.db
-  .query("INSERT INTO catalog_tables(id,kind,display) VALUES (?,?,?)")
-  .run("provenance", "system", "id");
-db.db
   .query(
     "INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table) VALUES (?,?,?,?,?,?,?)",
   )
   .run("widgets.parent", "widgets", "parent", "Parent", 5, "ref", "widgets");
-db.db
-  .query(
-    "INSERT INTO provenance(id,from_kind,from_ref,to_kind,to_ref,rel,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
-  )
-  .run(
-    "fixture-source",
-    "notion",
-    sourceID,
-    "widgets",
-    "second-record",
-    "imported_from",
-    "2026-01-01T00:00:00.000Z",
-    "2026-01-01T00:00:00.000Z",
-  );
-
 db.db
   .query(
     "INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES (?,?,?,?,?,?)",

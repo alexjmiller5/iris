@@ -55,33 +55,9 @@ const { server, db, auth } = await regressionHub(source, origin, 0, {
     },
   }),
 });
-const sourceID = "11111111222233334444555555555555";
-const sourceURL = `https://app.notion.com/p/Related-${sourceID}`;
+const sourceURL = "widgets/second-record";
 const body = `# Retained content\n\n![Diagram](/v1/files/raw/diagram.png)\n\n![Retry diagram](/v1/files/raw/missing.png)\n\n![External image](https://expired.invalid/image.png)\n\n[Document](/v1/files/raw/document.txt)\n\n[Related record](${sourceURL})\n`;
 db.db.query("UPDATE widgets SET body=? WHERE id=?").run(body, "fixture-record");
-const ddl =
-  "CREATE TABLE provenance (id TEXT PRIMARY KEY,from_kind TEXT,from_ref TEXT,to_kind TEXT,to_ref TEXT,rel TEXT,field TEXT,created_at TEXT,updated_at TEXT,deleted_at TEXT,hub_at TEXT)";
-db.db.exec(ddl);
-db.db
-  .query("INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)")
-  .run(new Date().toISOString(), ddl);
-db.db
-  .query("INSERT INTO catalog_tables(id,kind,display) VALUES (?,?,?)")
-  .run("provenance", "system", "id");
-db.db
-  .query(
-    "INSERT INTO provenance(id,from_kind,from_ref,to_kind,to_ref,rel,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)",
-  )
-  .run(
-    "fixture-source",
-    "notion",
-    sourceID,
-    "widgets",
-    "second-record",
-    "imported_from",
-    new Date().toISOString(),
-    new Date().toISOString(),
-  );
 const cdp = await sourceNavigationCDP(url);
 const { command, evaluate, until, click, fill, navigate } = cdp;
 const externalRequests: string[] = [],
@@ -197,9 +173,6 @@ try {
     "PASS: closing/switching records aborts held original download before server reply",
   );
   await click(link("Related record"));
-  expect(
-    await evaluate(`(${link("Open original link")}).getAttribute('href')`),
-  ).toBe(sourceURL);
   await click(button("Open in workspace"));
   await until(`!!(${named("h2,h3", "Second record", editor)})`);
   await click(button("Close record", editor));
