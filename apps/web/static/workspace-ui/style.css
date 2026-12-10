@@ -273,6 +273,19 @@ svg {
 	align-items: center;
 	padding: 8px 0;
 }
+#filter-pills {
+	display: flex;
+	gap: inherit;
+	min-width: 0;
+}
+#toolbar .filter-pills-toggle {
+	width: 20px;
+	margin-left: -4px;
+}
+.filter-pills-toggle .ico {
+	width: 13px;
+	height: 13px;
+}
 .chip {
 	border: 1px solid light-dark(#d3e7fb, #47647d);
 	color: light-dark(#1a71bd, #9ac8f6);
@@ -1338,10 +1351,6 @@ button,
 	align-self: flex-start;
 	margin-top: 4px;
 }
-.wrapped-column .title-cell .title-cell-open {
-	align-self: flex-start;
-	margin-top: 7.5px;
-}
 .wrapped-column .cell-text {
 	min-width: 0;
 }
@@ -1369,10 +1378,6 @@ button,
 		min-width: 0;
 		white-space: normal;
 		overflow-wrap: anywhere;
-	}
-	#database .fill-text .title-cell-open {
-		align-self: flex-start;
-		margin-top: 7.5px;
 	}
 }
 

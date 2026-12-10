@@ -277,6 +277,9 @@ function heading() {
 		'<span class="big-icon">' + icon('table') + '</span><h1>' + esc(title) + '</h1>';
 }
 function toolbar() {
+	const view = currentView();
+	const savedFilters = savedFilterLabels(view);
+	const hasFilters = savedFilters.length > 0;
 	const scrollLeft = $('#toolbar .tabs')?.scrollLeft ?? 0;
 	$('#toolbar').innerHTML =
 		'<div class="tabs" role="tablist" aria-label="Database views">' +
@@ -310,6 +313,15 @@ function toolbar() {
 		) +
 		'</div><div class="tools">' +
 		glyph('filter', 'Filter', 'filter', 'tool') +
+		(hasFilters
+			? action(
+					'toggle-filter-pills',
+					'',
+					'',
+					'tool filter-pills-toggle',
+					'aria-controls="filter-pills"'
+				)
+			: '') +
 		glyph('sort', 'Sort', 'sort', 'tool') +
 		'<div class="table-search' +
 		(searchOpen ? ' open-search' : '') +
@@ -341,13 +353,10 @@ function toolbar() {
 	const tabs = $('#toolbar .tabs');
 	tabs.scrollLeft = scrollLeft;
 	loadCustomViewIcons(tabs, backend.loadTablerIconSet);
-	const definition = getViewQuery(currentView());
-	const savedFilters = savedFilterLabels(currentView());
-	const hasFilters = savedFilters.length > 0;
+	const definition = getViewQuery(view);
 	const sorts = definition.sorts
 		.filter((sort) => compileSort(sort))
 		.map((sort) => queryField(sort.field).col.label);
-	$('#filterbar').hidden = !hasFilters && !sorts.length;
 	const viewChip = (section, label) =>
 		action(
 			section,
@@ -364,10 +373,27 @@ function toolbar() {
 				'"'
 		);
 	$('#filterbar').innerHTML =
+		'<div id="filter-pills">' +
 		savedFilters.map((label) => viewChip('filter', label)).join('') +
+		'</div>' +
 		(sorts.length ? viewChip('sort', sorts.length === 1 ? sorts[0] : sorts.length + ' sorts') : '');
 	$('#toolbar [data-action=filter]')?.classList.toggle('on', hasFilters);
 	$('#toolbar [data-action=sort]')?.classList.toggle('on', Boolean(sorts.length));
+	updateFilterPills();
+}
+function updateFilterPills() {
+	const bar = $('#filterbar');
+	const pills = $('#filter-pills');
+	const toggle = $('#toolbar [data-action=toggle-filter-pills]');
+	const expanded = !currentView()?.layout?.filterPillsHidden;
+	pills.hidden = !toggle || !expanded;
+	bar.hidden = pills.hidden && !bar.querySelector('[data-action=sort]');
+	if (!toggle) return;
+	const label = expanded ? 'Hide filter pills' : 'Show filter pills';
+	toggle.setAttribute('aria-label', label);
+	toggle.setAttribute('aria-expanded', String(expanded));
+	toggle.title = label;
+	toggle.innerHTML = icon(expanded ? 'up' : 'down');
 }
 function visibleRows() {
 	const view = currentView();
@@ -748,12 +774,12 @@ function database() {
 										'" aria-haspopup="dialog" aria-controls="menu" aria-expanded="' +
 										($('#menu').dataset.column === col.id) +
 										'"'
-								) +
-								'<span class="resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize ' +
-								esc(col.label) +
-								' column" title="Drag to resize. Double-click to fit." data-resize="' +
-								esc(col.id) +
-								'"></span>') +
+								)) +
+						'<span class="resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize ' +
+						esc(col.label) +
+						' column" title="Drag to resize. Double-click to fit." data-resize="' +
+						esc(col.id) +
+						'"></span>' +
 						'</th>'
 				)
 				.join('') +
@@ -1813,6 +1839,13 @@ document.addEventListener('click', (event) => {
 			if (moreRows && currentView()?.type !== 'table')
 				void openLocalTable(activeTableId, currentView()?.id ?? current, { append: true });
 			break;
+		case 'toggle-filter-pills': {
+			const view = currentView();
+			view.layout = { ...view.layout, filterPillsHidden: !view.layout?.filterPillsHidden };
+			rememberWorkspaceChange();
+			updateFilterPills();
+			break;
+		}
 		case 'filter':
 			openViewOptions('filter', button);
 			break;
@@ -2065,11 +2098,18 @@ document.addEventListener('keydown', (event) => {
 	}
 	if (el.dataset.resize && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
 		event.preventDefault();
-		const col = columns.find((item) => item.id === el.dataset.resize);
+		const col = resizableColumn(el.dataset.resize);
+		if (!col) return;
 		width(col, col.width + (event.key === 'ArrowRight' ? 12 : -12));
 		rememberWorkspaceChange();
 	}
 });
+function resizableColumn(id) {
+	return (
+		columns.find((column) => column.id === id) ??
+		currentView()?.actionColumns?.find((column) => column.id === id)
+	);
+}
 function width(col, value) {
 	col.width = Math.min(620, Math.max(42, Math.round(value)));
 	const column = $('#database col[data-col="' + CSS.escape(col.id) + '"]');
@@ -2098,7 +2138,7 @@ function fitColumn(col) {
 document.addEventListener('dblclick', (event) => {
 	const control = event.target.closest('[data-resize]');
 	if (!control) return;
-	const col = columns.find((item) => item.id === control.dataset.resize);
+	const col = resizableColumn(control.dataset.resize);
 	if (col) {
 		event.preventDefault();
 		closeMenu();
@@ -2108,8 +2148,9 @@ document.addEventListener('dblclick', (event) => {
 document.addEventListener('pointerdown', (event) => {
 	const handle = event.target.closest('[data-resize]');
 	if (!handle || event.button !== 0) return;
+	const col = resizableColumn(handle.dataset.resize);
+	if (!col) return;
 	event.preventDefault();
-	const col = columns.find((item) => item.id === handle.dataset.resize);
 	resizing = { col, start: event.clientX, width: col.width };
 	handle.setPointerCapture(event.pointerId);
 	handle.classList.add('dragging');
@@ -2125,6 +2166,7 @@ function endResize(event) {
 	$('.resize.dragging')?.classList.remove('dragging');
 	document.body.style.cursor = '';
 	rememberWorkspaceChange();
+	flushDeferredRefresh();
 }
 document.addEventListener('pointerup', endResize);
 document.addEventListener('pointercancel', endResize);

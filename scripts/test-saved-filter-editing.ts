@@ -83,6 +83,25 @@ try {
 	expect(await row.locator('td[data-col]').evaluateAll((cells) =>
 		cells.slice(0, 3).map((cell) => cell.getAttribute('data-col'))
 	)).toEqual(['action:done', 'button:copy-id', 'name']);
+	const titleBox = row.locator('td[data-col="name"] .title-cell');
+	const titleTextButton = titleBox.getByRole('button', { name: 'Title for Fixture record' });
+	const openButton = titleBox.getByRole('button', { name: 'Open Fixture record' });
+	const titleAvailable = (await titleBox.boundingBox())!.width;
+	expect((await titleTextButton.boundingBox())!.width).toBeGreaterThanOrEqual(titleAvailable - 1);
+	await row.locator('td[data-col="status"]').hover();
+	await expect(openButton).toHaveCSS('opacity', '1');
+	expect((await titleTextButton.boundingBox())!.width).toBeGreaterThanOrEqual(titleAvailable - 1);
+	const doneHeader = page.locator('th[data-col="action:done"]');
+	const resizeDone = page.getByRole('separator', { name: 'Resize Done column' });
+	await expect(resizeDone).toBeVisible({ timeout: 4000 });
+	const initialDoneWidth = (await doneHeader.boundingBox())!.width;
+	const edge = (await resizeDone.boundingBox())!;
+	await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(edge.x + edge.width / 2 + 42, edge.y + edge.height / 2, { steps: 4 });
+	await page.mouse.up();
+	await expect.poll(async () => (await doneHeader.boundingBox())!.width).toBeGreaterThan(initialDoneWidth + 35);
+	const resizedDoneWidth = (await doneHeader.boundingBox())!.width;
 	await copy.click();
 	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('fixture-record');
 	await page.getByRole('button', { name: 'Body column', exact: true }).click();
@@ -124,9 +143,22 @@ try {
 		],
 		wrap: ['title']
 	});
+	const filterPills = page.locator('#filterbar [data-action="filter"]');
+	await expect(filterPills).toHaveCount(2);
+	const hidePills = page.getByRole('button', { name: 'Hide filter pills' });
+	await hidePills.click({ timeout: 4000 });
+	await expect(filterPills.first()).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Filter', exact: true })).toHaveClass(/\bon\b/);
+	await expect(second).toHaveCount(0);
+	await expect.poll(() => hub.db.db.query(`SELECT json_extract(value,'$.filterPillsHidden') AS hidden
+		FROM iris_preferences WHERE id='layout-fixture'`).get()).toMatchObject({ hidden: 1 });
 	await page.reload();
 	await expect(page.locator('[data-record="fixture-record"]')).toBeVisible();
 	await expect(second).toHaveCount(0);
+	await expect.poll(async () => (await doneHeader.boundingBox())!.width).toBe(resizedDoneWidth);
+	await expect(filterPills.first()).toBeHidden();
+	await page.getByRole('button', { name: 'Show filter pills' }).click();
+	await expect(filterPills.first()).toBeVisible();
 	await row.hover();
 	await row.getByRole('checkbox', { name: 'Select Fixture record' }).check();
 	const matchingRows = page.locator('[data-record]').filter({

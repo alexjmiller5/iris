@@ -1,7 +1,10 @@
 function layoutForCurrentView() {
+	const view = currentView();
+	const allColumns = gridColumns(true);
 	return {
-		widths: Object.fromEntries(columns.map((col) => [col.id, col.width])),
-		order: gridColumns(true).map((col) => col.id),
+		...(view?.layout?.filterPillsHidden ? { filterPillsHidden: true } : {}),
+		widths: Object.fromEntries(allColumns.map((col) => [col.id, col.width])),
+		order: allColumns.map((col) => col.id),
 		hidden: [...hiddenColumns],
 		wrapped: [...wrappedColumns]
 	};
@@ -18,20 +21,19 @@ function applyViewLayout(view) {
 		view.layout = { ...layout, order: fields };
 	}
 	if (view?.type === 'table' && fields.includes(copyIdColumn.id)) columns.push(copyIdColumn);
-	const defaults = new Map(
-		[...catalogColumns, copyIdColumn].map((col, index) => [col.id, { col, index }])
-	);
+	const defaults = new Map([...catalogColumns, copyIdColumn].map((col, index) => [col.id, index]));
 	const order = new Map(fields.map((id, index) => [id, index]));
-	columns = columns.map((col) => ({
-		...col,
-		width: Number.isFinite(layout?.widths?.[col.id])
+	const widthFor = (col) =>
+		Number.isFinite(layout?.widths?.[col.id])
 			? Math.min(620, Math.max(42, layout.widths[col.id]))
-			: (defaults.get(col.id)?.col.width ?? 145)
-	}));
+			: col.width;
+	columns = columns.map((col) => ({ ...col, width: widthFor(col) }));
+	if (view?.actionColumns)
+		view.actionColumns = view.actionColumns.map((col) => ({ ...col, width: widthFor(col) }));
 	columns.sort(
 		(a, b) =>
-			(order.get(a.id) ?? order.size + (defaults.get(a.id)?.index ?? 999)) -
-			(order.get(b.id) ?? order.size + (defaults.get(b.id)?.index ?? 999))
+			(order.get(a.id) ?? order.size + (defaults.get(a.id) ?? 999)) -
+			(order.get(b.id) ?? order.size + (defaults.get(b.id) ?? 999))
 	);
 	hiddenColumns = new Set(layout?.hidden ?? []);
 	wrappedColumns = new Set(layout?.wrapped ?? []);

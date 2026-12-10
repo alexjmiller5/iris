@@ -1,4 +1,5 @@
 .title-cell {
+	position: relative;
 	display: flex;
 	align-items: center;
 	container-type: inline-size;
@@ -21,25 +22,30 @@
 	text-overflow: ellipsis;
 }
 .title-cell .title-cell-open {
+	position: absolute;
+	inset-block-start: 7.5px;
+	inset-inline-end: 5px;
+	z-index: 1;
 	display: inline-flex;
 	align-items: center;
-	flex: none;
 	gap: 4px;
 	height: 20px;
-	margin-right: 5px;
 	padding: 0 4px;
 	border-radius: 4px;
 	font-size: 11px;
 	font-weight: 600;
 	opacity: 0;
+	pointer-events: none;
+	background: light-dark(#f7f7f5, #282828);
 	color: var(--muted);
 }
-.title-cell:is(:hover, :focus-within) .title-cell-open,
-.title-cell .title-cell-open:focus-visible {
+#database tr[data-record]:hover .title-cell:not(:has(.cell-input)) .title-cell-open,
+.title-cell:not(:has(.cell-input)):focus-within .title-cell-open {
 	opacity: 1;
+	pointer-events: auto;
 }
 .title-cell .title-cell-open:hover {
-	background: var(--hover);
+	background: light-dark(#eae9e7, #343434);
 	color: inherit;
 }
 .title-cell-open svg {
@@ -47,8 +53,9 @@
 	height: 14px;
 }
 @media (hover: none) {
-	.title-cell .title-cell-open {
+	.title-cell:not(:has(.cell-input)) .title-cell-open {
 		opacity: 1;
+		pointer-events: auto;
 	}
 }
 @container (max-width: 80px) {
@@ -56,7 +63,7 @@
 		padding-inline: 4px;
 	}
 	.title-cell .title-cell-open {
-		margin-right: 2px;
+		inset-inline-end: 2px;
 	}
 }
 .title-cell .cell-input {

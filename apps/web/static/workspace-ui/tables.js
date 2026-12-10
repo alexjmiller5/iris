@@ -222,7 +222,9 @@ function writingOrEditing() {
 	return (
 		pendingWrites > 0 ||
 		preferenceWrites > 0 ||
-		Boolean(inlineEdit || finishInlineRecord || recordTitleDraft || newRecord || stripPointer) ||
+		Boolean(
+			inlineEdit || finishInlineRecord || recordTitleDraft || newRecord || stripPointer || resizing
+		) ||
 		document.activeElement?.matches('.record-title:not([readonly])') ||
 		!$('#menu').hidden ||
 		$('#view-options').open ||
