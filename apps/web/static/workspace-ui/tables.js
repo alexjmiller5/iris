@@ -84,6 +84,7 @@ function writingOrEditing() {
 		!$('#menu').hidden ||
 		$('#view-options').open ||
 		$('#add-property-dialog').open ||
+		$('#add-view-dialog').open ||
 		$('#resource-dialog').open ||
 		workspaceSearch.open
 	);
@@ -128,6 +129,7 @@ function installTable(payload, refreshing) {
 	favorite = favorites.has(activeTableId);
 	title = payload.title || 'Iris workspace';
 	writable = Boolean(activeTableId) && !payload.readOnly;
+	viewCreationError = payload.viewCreationError ?? 'Choose a table.';
 	options = payload.options ?? {};
 	rows = payload.rows ?? [];
 	moreRows = Boolean(payload.more);

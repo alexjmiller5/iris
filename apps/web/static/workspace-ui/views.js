@@ -799,3 +799,94 @@ function installViewOptions() {
 		}
 	});
 }
+
+function viewCreationFields(layout) {
+	const types = layout === 'board' ? ['select'] : ['date', 'datetime', 'date_or_datetime'];
+	return columns.filter((column) => types.includes(column.type));
+}
+
+function openViewCreator(anchor) {
+	const panel = $('#add-view-dialog');
+	if (!activeTableId || viewCreationError || panel.open || writingOrEditing()) return;
+	const form = $('#add-view-form');
+	form.reset();
+	form.elements.layout.querySelector('[value=board]').disabled =
+		!viewCreationFields('board').length;
+	form.elements.layout.querySelector('[value=calendar]').disabled =
+		!viewCreationFields('calendar').length;
+	$('#new-view-field-label').hidden = true;
+	$('#new-view-end-label').hidden = true;
+	$('#add-view-error').hidden = true;
+	showCreationPopover(panel, anchor);
+	form.elements.name.focus({ preventScroll: true });
+}
+
+function installViewCreator() {
+	const panel = $('#add-view-dialog');
+	const form = $('#add-view-form');
+	const fields = form.querySelector('fieldset');
+	const { layout, field, endField, name } = form.elements;
+	function updateEndFields() {
+		$('#new-view-end-label').hidden = layout.value !== 'calendar';
+		const start = columns.find((column) => column.id === field.value);
+		endField.replaceChildren(
+			new Option('None', ''),
+			...viewCreationFields('calendar')
+				.filter((column) => column.id !== start?.id && column.type === start?.type)
+				.map((column) => new Option(column.label, column.id))
+		);
+	}
+	field.addEventListener('change', updateEndFields);
+	layout.addEventListener('change', () => {
+		const label = $('#new-view-field-label');
+		label.hidden = !['board', 'calendar'].includes(layout.value);
+		if (!label.hidden) {
+			const fieldLabel = layout.value === 'board' ? 'Group by' : 'Date property';
+			label.firstElementChild.textContent = fieldLabel;
+			field.setAttribute('aria-label', fieldLabel);
+			field.replaceChildren(
+				...viewCreationFields(layout.value).map((column) => new Option(column.label, column.id))
+			);
+		}
+		updateEndFields();
+	});
+	$('#cancel-add-view').addEventListener('click', () => panel.close());
+	panel.addEventListener('cancel', (event) => {
+		if (fields.disabled) event.preventDefault();
+	});
+	panel.addEventListener('close', () => setTimeout(flushDeferredRefresh, 0));
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		if (fields.disabled || viewCreationError || !activeTableId) return;
+		const table = activeTableId;
+		const error = $('#add-view-error');
+		fields.disabled = true;
+		error.hidden = true;
+		let id;
+		try {
+			id = await backend.createView(table, {
+				name: name.value,
+				kind: layout.value,
+				field: field.value,
+				endField: endField.value
+			});
+		} catch (failure) {
+			error.textContent =
+				failure?.violations?.map((violation) => violation.message).join(' ') ||
+				failure?.message ||
+				String(failure);
+			error.hidden = false;
+		} finally {
+			fields.disabled = false;
+		}
+		if (!id) return;
+		panel.close();
+		deferredRefresh = false;
+		if (await openLocalTable(table, id)) {
+			const tab = $('#toolbar [aria-selected=true]');
+			tab?.focus({ preventScroll: true });
+			tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+			announce('View created');
+		}
+	});
+}

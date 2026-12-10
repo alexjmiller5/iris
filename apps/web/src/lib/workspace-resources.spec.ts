@@ -81,6 +81,89 @@ describe('workspace resources', () => {
 			fields: { description: 'Hours.' }
 		});
 	});
+
+	it('moves a Markdown file reference only after a verified upload and rejects a stale edit', async () => {
+		const revision = '2026-01-01T00:00:00.000Z';
+		const draft = '34'.repeat(16);
+		const request = vi.fn(async (method: string, args?: { view?: { table: string } }) => {
+			switch (method) {
+				case 'snapshot':
+					return {
+						catalog: {
+							tables: [{ id: 'widgets', display: 'title' }],
+							properties: [{ tbl: 'widgets', col: 'files', type: 'multi_ref', ref_table: 'files' }]
+						}
+					};
+				case 'writeability':
+					return { writable: true };
+				case 'listViews':
+					return { views: [], unavailable: null };
+				case 'getViewDefault':
+					return {};
+				case 'mentionLabels':
+					return [];
+				case 'rows':
+					return args?.view?.table === 'files'
+						? [{ id: 'file', title: 'memo.md', updated_at: revision }]
+						: [{ id: 'parent', files: ['file'] }];
+				default:
+					return {};
+			}
+		});
+		const connection = { endpoint: 'https://soma.example', token: 'test-token' };
+		const upload = vi.fn(async (_url, options: RequestInit) => {
+			const file = options.body as File;
+			expect(await file.text()).toBe('# Revised');
+			return Response.json(
+				{
+					key: 'iris-files/' + draft,
+					bytes: file.size,
+					sha256: new Headers(options.headers).get('X-Content-SHA256')
+				},
+				{ status: 201 }
+			);
+		});
+		vi.stubGlobal('fetch', upload);
+		try {
+			const workspace = new CutoutWorkspace(
+				{ request } as unknown as Pick<WorkspaceDatabase, 'request'>,
+				() => connection
+			);
+			await workspace.load('widgets');
+			await expect(
+				workspace.saveMarkdownResource(
+					'widgets',
+					'parent',
+					'files',
+					'file',
+					'2025-01-01T00:00:00.000Z',
+					'# Stale',
+					draft
+				)
+			).rejects.toThrow('The file changed.');
+			expect(upload).not.toHaveBeenCalled();
+			await workspace.saveMarkdownResource(
+				'widgets',
+				'parent',
+				'files',
+				'file',
+				revision,
+				'# Revised',
+				draft
+			);
+			expect(upload).toHaveBeenCalledOnce();
+			expect(request).toHaveBeenCalledWith('write', {
+				table: 'files',
+				patch: { id: 'file', file_key: 'iris-files/' + draft, size: 9 },
+				expectedUpdatedAt: revision
+			});
+			expect(request.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+				upload.mock.invocationCallOrder[0]
+			);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 	it('uploads opaque, checksummed bytes and requires the returned receipt to match', async () => {
 		const id = '11111111111111111111111111111111';
 		const file = new File(['payload'], 'name.html', { type: 'text/html' });

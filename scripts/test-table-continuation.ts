@@ -1,21 +1,39 @@
 import { chromium, expect } from '@playwright/test';
 import { enrollmentHub } from './enrollment-hub';
+import { installCoreSchemas, logDDL } from './workspace-regression-hub';
 
 const origin = process.env.IRIS_TEST_ORIGIN ?? 'https://127.0.0.1:19623';
 const source = process.argv[2];
 if (!source) throw new Error('Provide a Soma checkout for the isolated fixture.');
 const hub = await enrollmentHub(source, origin);
+await installCoreSchemas(hub.db, source, ['saved-views']);
+logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due TEXT');
+logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN appointment TEXT');
+logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN finish TEXT');
+hub.db.db.exec(`INSERT INTO catalog_properties(id,tbl,col,label,sort,type)
+	VALUES ('widgets.due','widgets','due','Due date',5,'date'),
+ ('widgets.appointment','widgets','appointment','Appointment',6,'date_or_datetime'),
+ ('widgets.finish','widgets','finish','Finish date',7,'date');
+ UPDATE widgets SET due='2026-12-11',appointment='2026-12-11' WHERE id='fixture-record'`);
 hub.db.db.exec(`
 	UPDATE catalog_properties SET description='A synthetic property description.' WHERE id='widgets.body';
 	WITH RECURSIVE sample(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM sample WHERE n<1005)
 	INSERT INTO widgets(id,title) SELECT printf('sample-%04d',n),printf('Sample %04d',n) FROM sample;
 `);
-hub.db.db.query(`INSERT INTO catalog_rules(id,scope,tbl,kind,text,sql,enforce)
-	VALUES ('fixture-quantity','table','widgets','invariant',?,?,1)`)
+hub.db.db
+	.query(
+		`INSERT INTO catalog_rules(id,scope,tbl,kind,text,sql,enforce)
+	VALUES ('fixture-quantity','table','widgets','invariant',?,?,1)`
+	)
 	.run('Quantity must be zero or more.', 'SELECT id FROM changed WHERE quantity<0');
 const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
 try {
-	const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, ignoreHTTPSErrors: true, colorScheme: 'dark' });
+	const page = await browser.newPage({
+		viewport: { width: 1280, height: 800 },
+		ignoreHTTPSErrors: true,
+		colorScheme: 'dark'
+	});
+	await page.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
 	await page.goto(origin + '/workspace');
 	await page.getByRole('button', { name: 'Connect to a hub', exact: true }).click();
 	await page.getByLabel('Hub address').fill(hub.server.url.origin);
@@ -23,6 +41,10 @@ try {
 	const approval = page.getByRole('link', { name: 'Open approval page' });
 	await expect(approval).toBeVisible();
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
+	await page
+		.getByRole('complementary', { name: 'Workspace' })
+		.getByRole('button', { name: 'Widgets', exact: true })
+		.click();
 	const rows = page.locator('#database tbody tr[data-record]');
 	const footer = page.locator('#database .footer-new');
 	const count = page.locator('#database .count');
@@ -56,14 +78,19 @@ try {
 	const gold = 'rgb(234, 196, 110)';
 	await expect(unfilled).toHaveCSS('stroke', gold);
 	await favorite.click();
-	const filled = page.getByRole('button', { name: 'Remove from favorites', exact: true }).locator('svg path');
+	const filled = page
+		.getByRole('button', { name: 'Remove from favorites', exact: true })
+		.locator('svg path');
 	await expect(filled).toHaveCSS('stroke', gold);
 	await expect(filled).toHaveCSS('fill', gold);
 	await filled.click();
 	await expect(unfilled).toHaveCSS('fill', 'none');
 	await expect(unfilled).toHaveCSS('stroke', gold);
 
-	await rows.first().getByRole('button', { name: 'Quantity for Fixture record', exact: true }).click();
+	await rows
+		.first()
+		.getByRole('button', { name: 'Quantity for Fixture record', exact: true })
+		.click();
 	const quantity = rows.first().getByRole('spinbutton', { name: 'Quantity', exact: true });
 	await quantity.fill('-1');
 	await quantity.press('Enter');
@@ -74,16 +101,119 @@ try {
 
 	const firstScroll = await approachBottom();
 	await expect(rows).toHaveCount(1000);
-	expect(Math.abs((await main.evaluate((element) => element.scrollTop)) - firstScroll)).toBeLessThan(3);
+	expect(
+		Math.abs((await main.evaluate((element) => element.scrollTop)) - firstScroll)
+	).toBeLessThan(3);
 	await expect(footer).toHaveCount(0);
 	await approachBottom();
 	await expect(rows).toHaveCount(1008);
-	const ids = await rows.evaluateAll((elements) => elements.map((row) => row.getAttribute('data-record')));
+	const ids = await rows.evaluateAll((elements) =>
+		elements.map((row) => row.getAttribute('data-record'))
+	);
 	expect(new Set(ids).size).toBe(1008);
 	await expect(count).toHaveText('Count 1008');
 	await expect(footer).toHaveCount(1);
 	await expect(page.getByRole('button', { name: 'Load more', exact: true })).toHaveCount(0);
-	console.log('500 initial rows, automatic continuation, final footer, scroll position, and tooltip verified.');
+	const fixture = page.locator('#database tr[data-record="fixture-record"]');
+	await fixture.getByRole('button', { name: 'Due date for Fixture record', exact: true }).click();
+	await expect(page.getByRole('switch', { name: 'Include time' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	const appointment = fixture.getByRole('button', {
+		name: 'Appointment for Fixture record',
+		exact: true
+	});
+	await appointment.click();
+	const includeTime = page.getByRole('switch', { name: 'Include time', exact: true });
+	await expect(includeTime).toHaveAttribute('aria-checked', 'false');
+	await includeTime.click();
+	const time = page.getByRole('textbox', { name: 'Start time', exact: true });
+	await time.fill('2:15 PM');
+	await time.press('Enter');
+	await expect
+		.poll(
+			() => hub.db.db.query("SELECT appointment FROM widgets WHERE id='fixture-record'").get(),
+			{ timeout: 20_000 }
+		)
+		.toEqual({ appointment: '2026-12-11T14:15' });
+	await page.keyboard.press('Escape');
+
+	const addView = page.getByRole('button', { name: 'Add a view', exact: true });
+	await expect(addView).toBeEnabled();
+	await expect(page.locator('#top .left')).not.toContainText('Private');
+	await expect(page.locator('#top .left .slash')).toHaveCount(0);
+	await expect(page.locator('#top [data-action="home"]')).toContainText('Widgets');
+
+	const creator = page.getByRole('dialog', { name: 'New view', exact: true });
+	async function openCreator(name: string) {
+		await addView.click();
+		const input = creator.getByLabel('Name', { exact: true });
+		await expect(input).toBeFocused();
+		await input.fill(name);
+	}
+	const layout = creator.getByLabel('Layout', { exact: true });
+	const saveView = creator.getByRole('button', { name: 'Create view', exact: true });
+	await openCreator('Review board');
+	await layout.selectOption('board');
+	await expect(creator.getByLabel('Group by', { exact: true })).toHaveValue('status');
+	await saveView.click();
+	const board = page.getByRole('tab', { name: 'Review board', exact: true });
+	await expect(board).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('#database .board')).toBeVisible();
+	await expect
+		.poll(
+			() =>
+				hub.db.db
+					.query(
+						"SELECT json_extract(definition, '$.presentation.groupColumn') AS field FROM views WHERE tbl='widgets' AND name='Review board'"
+					)
+					.get(),
+			{ timeout: 20_000 }
+		)
+		.toEqual({ field: 'status' });
+
+	await openCreator('review board');
+	await saveView.click();
+	await expect(creator.getByRole('alert')).toContainText('already named');
+	await expect(creator).toBeVisible();
+	await creator.getByLabel('Name', { exact: true }).fill('Schedule');
+	await layout.selectOption('calendar');
+	await creator.getByLabel('Date property', { exact: true }).selectOption('due');
+	await creator.getByLabel('End date property', { exact: true }).selectOption('finish');
+	await saveView.click();
+	const calendar = page.getByRole('tab', { name: 'Schedule', exact: true });
+	await expect(calendar).toHaveAttribute('aria-selected', 'true');
+	await page
+		.locator('#database')
+		.getByRole('button', { name: 'Open Fixture record', exact: true })
+		.click();
+	await page.locator('#peek [data-field="due"]').click();
+	await page.getByRole('switch', { name: 'End date', exact: true }).click();
+	await page.locator('#menu [data-day="2026-12-13"]').click();
+	await expect
+		.poll(() => hub.db.db.query("SELECT due,finish FROM widgets WHERE id='fixture-record'").get(), {
+			timeout: 20_000
+		})
+		.toEqual({ due: '2026-12-11', finish: '2026-12-13' });
+	await page.keyboard.press('Escape');
+	await page.locator('#peek [data-action="close-peek"]').click();
+
+	await openCreator('Gallery view');
+	await layout.selectOption('gallery');
+	await saveView.click();
+	const gallery = page.getByRole('tab', { name: 'Gallery view', exact: true });
+	await expect(gallery).toHaveAttribute('aria-selected', 'true');
+	await openCreator('Review table');
+	await saveView.click();
+	const table = page.getByRole('tab', { name: 'Review table', exact: true });
+	await expect(table).toHaveAttribute('aria-selected', 'true');
+	await page.reload();
+	await expect(table).toHaveAttribute('aria-selected', 'true');
+	await expect(board).toBeVisible();
+	await expect(calendar).toBeVisible();
+	await expect(gallery).toBeVisible();
+	console.log(
+		'Table continuation, favorite, inline validation, clean header, and saved view creation verified.'
+	);
 } finally {
 	await browser.close();
 	hub.server.stop(true);

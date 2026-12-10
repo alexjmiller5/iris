@@ -65,16 +65,7 @@ function installColumnEditor() {
 	window.addEventListener('blur', hideColumnDescription);
 }
 
-function openPropertyCreator(anchor) {
-	if (!activeTableId || !writable || !backend?.addProperty) return;
-	const panel = $('#add-property-dialog');
-	if (panel.open) return;
-	const form = $('#add-property-form');
-	form.reset();
-	$('#new-property-options').hidden = true;
-	$('#add-property-error').hidden = true;
-	closeMenu();
-	hideColumnDescription();
+function showCreationPopover(panel, anchor) {
 	const rect = anchor.getBoundingClientRect();
 	panel.style.maxHeight = '';
 	panel.showModal();
@@ -87,6 +78,19 @@ function openPropertyCreator(anchor) {
 	const panelTop = Math.max(gutter, top);
 	panel.style.top = panelTop + 'px';
 	panel.style.maxHeight = 'calc(100dvh - ' + (panelTop + gutter) + 'px)';
+}
+
+function openPropertyCreator(anchor) {
+	if (!activeTableId || !writable || !backend?.addProperty) return;
+	const panel = $('#add-property-dialog');
+	if (panel.open) return;
+	const form = $('#add-property-form');
+	form.reset();
+	form.elements.type.dispatchEvent(new Event('change'));
+	$('#add-property-error').hidden = true;
+	closeMenu();
+	hideColumnDescription();
+	showCreationPopover(panel, anchor);
 	form.elements.name.focus({ preventScroll: true });
 }
 
@@ -96,12 +100,83 @@ function installPropertyCreator() {
 	const type = form.elements.type;
 	const fields = form.querySelector('fieldset');
 	const error = $('#add-property-error');
+	const trigger = $('#property-type-trigger');
+	const picker = $('#property-type-picker');
+	const search = picker.querySelector('input');
+	const results = $('#property-type-results');
+	$('#property-type-search-icon').innerHTML = icon('search');
+
+	function closeTypes() {
+		picker.hidden = true;
+		trigger.setAttribute('aria-expanded', 'false');
+	}
+	function renderTypes() {
+		const term = search.value.trim().toLowerCase();
+		const matches = Array.from(type.options).filter((option) =>
+			option.textContent.toLowerCase().includes(term)
+		);
+		results.innerHTML = matches.length
+			? matches
+					.map(
+						(option) =>
+							'<button type="button" class="property-type-option" data-type="' +
+							esc(option.value) +
+							'" aria-pressed="' +
+							option.selected +
+							'">' +
+							propIcon({ type: option.value }) +
+							'<span>' +
+							esc(option.textContent) +
+							'</span>' +
+							(option.selected ? icon('check') : '') +
+							'</button>'
+					)
+					.join('')
+			: '<p class="muted">No matching types</p>';
+	}
 	type.addEventListener('change', () => {
+		closeTypes();
+		const label = type.selectedOptions[0].textContent;
+		trigger.setAttribute('aria-label', 'Property type: ' + label);
+		trigger.innerHTML =
+			propIcon({ type: type.value }) + '<span>' + esc(label) + '</span>' + icon('right');
 		$('#new-property-options').hidden = !['select', 'multi_select'].includes(type.value);
+	});
+	trigger.addEventListener('click', () => {
+		if (!picker.hidden) {
+			closeTypes();
+			return;
+		}
+		search.value = '';
+		renderTypes();
+		picker.hidden = false;
+		trigger.setAttribute('aria-expanded', 'true');
+		search.focus({ preventScroll: true });
+	});
+	search.addEventListener('input', renderTypes);
+	search.addEventListener('keydown', (event) => {
+		if (event.key === 'ArrowDown') {
+			event.preventDefault();
+			results.querySelector('button')?.focus();
+		} else if (event.key === 'Enter') {
+			event.preventDefault();
+			results.querySelector('button')?.click();
+		}
+	});
+	results.addEventListener('click', (event) => {
+		const choice = event.target.closest('[data-type]');
+		if (!choice) return;
+		type.value = choice.dataset.type;
+		type.dispatchEvent(new Event('change'));
+		trigger.focus({ preventScroll: true });
 	});
 	$('#cancel-add-property').addEventListener('click', () => panel.close());
 	panel.addEventListener('cancel', (event) => {
-		if (fields.disabled) event.preventDefault();
+		if (!picker.hidden) {
+			event.preventDefault();
+			closeTypes();
+			trigger.focus({ preventScroll: true });
+		} else if (fields.disabled) event.preventDefault();
 	});
 	panel.addEventListener('close', () => setTimeout(flushDeferredRefresh, 0));
 	form.addEventListener('submit', async (event) => {

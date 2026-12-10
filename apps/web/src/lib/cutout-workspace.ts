@@ -8,6 +8,7 @@ import {
 	type RunRowActionArgs,
 	type SavedViewDefinition,
 	type View,
+	type ViewPresentation,
 	type Row
 } from 'iris-core/client';
 import { calendarContext } from './calendar-context';
@@ -49,6 +50,7 @@ type CutoutView = {
 	actionColumns?: ActionColumn[];
 	groupBy?: string;
 	dateField?: string;
+	endDateField?: string;
 };
 type Patch = Row & { id: string };
 type NewProperty = { name: string; description: string; type: string; options?: string };
@@ -60,6 +62,7 @@ const creatableTypes = new Set([
 	'bool',
 	'date',
 	'datetime',
+	'date_or_datetime',
 	'url',
 	'email',
 	'phone',
@@ -185,10 +188,11 @@ export class CutoutWorkspace {
 			};
 		}
 		const id = String(table.id);
-		const [permissions, viewList, defaultView] = await Promise.all([
+		const [permissions, viewList, defaultView, viewPermissions] = await Promise.all([
 			this.database.request('writeability', { table: id }),
 			this.database.request('listViews', { table: id }),
-			this.database.request('getViewDefault', { table: id })
+			this.database.request('getViewDefault', { table: id }),
+			this.database.request('writeability', { table: 'views' })
 		]);
 		const display = typeof table.display === 'string' ? table.display : undefined;
 		const columns = entries(
@@ -221,7 +225,8 @@ export class CutoutWorkspace {
 				name: item.name,
 				type: presentation?.kind ?? 'table',
 				groupBy: keyFor(presentation?.groupColumn),
-				dateField: keyFor(presentation?.dateColumn)
+				dateField: keyFor(presentation?.dateColumn),
+				endDateField: keyFor(presentation?.endDateColumn)
 			};
 		});
 		if (!views.length) views.push({ name: 'All pages', type: 'table' });
@@ -277,6 +282,11 @@ export class CutoutWorkspace {
 			views,
 			activeView: view?.name ?? views[0].name,
 			readOnly: !permissions.writable,
+			viewCreationError:
+				viewList.unavailable ??
+				(viewPermissions.writable
+					? ''
+					: viewPermissions.reason?.message || 'Saved views are read-only.'),
 			more: rows.length > page.length
 		};
 	}
@@ -293,6 +303,39 @@ export class CutoutWorkspace {
 			if (batch.length < limit) break;
 		}
 		return rows;
+	}
+
+	async createView(
+		table: string,
+		input: { name: string; kind: ViewPresentation['kind']; field?: string; endField?: string }
+	) {
+		const name = input.name.trim();
+		if (!name || name.length > 100) throw new Error('Enter a view name up to 100 characters.');
+		const presentation: ViewPresentation = { kind: input.kind };
+		if (input.kind === 'board' || input.kind === 'calendar') {
+			const property = this.columnsByTable
+				.get(table)
+				?.find(({ column }) => column.id === input.field)?.property;
+			if (!property) throw new Error('Choose a property for this view.');
+			if (input.kind === 'board') presentation.groupColumn = property.col;
+			else {
+				presentation.dateColumn = property.col;
+				if (input.endField) {
+					const end = this.columnsByTable
+						.get(table)
+						?.find(({ column }) => column.id === input.endField)?.property;
+					if (!end || end.col === property.col || end.type !== property.type)
+						throw new Error('Choose a different end date property of the same type.');
+					presentation.endDateColumn = end.col;
+				}
+			}
+		}
+		const saved = await this.database.request('saveView', {
+			table,
+			name,
+			definition: { version: 2, presentation }
+		});
+		return saved.id;
 	}
 
 	async addProperty(table: string, input: NewProperty) {
@@ -593,6 +636,41 @@ export class CutoutWorkspace {
 				size: file.size
 			});
 			await this.setMembership(table, row, column, stored, true);
+		});
+	}
+
+	saveMarkdownResource(
+		table: string,
+		row: string,
+		column: string,
+		id: string,
+		revision: string,
+		body: string,
+		draft: string
+	) {
+		return this.queue(async () => {
+			const member = this.resourceMember(table, row, column);
+			if (member.kind !== 'attachment' || member.readOnly)
+				throw new Error('This property is read-only.');
+			const target = resourceTables.attachment;
+			const record = await this.getResource(table, row, column, id);
+			if (typeof record.title !== 'string' || !/\.(md|markdown)$/i.test(record.title))
+				throw new Error('This file is not a Markdown attachment.');
+			if (!validEditTimestamp(revision) || revision !== record.updated_at)
+				throw new Error('The file changed. Reopen it before saving.');
+			const { writable, reason } = await this.database.request('writeability', { table: target });
+			if (!writable) throw new Error(reason?.message || 'Files are read-only.');
+			const connection = this.connection();
+			if (!connection) throw new Error('Connect to Soma to save this file.');
+			const file = new File([body], record.title, { type: 'text/markdown' });
+			const key = await transferFile(connection, draft, file);
+			if (this.connection() !== connection)
+				throw new Error('The hub connection changed during the upload.');
+			await this.database.request('write', {
+				table: target,
+				patch: { id, file_key: key, size: file.size },
+				expectedUpdatedAt: revision
+			});
 		});
 	}
 

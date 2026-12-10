@@ -162,10 +162,6 @@ svg {
 	align-items: center;
 	font-weight: 500;
 }
-.slash {
-	color: light-dark(#b3b1ac, #a4a298);
-	padding: 0 2px;
-}
 #top [data-action='favorite'] {
 	color: light-dark(#a77713, #eac46e);
 }
@@ -3049,7 +3045,7 @@ button,
 	resize: vertical;
 }
 
-#add-property-dialog {
+.creation-popover {
 	position: fixed;
 	inset: auto;
 	margin: 0;
@@ -3063,30 +3059,30 @@ button,
 	color: var(--text);
 	box-shadow: 0 8px 26px #0003;
 }
-#add-property-dialog::backdrop {
+.creation-popover::backdrop {
 	background: transparent;
 }
-#add-property-dialog h2 {
+.creation-popover h2 {
 	margin: 0 0 12px;
 	font-size: 14px;
 	font-weight: 650;
 }
-#add-property-dialog fieldset,
-#add-property-dialog label {
+.creation-popover fieldset,
+.creation-popover label {
 	display: grid;
 	gap: 5px;
 	min-width: 0;
 }
-#add-property-dialog fieldset {
+.creation-popover fieldset {
 	gap: 10px;
 	border: 0;
 	margin: 0;
 	padding: 0;
 }
-#add-property-dialog label {
+.creation-popover label {
 	font-size: 12px;
 }
-#add-property-dialog :is(input, select, textarea) {
+.creation-popover :is(input, select, textarea) {
 	width: 100%;
 	min-width: 0;
 	border: 1px solid var(--line);
@@ -3095,23 +3091,23 @@ button,
 	padding: 6px 8px;
 	font-size: 13px;
 }
-#add-property-dialog .add-property-actions {
+.creation-popover .add-property-actions {
 	display: flex;
 	justify-content: flex-end;
 	gap: 6px;
 }
-#add-property-dialog .add-property-actions button {
+.creation-popover .add-property-actions button {
 	padding: 5px 9px;
 }
-#add-property-dialog .add-property-submit {
+.creation-popover .add-property-submit {
 	background: #246eba;
 	color: #fff;
 	font-weight: 600;
 }
-#add-property-dialog .add-property-submit:enabled:hover {
+.creation-popover .add-property-submit:enabled:hover {
 	background: #1b5d9f;
 }
-#add-property-error {
+.creation-error {
 	margin: 8px 0 0;
 	font-size: 12px;
 	color: light-dark(#9b2d25, #ffad98);
@@ -3183,4 +3179,49 @@ button,
 
 #resource-error {
 	color: light-dark(#a72620, #ff918a);
+}
+
+#add-property-dialog {
+	width: min(274px, calc(100vw - 16px));
+	padding: 10px;
+}
+#add-property-dialog fieldset {
+	gap: 8px;
+}
+.property-type-trigger,
+.property-type-option {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	padding: 6px 8px;
+	text-align: left;
+	border-radius: 5px;
+}
+.property-type-trigger {
+	border: 1px solid var(--line);
+}
+.property-type-trigger > span:not(.ico),
+.property-type-option > span:not(.ico) {
+	flex: 1;
+}
+#property-type-picker {
+	padding: 4px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+#add-property-dialog .property-type-search {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-left: 5px;
+}
+#property-type-results {
+	max-height: 158px;
+	margin-top: 3px;
+	overflow: auto;
+}
+#property-type-results p {
+	padding: 5px 8px;
+	margin: 0;
 }

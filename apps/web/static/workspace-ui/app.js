@@ -27,6 +27,7 @@ let title = 'Iris workspace';
 let current = null;
 let views = [];
 let writable = false;
+let viewCreationError = 'Choose a table.';
 const viewIcons = { table: 'table', board: 'board', calendar: 'calendar', gallery: 'grid' };
 const selectedRows = new Set();
 let selectionAnchor = null;
@@ -88,7 +89,7 @@ const display = (col, row) => {
 		return (col.type === 'multi_select' ? propertyList(value) : [value])
 			.map((label) => badge(col.id, label))
 			.join('');
-	if (col.type === 'date' && typeof value === 'string')
+	if (isCalendarProperty(col) && typeof value === 'string')
 		return '<span class="cell-text">' + esc(formatDateCell(value)) + '</span>';
 	const text = Array.isArray(value)
 		? value.join(', ')
@@ -212,7 +213,6 @@ function renderTop() {
 			'aria-controls="sidebar" aria-expanded="false" aria-keyshortcuts="Meta+\\ Control+\\ Meta+Shift+\\ Control+Shift+\\"' +
 				(sidebarIsOpen() ? ' hidden' : '')
 		) +
-		'<span class="crumb muted">Private</span><span class="slash">/</span>' +
 		action('home', '', icon('table') + ' ' + esc(title), 'crumb') +
 		'</div><div class="right">' +
 		action('connect', '', icon('link') + '<span>' + esc(connectionLabel()) + '</span>', 'connect') +
@@ -255,12 +255,12 @@ function toolbar() {
 			)
 			.join('') +
 		action(
-			'unavailable',
+			'add-view',
 			'Add a view',
 			icon('plus'),
 			'tool',
-			'disabled',
-			'Saved views are managed in Iris'
+			viewCreationError ? 'disabled' : 'aria-haspopup="dialog"',
+			viewCreationError || 'Add a view'
 		) +
 		'</div><div class="tools">' +
 		glyph('filter', 'Filter', 'filter', 'tool') +
@@ -389,6 +389,16 @@ async function changeView(name) {
 }
 function calendar(data) {
 	const first = new Date(showMonth.getFullYear(), showMonth.getMonth(), 1 - showMonth.getDay());
+	const field = currentView()?.dateField ?? columns.find(isCalendarProperty)?.id;
+	const endField = currentView()?.endDateField;
+	const spans = field
+		? data.flatMap((row) => {
+				const start = datePickerValue(row[field]).due;
+				if (!start) return [];
+				const end = endField ? datePickerValue(row[endField]).due : '';
+				return [{ row, start, end: end > start ? end : start }];
+			})
+		: [];
 	const month = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(
 		showMonth
 	);
@@ -406,12 +416,7 @@ function calendar(data) {
 		Array.from({ length: 42 }, (_, index) => {
 			const date = new Date(first.getFullYear(), first.getMonth(), first.getDate() + index);
 			const key = dateKey(date);
-			const field =
-				currentView()?.dateField ??
-				columns.find((col) => ['date', 'datetime', 'date_or_datetime'].includes(col.type))?.id;
-			const entries = field
-				? data.filter((row) => String(row[field] ?? '').slice(0, 10) === key)
-				: [];
+			const entries = spans.filter(({ start, end }) => start <= key && key <= end);
 			return (
 				'<div class="month-date' +
 				(date.getMonth() === showMonth.getMonth() ? '' : ' adjacent') +
@@ -421,7 +426,7 @@ function calendar(data) {
 				date.getDate() +
 				'</span>' +
 				entries
-					.map((row) =>
+					.map(({ row }) =>
 						action(
 							'open-row',
 							'Open ' + (row.name || 'Untitled'),
@@ -1106,19 +1111,25 @@ async function writeValue(row, col, value, fromPeek = false) {
 		showWriteError('Enter a page title.', fromPeek);
 		return false;
 	}
-	if (sameValue(row[col.id], value)) return true;
+	return writeValues(row, { [col.id]: value }, fromPeek);
+}
+async function writeValues(row, values, fromPeek) {
+	const changes = Object.fromEntries(
+		Object.entries(values).filter(([id, value]) => !sameValue(row[id], value))
+	);
+	if (!Object.keys(changes).length) return true;
 	if (row === newRecord) {
 		const titleInput = $('#peek .record-title');
 		if (titleInput) row.name = titleInput.value;
-		row[col.id] = value;
+		Object.assign(row, changes);
 		peek();
 		return true;
 	}
-	if (!(await persistRow({ id: row.id, [col.id]: value }, fromPeek))) {
+	if (!(await persistRow({ id: row.id, ...changes }, fromPeek))) {
 		flushDeferredRefresh();
 		return false;
 	}
-	row[col.id] = value;
+	Object.assign(row, changes);
 	if (activeTableId && (rows.includes(row) || remoteRecord === row)) {
 		if (fromPeek && peekId === row.id && !inlineEdit && !recordTitleDraft) peek();
 		database();
@@ -1129,7 +1140,7 @@ async function writeValue(row, col, value, fromPeek = false) {
 function editCell(button, row, col) {
 	if (!button || col.readOnly || inlineEdit || pendingWrites) return;
 	const fromPeek = button.hasAttribute('data-peek');
-	if (col.type === 'date') {
+	if (isCalendarProperty(col)) {
 		workspaceDatePicker(button, row, col);
 		return;
 	}
@@ -1469,6 +1480,9 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'add-property':
 			openPropertyCreator(button);
+			break;
+		case 'add-view':
+			openViewCreator(button);
 			break;
 		case 'view':
 			changeView(button.dataset.view);
@@ -2164,6 +2178,7 @@ document.addEventListener(
 recordOpeningMode = readPreference('iris.workspace.record-layout') ?? 'center';
 installViewOptions();
 installColumnEditor();
+installViewCreator();
 $('#view-options').addEventListener('close', flushDeferredRefresh);
 $('#workspace-search').addEventListener('close', () => setTimeout(flushDeferredRefresh, 0));
 $('#view-options form').addEventListener('submit', (event) => event.preventDefault());

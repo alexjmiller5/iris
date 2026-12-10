@@ -67,8 +67,11 @@ function parseCalendarTime(input) {
 	return String(resolved).padStart(2, '0') + ':' + (match[2] || '00');
 }
 function formatDateCell(value) {
-	const date = localDate(value);
-	return Number.isFinite(+date) && dateKey(date) === value ? calendarDateText.format(date) : value;
+	const date = value.includes('T') ? new Date(value) : localDate(value);
+	if (!Number.isFinite(+date)) return value;
+	if (!value.includes('T')) return dateKey(date) === value ? calendarDateText.format(date) : value;
+	const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+	return calendarDateText.format(date) + ' ' + time;
 }
 function datePicker(
 	anchor,
@@ -78,22 +81,15 @@ function datePicker(
 		currentAnchor = () => anchor,
 		focusStart = false,
 		alwaysTime = false,
-		dateOnly = false
+		allowTime = false,
+		allowEnd = false
 	}
 ) {
 	const starting = localDate(row.due);
 	let shown = new Date(starting.getFullYear(), starting.getMonth(), 1);
 	let range = Boolean(row.dueEnd),
 		timed = alwaysTime || Boolean(row.dueTime),
-		active = 'start',
-		remindersOpen = false;
-	const reminders = {
-		none: 'None',
-		same: 'On day of event',
-		one: '1 day before',
-		two: '2 days before',
-		week: '1 week before'
-	};
+		active = 'start';
 	showMenu(anchor, '<div class="date-picker" aria-label="Date editor"></div>');
 	const box = $('#menu .date-picker');
 	function toggle(label, id, on) {
@@ -186,34 +182,9 @@ function datePicker(
 			days +
 			'</div>' +
 			'<div class="date-controls">' +
-			(dateOnly
-				? ''
-				: toggle('End date', 'end', range) +
-					(alwaysTime ? '' : toggle('Include time', 'time', timed)) +
-					'<button type="button" class="date-option" data-date-action="reminder" aria-expanded="' +
-					remindersOpen +
-					'">Remind<span class="date-reminder-value">' +
-					(reminders[row.dueReminder] ?? reminders.none) +
-					icon('right') +
-					'</span></button>') +
-			'<div class="date-clear"><button type="button" class="date-option" data-date-action="clear">Clear</button></div></div>' +
-			(remindersOpen
-				? '<div class="date-reminders" role="group" aria-label="Reminder options">' +
-					Object.entries(reminders)
-						.map(
-							([value, label]) =>
-								'<button type="button" class="date-option" data-date-reminder="' +
-								value +
-								'" aria-pressed="' +
-								((row.dueReminder || 'none') === value) +
-								'">' +
-								label +
-								((row.dueReminder || 'none') === value ? icon('check') : '') +
-								'</button>'
-						)
-						.join('') +
-					'</div>'
-				: '');
+			(allowEnd ? toggle('End date', 'end', range) : '') +
+			(allowTime && !alwaysTime ? toggle('Include time', 'time', timed) : '') +
+			'<div class="date-clear"><button type="button" class="date-option" data-date-action="clear">Clear</button></div></div>';
 		const current = currentAnchor();
 		if (current) positionMenu(current);
 	}
@@ -235,15 +206,7 @@ function datePicker(
 		const day = event.target.closest('[data-day]');
 		const control = event.target.closest('[data-date-action]');
 		const field = event.target.closest('[data-date-field]');
-		const reminder = event.target.closest('[data-date-reminder]');
-		if (reminder) {
-			row.dueReminder = reminder.dataset.dateReminder;
-			remindersOpen = false;
-			onChange();
-			render();
-			box.querySelector('[data-date-action=reminder]').focus({ preventScroll: true });
-			return;
-		}
+
 		if (field) {
 			active = field.dataset.dateField;
 			box
@@ -270,9 +233,6 @@ function datePicker(
 					assign(dateKey(shown));
 					break;
 				}
-				case 'reminder':
-					remindersOpen = !remindersOpen;
-					break;
 				case 'end':
 					range = !range;
 					active = range ? 'end' : 'start';
@@ -289,7 +249,7 @@ function datePicker(
 					onChange();
 					break;
 				case 'clear':
-					row.due = row.dueEnd = row.dueTime = row.dueEndTime = row.dueReminder = '';
+					row.due = row.dueEnd = row.dueTime = row.dueEndTime = '';
 					onChange();
 					closeMenu();
 					currentAnchor()?.focus({ preventScroll: true });
@@ -325,13 +285,6 @@ function datePicker(
 		render();
 	});
 	box.addEventListener('keydown', (event) => {
-		if (event.key === 'Escape' && remindersOpen) {
-			event.preventDefault();
-			event.stopPropagation();
-			remindersOpen = false;
-			render();
-			box.querySelector('[data-date-action=reminder]').focus({ preventScroll: true });
-		}
 		if (
 			event.key === 'Enter' &&
 			(event.target.dataset.dateField || event.target.dataset.dateTime)

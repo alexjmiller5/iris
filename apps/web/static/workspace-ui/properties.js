@@ -15,13 +15,65 @@ function propertyAnchor(row, field, inPeek) {
 			: '#database [data-row="' + CSS.escape(row.id) + '"][data-field="' + CSS.escape(field) + '"]'
 	);
 }
+function isCalendarProperty(col) {
+	return ['date', 'datetime', 'date_or_datetime'].includes(col.type);
+}
+function datePickerValue(value) {
+	if (typeof value !== 'string' || !value.includes('T')) return { due: value ?? '' };
+	const local = new Date(value);
+	if (!Number.isFinite(+local)) return { due: '' };
+	const hour = String(local.getHours()).padStart(2, '0');
+	const minute = String(local.getMinutes()).padStart(2, '0');
+	return { due: dateKey(local), dueTime: hour + ':' + minute };
+}
+function serializeDatePickerValue(column, initial, day, time) {
+	if (!day || !time) return day || null;
+	const local = day + 'T' + time;
+	const initialParts = datePickerValue(initial);
+	if (initialParts.due === day && initialParts.dueTime === time) return initial;
+	if (column.type === 'datetime' || (typeof initial === 'string' && initial.endsWith('Z')))
+		return new Date(local).toISOString();
+	return local;
+}
 function workspaceDatePicker(anchor, row, col) {
 	const inPeek = anchor.hasAttribute('data-peek');
-	const date = { due: row[col.id] ?? '' };
+	const initial = row[col.id];
+	const date = datePickerValue(initial);
+	const view = currentView();
+	const endColumn =
+		view?.dateField === col.id
+			? columns.find(
+					(column) =>
+						column.id === view.endDateField &&
+						column.id !== col.id &&
+						column.type === col.type &&
+						!column.readOnly
+				)
+			: undefined;
+	const initialEnd = endColumn ? row[endColumn.id] : null;
+	if (endColumn) {
+		const end = datePickerValue(initialEnd);
+		date.dueEnd = end.due;
+		date.dueEndTime = end.dueTime;
+	}
+	let queued = Promise.resolve();
 	datePicker(anchor, date, {
-		dateOnly: true,
+		allowEnd: Boolean(endColumn),
+		allowTime: col.type === 'date_or_datetime',
+		alwaysTime: col.type === 'datetime',
 		currentAnchor: () => propertyAnchor(row, col.id, inPeek),
-		onChange: () => void writeValue(row, col, date.due || null, inPeek)
+		onChange: () => {
+			const value = serializeDatePickerValue(col, initial, date.due, date.dueTime);
+			const values = { [col.id]: value };
+			if (endColumn)
+				values[endColumn.id] = serializeDatePickerValue(
+					endColumn,
+					initialEnd,
+					date.dueEnd,
+					date.dueEndTime
+				);
+			queued = queued.then(() => writeValues(row, values, inPeek));
+		}
 	});
 }
 function optionPicker(anchor, row, col) {

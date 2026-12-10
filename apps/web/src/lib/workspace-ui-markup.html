@@ -79,13 +79,14 @@
 				<div class="add-property-actions">
 					<button type="button" id="resource-remove">Remove link</button>
 					<button type="button" id="resource-close">Close</button>
+					<button type="button" id="resource-download" hidden>Download</button>
 					<button type="submit" id="resource-save"></button>
 				</div>
 			</fieldset>
 		</form>
 	</dialog>
 
-	<dialog id="add-property-dialog" aria-labelledby="add-property-title">
+	<dialog class="creation-popover" id="add-property-dialog" aria-labelledby="add-property-title">
 		<form id="add-property-form">
 			<h2 id="add-property-title">Add property</h2>
 			<fieldset>
@@ -98,24 +99,40 @@
 						required
 						autofocus
 				/></label>
-				<label
-					>Type<select name="type" aria-label="Type">
-						<option value="text">Text</option>
-						<option value="number">Number</option>
-						<option value="int">Whole number</option>
-						<option value="select">Select</option>
-						<option value="multi_select">Multi-select</option>
-						<option value="date">Date</option>
-						<option value="datetime">Date and time</option>
-						<option value="bool">Checkbox</option>
-						<option value="url">URL</option>
-						<option value="email">Email</option>
-						<option value="phone">Phone</option>
-						<option value="markdown">Markdown</option>
-						<option value="document">Markdown document</option>
-						<option value="attachment">Files</option>
-					</select></label
-				>
+				<select name="type" hidden>
+					<option value="text">Text</option>
+					<option value="number">Number</option>
+					<option value="int">Whole number</option>
+					<option value="select">Select</option>
+					<option value="multi_select">Multi-select</option>
+					<option value="date">Date only</option>
+					<option value="date_or_datetime">Date with optional time</option>
+					<option value="datetime">Date and time</option>
+					<option value="bool">Checkbox</option>
+					<option value="url">URL</option>
+					<option value="email">Email</option>
+					<option value="phone">Phone</option>
+					<option value="attachment">Files</option>
+				</select>
+				<button
+					type="button"
+					class="property-type-trigger"
+					id="property-type-trigger"
+					aria-expanded="false"
+					aria-controls="property-type-picker"
+				></button>
+				<div id="property-type-picker" hidden>
+					<label class="property-type-search">
+						<span id="property-type-search-icon" aria-hidden="true"></span>
+						<input
+							type="search"
+							aria-label="Search property types"
+							placeholder="Search property types…"
+							autocomplete="off"
+						/>
+					</label>
+					<div id="property-type-results" aria-label="Property types" role="group"></div>
+				</div>
 				<label
 					>Description<textarea
 						name="description"
@@ -137,7 +154,37 @@
 					<button type="submit" class="add-property-submit">Add column</button>
 				</div>
 			</fieldset>
-			<p id="add-property-error" role="alert" hidden></p>
+			<p class="creation-error" id="add-property-error" role="alert" hidden></p>
+		</form>
+	</dialog>
+	<dialog class="creation-popover" id="add-view-dialog" aria-labelledby="add-view-title">
+		<form id="add-view-form">
+			<h2 id="add-view-title">New view</h2>
+			<fieldset>
+				<label
+					>Name<input name="name" maxlength="100" placeholder="View name" required autofocus
+				/></label>
+				<label
+					>Layout<select name="layout" aria-label="Layout">
+						<option value="table">Table</option>
+						<option value="board">Board</option>
+						<option value="calendar">Calendar</option>
+						<option value="gallery">Gallery</option>
+					</select></label
+				>
+				<label hidden id="new-view-field-label"
+					><span></span
+					><select name="field"></select
+				></label>
+				<label hidden id="new-view-end-label"
+					>End date property<select name="endField" aria-label="End date property"></select
+				></label>
+				<div class="add-property-actions">
+					<button type="button" id="cancel-add-view">Cancel</button>
+					<button type="submit" class="add-property-submit">Create view</button>
+				</div>
+			</fieldset>
+			<p class="creation-error" id="add-view-error" role="alert" hidden></p>
 		</form>
 	</dialog>
 	<dialog id="view-options" aria-labelledby="view-menu-title">

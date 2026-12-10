@@ -252,8 +252,10 @@
 				resolveRecordLink: (table: string, row: string) =>
 					worker.request('resolveSourceLink', { url: irisHref('row', table, row) }),
 				addProperty: workspace.addProperty.bind(workspace),
+				createView: workspace.createView.bind(workspace),
 				getResource: workspace.getResource.bind(workspace),
 				saveDocument: workspace.saveDocument.bind(workspace),
+				saveMarkdownResource: workspace.saveMarkdownResource.bind(workspace),
 				resourceMembership: workspace.resourceMembership.bind(workspace),
 				availableResources: workspace.availableResources.bind(workspace),
 				uploadResource: workspace.uploadResource.bind(workspace),
