@@ -179,9 +179,7 @@ function sidebar() {
 		action(
 			'workspace',
 			'Workspace menu',
-			'<span class="mark">I</span> <span class="workspace-title">Iris workspace</span><span class="end">' +
-				icon('down') +
-				'</span>',
+			'<img src="/favicon.svg" alt="" width="26" height="26">',
 			'workspace-name'
 		) +
 		action(

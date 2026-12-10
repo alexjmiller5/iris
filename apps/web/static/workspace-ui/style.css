@@ -86,26 +86,6 @@ svg {
 	width: 100%;
 	font-weight: 500;
 }
-#sidebar .workspace-name {
-	min-height: 38px;
-	font-weight: 650;
-	color: var(--text);
-	margin-bottom: 5px;
-}
-.workspace-name .end {
-	margin-left: auto;
-}
-.mark {
-	display: grid;
-	place-items: center;
-	width: 23px;
-	height: 23px;
-	border-radius: 5px;
-	background: light-dark(#e8e7e4, #3a3b37);
-	color: light-dark(#585550, #d6d3ca);
-	font-size: 14px;
-	font-weight: 720;
-}
 #sidebar .side-label {
 	font-size: 12px;
 	font-weight: 600;
@@ -1066,16 +1046,14 @@ button,
 	margin-bottom: 5px;
 }
 #sidebar .sidebar-header .workspace-name {
-	min-width: 0;
-	margin: 0;
-	flex: 1;
-}
-.workspace-title {
-	white-space: nowrap;
-	text-overflow: ellipsis;
-	overflow: hidden;
+	width: 36px;
+	min-height: 36px;
+	justify-content: center;
+	flex: none;
+	padding: 0;
 }
 #sidebar .sidebar-header .collapse-sidebar {
+	margin-inline-start: auto;
 	width: 27px;
 	min-height: 28px;
 	justify-content: center;

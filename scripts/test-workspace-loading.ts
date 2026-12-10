@@ -31,6 +31,16 @@ try {
 	}
 	await expect(page.getByRole('button', { name: 'Connect to a hub', exact: true })).toBeVisible();
 	await expect(page.locator('#workspace-loading')).toBeHidden();
+	const workspace = page.getByRole('button', { name: 'Workspace menu', exact: true });
+	await expect(workspace).toHaveText('');
+	const logo = workspace.locator('img');
+	await expect(logo).toHaveAttribute('src', '/favicon.svg');
+	await expect
+		.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+		.toBeGreaterThan(0);
+	await workspace.press('Enter');
+	await expect(page.getByRole('button', { name: 'Connect to Soma', exact: true })).toBeVisible();
+
 	await expect(page.getByRole('button', { name: 'Reload workspace' })).toBeHidden();
 } finally {
 	await browser.close();
