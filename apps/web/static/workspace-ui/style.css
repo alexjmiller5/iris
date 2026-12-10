@@ -509,6 +509,9 @@ td:has(.cell-input):not(:has(.expanding-cell-input)) {
 .pill.status {
 	border-radius: 12px;
 }
+.pill:is(.status, .multi-select) > .pill-label {
+	color: light-dark(currentColor, #fff);
+}
 .dot {
 	width: 7px;
 	height: 7px;

@@ -58,6 +58,18 @@ try {
 	await text.press('Escape');
 	await expect.poll(async () => (await body.boundingBox())?.height).toBe(cellHeight);
 	const row = page.locator('[data-record="fixture-record"]');
+	const statusBadge = row.locator('td[data-col="status"] .pill');
+	const tagBadge = row.locator('td[data-col="tags"] .pill');
+	const labelColor = (badge: typeof statusBadge) =>
+		badge.evaluate((pill) => getComputedStyle(pill.querySelector('.pill-label') ?? pill).color);
+	await page.evaluate(() => { document.documentElement.dataset.appearance = 'dark'; });
+	const colorWhite = 'rgb(255, 255, 255)';
+	await expect.poll(() => labelColor(statusBadge)).toBe(colorWhite);
+	await expect.poll(() => labelColor(tagBadge)).toBe(colorWhite);
+	expect(await statusBadge.locator('.dot').evaluate((dot) => getComputedStyle(dot).backgroundColor)).not.toBe(colorWhite);
+	await page.evaluate(() => { document.documentElement.dataset.appearance = 'light'; });
+	await expect.poll(() => labelColor(statusBadge)).not.toBe(colorWhite);
+	await expect.poll(() => labelColor(tagBadge)).not.toBe(colorWhite);
 	const copy = row.getByRole('button', { name: 'Copy row ID' });
 	const done = (await row.getByRole('button', { name: 'Done', exact: true }).boundingBox())!;
 	expect((await copy.boundingBox())!.x).toBeGreaterThanOrEqual(done.x + done.width);

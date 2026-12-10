@@ -78,6 +78,10 @@ const announce = (message) => {
 	$('#live').textContent = message;
 };
 const badge = (key, value) => {
+	const status = key === 'status';
+	const multiSelect = catalogColumns.some(
+		(column) => column.id === key && column.type === 'multi_select'
+	);
 	const candidate = options[key]?.find(([label]) => label === value)?.[1];
 	const tone = ['gray', 'blue', 'green', 'red', 'orange', 'purple', 'pink', 'yellow'].includes(
 		candidate
@@ -87,11 +91,12 @@ const badge = (key, value) => {
 	return (
 		'<span class="pill ' +
 		tone +
-		(key === 'status' ? ' status' : '') +
+		(status ? ' status' : multiSelect ? ' multi-select' : '') +
 		'">' +
-		(key === 'status' ? '<span class="dot"></span>' : '') +
+		(status ? '<span class="dot"></span>' : '') +
+		'<span class="pill-label">' +
 		esc(value) +
-		'</span>'
+		'</span></span>'
 	);
 };
 const display = (col, row) => {
