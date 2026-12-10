@@ -365,9 +365,6 @@ td:last-child {
 .head-cell:active {
 	cursor: grabbing;
 }
-span.head-cell {
-	cursor: default;
-}
 .resize {
 	position: absolute;
 	z-index: 1;

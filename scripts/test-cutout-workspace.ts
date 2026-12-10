@@ -81,6 +81,12 @@ try {
 	expect((await hub.approve(link)).status).toBe(200);
 	await page.getByRole('button', { name: 'Widgets', exact: true }).click();
 	const row = page.locator('[data-record="fixture-record"]');
+	const filterTool = page.locator('#toolbar').getByRole('button', { name: 'Filter', exact: true });
+	await expect(filterTool).toHaveClass(/\bon\b/);
+	await page.locator('#filterbar').getByRole('button', { name: 'Status: Dynamic', exact: true }).click();
+	const filters = page.getByRole('dialog', { name: 'Filters', exact: true });
+	await expect(filters.getByText('Status: Dynamic', { exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
 	await expect(row).toContainText('Fixture record', { timeout: 45_000 });
 
 	await expect(row.locator('td[data-col="scheduled_on"]')).toHaveText('Feb 3, 2027');
@@ -125,14 +131,24 @@ try {
 	const columnOrder = () => headers.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-col')));
 	const originalOrder = await columnOrder();
 	const dateHeader = page.getByRole('button', { name: 'Scheduled on column', exact: true });
-	async function dragColumn(source: typeof quantityHeader, target: typeof quantityHeader) {
+	async function dragColumn(source: typeof quantityHeader, target: typeof quantityHeader, side = 0.75) {
 		const start = (await source.boundingBox())!;
 		const end = (await target.boundingBox())!;
 		await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
 		await page.mouse.down();
-		await page.mouse.move(end.x + end.width * 0.75, end.y + end.height / 2, { steps: 12 });
+		await page.mouse.move(end.x + end.width * side, end.y + end.height / 2, { steps: 12 });
 		await page.mouse.up();
 	}
+	const doneHeader = headers.filter({ hasText: 'Done!' }).locator('.head-cell');
+	const titleHeader = page.getByRole('button', { name: 'Title column', exact: true });
+	await dragColumn(doneHeader, titleHeader);
+	await expect.poll(columnOrder).toEqual(['name', 'action:complete', ...originalOrder.slice(2)]);
+	await page.keyboard.press('Meta+z');
+	await expect.poll(columnOrder).toEqual(originalOrder);
+	await dragColumn(titleHeader, doneHeader, 0.25);
+	await expect.poll(columnOrder).toEqual(['name', 'action:complete', ...originalOrder.slice(2)]);
+	await page.keyboard.press('Meta+z');
+	await expect.poll(columnOrder).toEqual(originalOrder);
 	await dragColumn(quantityHeader, dateHeader);
 	await expect.poll(columnOrder).not.toEqual(originalOrder);
 	const savedViewLayout = () => hub.db.db.query(

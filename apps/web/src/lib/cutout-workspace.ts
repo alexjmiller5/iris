@@ -3,6 +3,8 @@ import {
 	calendarPolicy,
 	displayName,
 	validEditTimestamp,
+	type Filter,
+	type FilterGroup,
 	type Property,
 	type RejectionsPage,
 	type RunRowActionArgs,
@@ -43,11 +45,14 @@ type ActionColumn = {
 	width: number;
 	index: number;
 };
+type LabeledFilter = Filter & { label: string };
 type CutoutView = {
 	id?: string;
 	name: string;
 	type: string;
 	revision?: string;
+	savedFilters?: LabeledFilter[];
+	savedFilterGroups?: Array<{ match: FilterGroup['match']; filters: LabeledFilter[] }>;
 	actionColumns?: ActionColumn[];
 	groupBy?: string;
 	dateField?: string;
@@ -223,6 +228,13 @@ export class CutoutWorkspace {
 						() => new Map<string, { name: string; id: string }>()
 					)
 				: new Map<string, { name: string; id: string }>();
+		const columnLabels = new Map(
+			columns.map(({ property, column }) => [property?.col, column.label])
+		);
+		const labelFilter = (filter: Filter): LabeledFilter => ({
+			...filter,
+			label: columnLabels.get(filter.column) ?? filter.column
+		});
 		const views: CutoutView[] = usable.map((item) => {
 			const presentation = item.definition?.presentation;
 			const revision = item.updated_at;
@@ -237,6 +249,11 @@ export class CutoutWorkspace {
 			return {
 				id: item.id,
 				revision: revision ?? undefined,
+				savedFilters: definition?.filters?.map(labelFilter),
+				savedFilterGroups: definition?.groups?.map(({ match, filters }) => ({
+					match,
+					filters: filters.map(labelFilter)
+				})),
 				actionColumns: actionable ? actionColumns(definition, columns.length) : [],
 				name: item.name,
 				icon: icons.get(item.id)?.name,

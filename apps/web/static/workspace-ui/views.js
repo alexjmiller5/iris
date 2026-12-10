@@ -1,7 +1,7 @@
 function layoutForCurrentView() {
 	return {
 		widths: Object.fromEntries(columns.map((col) => [col.id, col.width])),
-		order: columns.map((col) => col.id),
+		order: gridColumns(true).map((col) => col.id),
 		hidden: [...hiddenColumns],
 		wrapped: [...wrappedColumns]
 	};
@@ -194,8 +194,31 @@ function renderViewProperties(section) {
 			(search.value.trim() ? 'No matching properties.' : 'No more properties.') +
 			'</p>';
 }
+function savedFilterLabels(view) {
+	const describe = ({ column, label, op, relative, value }) => {
+		if (op === 'empty') return label + ' is empty';
+		if (op === 'not_empty') return label + ' is not empty';
+		const target = relative ?? value ?? 'empty';
+		if (op === 'eq') return label + ': ' + target;
+		const operators = queryField(column)?.kind === 'date' ? dateComparisons : comparisons;
+		const operator = operators[op] ?? matchOperators[op] ?? (op === 'contains' ? 'Contains' : op);
+		return label + ' ' + operator.toLowerCase() + ' ' + target;
+	};
+	return [
+		...(view?.savedFilters ?? []).map(describe),
+		...(view?.savedFilterGroups ?? []).map(({ filters, match }) =>
+			filters.map(describe).join(match === 'any' ? ' or ' : ' and ')
+		)
+	].filter(Boolean);
+}
 function renderViewEditor() {
 	const query = editedQuery;
+	const saved = savedFilterLabels(currentView());
+	const savedPanel = $('#saved-view-filters');
+	savedPanel.hidden = !saved.length;
+	savedPanel.querySelector('ul').innerHTML = saved
+		.map((label) => '<li>' + esc(label) + '</li>')
+		.join('');
 	$('#view-filter-rules').innerHTML = advancedFilters
 		? ruleMarkup(query.filter)
 		: query.filter.rules.map((rule, index) => ruleMarkup(rule, String(index))).join('');

@@ -304,7 +304,9 @@ function toolbar() {
 	$('#toolbar .tabs').scrollLeft = scrollLeft;
 	const plan = buildViewPlan(currentView());
 	const definition = getViewQuery(currentView());
-	const hasFilters = Boolean(compileFilter(definition.filter));
+	const savedFilters = savedFilterLabels(currentView());
+	const hasViewFilters = Boolean(compileFilter(definition.filter));
+	const hasFilters = savedFilters.length > 0 || hasViewFilters;
 	const sorts = definition.sorts
 		.filter((sort) => compileSort(sort))
 		.map((sort) => queryField(sort.field).col.label);
@@ -316,11 +318,19 @@ function toolbar() {
 			icon(section) + '<span>' + esc(label) + '</span>' + icon('down'),
 			'view-chip',
 			'aria-haspopup="dialog" aria-controls="view-options" aria-expanded="' +
-				Boolean($('#view-options').open && viewMenuAnchor?.chip && viewMenuSection === section) +
+				Boolean(
+					$('#view-options').open &&
+					viewMenuAnchor?.chip &&
+					viewMenuSection === section &&
+					viewMenuAnchor.button.textContent === label
+				) +
 				'"'
 		);
 	$('#filterbar').innerHTML =
-		(hasFilters ? viewChip('filter', 'Filters') : '') +
+		savedFilters.map((label) => viewChip('filter', label)).join('') +
+		(hasViewFilters
+			? viewChip('filter', savedFilters.length ? 'Additional filters' : 'Filters')
+			: '') +
 		(sorts.length ? viewChip('sort', sorts.length === 1 ? sorts[0] : sorts.length + ' sorts') : '');
 	$('#toolbar [data-action=filter]')?.classList.toggle('on', hasFilters);
 	$('#toolbar [data-action=sort]')?.classList.toggle('on', Boolean(plan.sorts.length));
@@ -546,14 +556,28 @@ function updateBulk() {
 	}
 	positionBulkBar();
 }
-function gridColumns() {
-	const result = columns.filter(
-		(col) => !hiddenColumns.has(col.id) && (!col.secondary || currentView()?.showSecondary)
-	);
+function gridColumns(includeHidden = false) {
 	const view = currentView();
-	if (writable && view?.type === 'table')
-		for (const col of view.actionColumns ?? []) result.splice(col.index, 0, col);
+	const visible = (col) => !hiddenColumns.has(col.id) && (!col.secondary || view?.showSecondary);
+	const result = columns.filter((col) => includeHidden || visible(col));
+	if (!writable || view?.type !== 'table') return result;
+	const actions = view.actionColumns ?? [];
+	for (const col of actions) result.splice(col.index, 0, col);
+	const order = view.layout?.order ?? [];
+	if (actions.some(({ id }) => order.includes(id))) {
+		const rank = new Map(order.map((id, index) => [id, index]));
+		result.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
+	}
 	return result;
+}
+function moveGridColumn(id, target, after) {
+	const view = currentView();
+	const order = gridColumns(true).map((col) => col.id);
+	move(order, id, target, after);
+	const rank = new Map(order.map((id, index) => [id, index]));
+	columns.sort((a, b) => rank.get(a.id) - rank.get(b.id));
+	view.layout = { ...view.layout, order };
+	rememberWorkspaceChange();
 }
 function gridWidth() {
 	return 70 + gridColumns().reduce((sum, col) => sum + col.width, 0);
@@ -1750,8 +1774,7 @@ document.addEventListener('click', (event) => {
 			const target = columns[index + step];
 			if (target) {
 				const before = layoutPositions();
-				move(columns, col, target, step === 1);
-				rememberWorkspaceChange();
+				moveGridColumn(col.id, target.id, step === 1);
 				database();
 				animateReorder(before);
 			}
@@ -2151,13 +2174,7 @@ function dropGridItem(event) {
 	const target = remaining[index] ?? remaining.at(-1);
 	const after = index === remaining.length;
 	if (type === 'column') {
-		move(
-			columns,
-			columns.find((col) => col.id === id),
-			columns.find((col) => col.id === target.id),
-			after
-		);
-		rememberWorkspaceChange();
+		moveGridColumn(id, target.id, after);
 	} else {
 		const view = currentView();
 		const order = manualViewRows(rows, view).map((row) => row.id);
@@ -2207,7 +2224,7 @@ function beginStripPointer(event, type) {
 	const rect = head.getBoundingClientRect();
 	stripPointer = {
 		id: event.pointerId,
-		itemId: type === 'view' ? head.dataset.viewId : head.dataset.field,
+		itemId: type === 'view' ? head.dataset.viewId : head.closest('th[data-col]').dataset.col,
 		type,
 		head,
 		startX: event.clientX,
