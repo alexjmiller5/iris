@@ -582,7 +582,16 @@ function updateBulk() {
 		? '<span>' +
 			ids.length +
 			' selected</span>' +
-			glyph('bulk-copy', 'Copy row IDs', 'copy', 'bulk-icon') +
+			(canCreate()
+				? action(
+						'bulk-duplicate',
+						'Duplicate',
+						icon('copy'),
+						'bulk-icon',
+						'aria-keyshortcuts="Meta+D Control+D"'
+					)
+				: '') +
+			glyph('bulk-copy', 'Copy row IDs', 'hash', 'bulk-icon') +
 			(writable ? glyph('bulk-trash', 'Move to trash', 'trash', 'bulk-icon') : '') +
 			glyph('clear-selection', 'Clear selection', 'close', 'bulk-icon')
 		: '';
@@ -1416,6 +1425,32 @@ function rememberWorkspaceChange() {
 	view.layout = layoutForCurrentView();
 	writePreference(viewPreference(activeTableId, view), view.layout, activeTableId);
 }
+async function duplicateRows(targets) {
+	if (!canCreate() || !targets.length || writingOrEditing()) return;
+	const table = activeTableId;
+	const view = currentView()?.id ?? current;
+	pendingWrites++;
+	clearWriteError();
+	let copied = 0;
+	try {
+		for (const row of targets) {
+			await backend.duplicateRow(table, row.id);
+			selectedRows.delete(row.id);
+			copied++;
+		}
+	} catch (error) {
+		const detail = error?.violations?.map((violation) => violation.message).join(' ');
+		showWriteError(detail || 'Could not duplicate the row. ' + (error?.message ?? error));
+	} finally {
+		pendingWrites--;
+	}
+	if (copied) {
+		deferredRefresh = false;
+		await openLocalTable(table, view, { refresh: true, track: false });
+		announce(copied === 1 ? 'Row duplicated' : copied + ' rows duplicated');
+	}
+	flushDeferredRefresh();
+}
 async function trashRows(targets) {
 	if (!writable || !targets.length || pendingWrites) return;
 	const table = activeTableId;
@@ -1679,6 +1714,9 @@ document.addEventListener('click', (event) => {
 				.catch(() => announce('Copy unavailable'));
 			break;
 		}
+		case 'bulk-duplicate':
+			void duplicateRows(selectedVisibleRows());
+			break;
 		case 'bulk-trash':
 			void trashRows(selectedVisibleRows());
 			break;
@@ -1952,6 +1990,18 @@ document.addEventListener('keydown', (event) => {
 	const textEditing = el.matches(
 		'textarea,select,input:not([type="checkbox"]),[contenteditable="true"],[contenteditable="plaintext-only"]'
 	);
+	if (
+		shortcut === 'd' &&
+		!textEditing &&
+		!event.isComposing &&
+		peekId === null &&
+		canCreate() &&
+		selectedVisibleRows().length
+	) {
+		event.preventDefault();
+		if (!event.repeat) void duplicateRows(selectedVisibleRows());
+		return;
+	}
 	if (
 		['Delete', 'Backspace'].includes(event.key) &&
 		!event.altKey &&

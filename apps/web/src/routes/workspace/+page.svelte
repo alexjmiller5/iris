@@ -272,6 +272,7 @@
 					workspace.load(table, view, offset, minimumRows),
 				write: workspace.write.bind(workspace),
 				runAction: workspace.runAction.bind(workspace),
+				duplicateRow: workspace.duplicateRow.bind(workspace),
 				trash: workspace.trash.bind(workspace),
 				undoSavedChange: workspace.undoSavedChange.bind(workspace),
 				savePreference: workspace.savePreference.bind(workspace),

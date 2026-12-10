@@ -28,6 +28,7 @@ import {
 	type ResourceType
 } from './workspace-resources';
 import type { HubConnection } from './device-enrollment';
+import { duplicateFields } from './record-grid';
 
 type Column = {
 	id: string;
@@ -1035,6 +1036,19 @@ export class CutoutWorkspace {
 			if (!action) return null;
 			await this.database.request('undo', { receiptId: action.receiptId });
 			return action;
+		});
+	}
+
+	duplicateRow(table: string, id: string) {
+		return this.queue(async () => {
+			const columns = this.columnsByTable.get(table);
+			if (!columns) throw new Error('Open the table before duplicating a row.');
+			const [source] = await this.database.request('rows', {
+				view: { table, filters: [{ column: 'id', op: 'eq', value: id }], limit: 1 }
+			});
+			if (!source) throw new Error('This row is no longer available.');
+			const properties = columns.flatMap(({ property }) => (property ? [property] : []));
+			await this.database.request('write', { table, patch: duplicateFields(properties, source) });
 		});
 	}
 

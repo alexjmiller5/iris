@@ -35,6 +35,9 @@ const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME,
 try {
 	const page = await browser.newPage({ ignoreHTTPSErrors: true, timezoneId: 'UTC', permissions: ['clipboard-read', 'clipboard-write'] });
 	await page.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'));
+	const missingAsset = await page.request.get(origin + '/_app/immutable/missing-release-fixture.js');
+	expect(missingAsset.status()).toBe(404);
+	expect(missingAsset.headers()['cache-control']).toBe('no-store');
 	await page.goto(origin + '/workspace');
 	await page.locator('#workspace-sync').click();
 	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' }).click();
@@ -104,12 +107,38 @@ try {
 	await expect(second).toHaveCount(0);
 	await row.hover();
 	await row.getByRole('checkbox', { name: 'Select Fixture record' }).check();
+	const matchingRows = page.locator('[data-record]').filter({
+		has: page.getByRole('button', { name: 'Title for Fixture record', exact: true })
+	});
+	const duplicate = page.getByRole('button', { name: 'Duplicate', exact: true });
+	await duplicate.click({ timeout: 4000 });
+	await expect.poll(async () => ({
+		rows: await matchingRows.count(),
+		error: await page.locator('#workspace-error').textContent()
+	})).toEqual({ rows: 2, error: '' });
+	await expect.poll(() => hub.db.db.query(`
+		SELECT count(*) AS copies FROM widgets WHERE id!='fixture-record' AND title='Fixture record'
+		AND status='Dynamic' AND due='2026-12-10' AND deleted_at IS NULL
+	`).get()).toMatchObject({ copies: 1 });
+	await page.keyboard.press('Meta+z');
+	await expect(matchingRows).toHaveCount(1);
+	await row.hover();
+	await row.getByRole('checkbox', { name: 'Select Fixture record' }).check();
+	await page.keyboard.press('Meta+d');
+	await expect.poll(async () => ({
+		rows: await matchingRows.count(),
+		error: await page.locator('#workspace-error').textContent()
+	})).toEqual({ rows: 2, error: '' });
+	await page.keyboard.press('Meta+z');
+	await expect(matchingRows).toHaveCount(1);
+	await row.hover();
+	await row.getByRole('checkbox', { name: 'Select Fixture record' }).check();
 	await page.getByRole('button', { name: 'Move to trash', exact: true }).click();
 	await expect(page.getByRole('dialog', { name: 'Move rows to trash?' })).toHaveCount(0);
 	await expect(row).toHaveCount(0);
 	await page.keyboard.press('Meta+z');
 	await expect(row).toBeVisible();
-	console.log('Saved filters, text editor, cell hover, clipboard and trash with undo verified.');
+	console.log('Saved filters, text editor, cell hover, clipboard, duplication and trash with undo verified.');
 
 } finally {
 	await browser.close();

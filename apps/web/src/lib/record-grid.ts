@@ -24,13 +24,18 @@ export function cellPatch(property: Property, edit: CellDraft): Row {
 	return { id: edit.cell.rowId, [edit.cell.column]: fieldValue(property, edit.raw) };
 }
 const managed = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'hub_at']);
-export function duplicateValues(properties: Property[], row: Row): Record<string, string> {
+export function duplicateFields(properties: Property[], row: Row): Row {
 	return Object.fromEntries(
 		properties
 			.filter(
 				(p) => !managed.has(p.col) && !p.derived_by && !p.deprecated && Object.hasOwn(row, p.col)
 			)
-			.map((p) => [p.col, rawValue(row[p.col])])
+			.map((p) => [p.col, row[p.col]])
+	);
+}
+export function duplicateValues(properties: Property[], row: Row): Record<string, string> {
+	return Object.fromEntries(
+		Object.entries(duplicateFields(properties, row)).map(([col, value]) => [col, rawValue(value)])
 	);
 }
 export function moveCell(
