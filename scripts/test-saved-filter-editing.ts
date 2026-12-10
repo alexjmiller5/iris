@@ -186,8 +186,18 @@ try {
 	await page.mouse.move(lastSort.x + lastSort.width / 2, lastSort.y + lastSort.height / 2, { steps: 6 });
 	await page.mouse.up();
 	await expect.poll(order).toEqual(['Reorder Due date sort', 'Reorder Title sort']);
+	await expect.poll(() => {
+		const { definition } = hub.db.db.query("SELECT definition FROM views WHERE id='fixture-filter'").get() as { definition: string };
+		return JSON.parse(definition).sort;
+	}).toEqual([{ column: 'due', direction: 'desc' }, { column: 'title', direction: 'asc' }]);
 	await sortGrips.first().press('ArrowDown');
 	await expect.poll(order).toEqual(['Reorder Title sort', 'Reorder Due date sort']);
+	await expect.poll(() => {
+		const { definition } = hub.db.db.query("SELECT definition FROM views WHERE id='fixture-filter'").get() as { definition: string };
+		return JSON.parse(definition).sort;
+	}).toEqual([{ column: 'title', direction: 'asc' }, { column: 'due', direction: 'desc' }]);
+	await expect.poll(() => hub.db.db.query(`SELECT json_extract(value,'$.sorts') AS legacy
+		FROM iris_preferences WHERE id='query-fixture'`).get()).toMatchObject({ legacy: null });
 	await sorts.getByRole('button', { name: 'Close view menu' }).click();
 	await row.hover();
 	const selection = row.getByRole('checkbox', { name: 'Select Fixture record' });

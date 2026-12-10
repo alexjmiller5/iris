@@ -12,6 +12,7 @@ import {
 	type RunRowActionArgs,
 	type SavedViewDefinition,
 	type SidebarPin,
+	type Sort,
 	type View,
 	type ViewPresentation,
 	type Row
@@ -50,6 +51,7 @@ type ActionColumn = {
 	index: number;
 };
 type LabeledFilter = Filter & { label: string; field?: string };
+type LabeledSort = Sort & { label: string; field?: string };
 type SavedFilters = { filters: Filter[]; groups: FilterGroup[] };
 type CutoutView = {
 	id?: string;
@@ -58,6 +60,7 @@ type CutoutView = {
 	revision?: string;
 	filterCalendar?: CalendarPolicy;
 	savedFilters?: LabeledFilter[];
+	savedSorts?: LabeledSort[];
 	savedFilterGroups?: Array<{ match: FilterGroup['match']; filters: LabeledFilter[] }>;
 	actionColumns?: ActionColumn[];
 	groupBy?: string;
@@ -90,6 +93,11 @@ const creatableTypes = new Set([
 	'document',
 	'attachment'
 ]);
+const systemSortLabels: Record<string, string> = {
+	created_at: 'Created at',
+	updated_at: 'Updated at',
+	id: 'ID'
+};
 const systemColumns = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'hub_at']);
 function actionColumns(definition: SavedViewDefinition, columnCount: number): ActionColumn[] {
 	const actions = definition.actions ?? [];
@@ -258,6 +266,12 @@ export class CutoutWorkspace {
 				revision: revision ?? undefined,
 				filterCalendar: definition ? (calendarPolicy(definition) ?? undefined) : undefined,
 				savedFilters: definition?.filters?.map(labelFilter),
+				savedSorts: definition?.sort?.map((sort) => ({
+					...sort,
+					label:
+						filterColumns.get(sort.column)?.label ?? systemSortLabels[sort.column] ?? sort.column,
+					field: filterColumns.get(sort.column)?.id
+				})),
 				savedFilterGroups: definition?.groups?.map(({ match, filters }) => ({
 					match,
 					filters: filters.map(labelFilter)
@@ -508,17 +522,34 @@ export class CutoutWorkspace {
 		revision: string | undefined,
 		draft: SavedFilters
 	) {
+		return this.saveViewQuery(table, viewId, revision, draft);
+	}
+
+	saveViewSorts(
+		table: string,
+		viewId: string | undefined,
+		revision: string | undefined,
+		sort: Sort[]
+	) {
+		return this.saveViewQuery(table, viewId, revision, { sort });
+	}
+
+	private saveViewQuery(
+		table: string,
+		viewId: string | undefined,
+		revision: string | undefined,
+		changes: Pick<SavedViewDefinition, 'filters' | 'groups' | 'sort'>
+	) {
 		return this.queue(async () => {
 			const { views } = await this.database.request('listViews', { table });
 			const current = views.find(({ id }) => id === viewId);
 			if (viewId && (!current?.definition || !revision))
-				throw new Error('Refresh the view before editing its filters.');
-			if (!viewId && views.length) throw new Error('Open a saved view before editing its filters.');
+				throw new Error('Refresh the view before editing its query.');
+			if (!viewId && views.length) throw new Error('Open a saved view before editing its query.');
 			const definition: SavedViewDefinition = {
 				...current?.definition,
 				version: 2,
-				filters: draft.filters,
-				groups: draft.groups
+				...changes
 			};
 			const saved = await this.database.request('saveView', {
 				table,

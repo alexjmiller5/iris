@@ -293,6 +293,7 @@
 				renameView: workspace.renameView.bind(workspace),
 				previewViewFilters: workspace.previewViewFilters.bind(workspace),
 				saveViewFilters: workspace.saveViewFilters.bind(workspace),
+				saveViewSorts: workspace.saveViewSorts.bind(workspace),
 				deleteView: workspace.deleteView.bind(workspace),
 				loadFavorites: workspace.loadFavorites.bind(workspace),
 				saveFavorite: workspace.saveFavorite.bind(workspace),

@@ -194,6 +194,7 @@ svg {
 }
 #toolbar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
@@ -201,6 +202,7 @@ svg {
 	min-height: 41px;
 	margin-top: 23px;
 }
+.view-strip,
 .tabs,
 .tools {
 	display: flex;
@@ -208,10 +210,23 @@ svg {
 	gap: 4px;
 	min-width: 0;
 }
-.tabs {
-	overflow-x: auto;
-	scrollbar-width: none;
+.view-strip {
+	flex: 1 1 145px;
+	min-width: min(145px, 100%);
 	padding-bottom: 2px;
+}
+.tabs:empty {
+	display: none;
+}
+.view-strip > .tool {
+	flex: none;
+}
+.view-strip > .tool[aria-expanded='true'] {
+	background: var(--hover);
+	color: var(--text);
+}
+#menu .overflow-view > span {
+	overflow-wrap: anywhere;
 }
 .tabs button[data-view-id] {
 	flex: none;
@@ -230,6 +245,10 @@ svg {
 	font-weight: 570;
 	color: light-dark(#73716c, #bcbab6);
 	white-space: nowrap;
+}
+.tabs button > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .tabs button.current {
 	color: var(--text);
@@ -1117,14 +1136,6 @@ button,
 		transform: translateX(calc(-100% - 20px));
 	}
 }
-.tabs {
-	flex: 1;
-	overflow: auto;
-	scrollbar-width: none;
-}
-.tabs::-webkit-scrollbar {
-	display: none;
-}
 .tabs button {
 	flex: none;
 }
@@ -1136,6 +1147,7 @@ button,
 }
 .tools {
 	flex: none;
+	margin-inline-start: auto;
 }
 #bulkbar {
 	gap: 6px;

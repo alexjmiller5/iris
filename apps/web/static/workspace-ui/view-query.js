@@ -65,8 +65,36 @@ function getViewQuery(view) {
 				group(match === 'any' ? 'or' : 'and', filters.map(editable))
 			)
 		]),
-		sorts: view?.queryDefinition?.sorts ?? []
+		sorts:
+			view?.queryDefinition?.sorts ??
+			(view?.savedSorts ?? []).map((saved) => ({
+				field: saved.field ?? saved.column,
+				direction: saved.direction,
+				nulls: view?.queryDefinition?.sortNulls?.[saved.column] ?? defaultSortNulls(saved),
+				saved
+			}))
 	};
+}
+function defaultSortNulls(sort) {
+	return sort.mode === 'options' || sort.direction === 'desc' ? 'last' : 'first';
+}
+function savedSortDraft(sorts) {
+	const sort = [];
+	const sortNulls = {};
+	for (const rule of sorts) {
+		const spec = queryField(rule.field);
+		const column = rule.saved?.column ?? spec?.col.source;
+		if (!column) continue;
+		const mode = rule.saved
+			? rule.saved.mode
+			: spec.col.type === 'select' && spec.order
+				? 'options'
+				: undefined;
+		const definition = { column, direction: rule.direction, ...(mode ? { mode } : {}) };
+		sort.push(definition);
+		if (rule.nulls && rule.nulls !== defaultSortNulls(definition)) sortNulls[column] = rule.nulls;
+	}
+	return { sort, sortNulls };
 }
 function savedFilterDraft(root) {
 	function clauses(node) {
@@ -252,6 +280,11 @@ function manualViewRows(data, view) {
 	return [...data].sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
 }
 function configuredRows(data, view) {
+	if (
+		!view?.queryDefinition?.sorts?.length &&
+		!Object.keys(view?.queryDefinition?.sortNulls ?? {}).length
+	)
+		return view?.savedSorts?.length ? data : manualViewRows(data, view);
 	const sorts = getViewQuery(view).sorts.map(compileSort).filter(Boolean);
 	if (!sorts.length) return manualViewRows(data, view);
 	return [...data].sort((a, b) => {

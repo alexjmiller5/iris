@@ -276,19 +276,94 @@ function heading() {
 	$('#heading').innerHTML =
 		'<span class="big-icon">' + icon('table') + '</span><h1>' + esc(title) + '</h1>';
 }
+const viewStripObserver = new ResizeObserver(layoutViewTabs);
+function layoutViewTabs() {
+	const strip = $('#toolbar .view-strip');
+	const more = strip.querySelector('[data-action="more-views"]');
+	const buttons = [...strip.querySelectorAll('[role="tab"]')];
+	if (!buttons.length) return;
+
+	const previousHidden = buttons.filter((button) => button.hidden);
+	const focused = document.activeElement;
+	const active = buttons.find((button) => button.classList.contains('current')) ?? buttons[0];
+	for (const button of buttons) button.hidden = false;
+	more.hidden = false;
+	active.style.maxWidth = '';
+
+	const width = (element) => element.getBoundingClientRect().width;
+	const gap = parseFloat(getComputedStyle(strip).columnGap);
+	const available = width(strip) - width(strip.querySelector('[data-action="add-view"]')) - gap;
+	const widths = buttons.map(width);
+	const total = widths.reduce((sum, value) => sum + value + gap, -gap);
+	const overflowing = buttons.length > 1 && total > available;
+	const limit = available - (overflowing ? width(more) + gap : 0);
+	const activeWidth = width(active);
+	let spare = limit - activeWidth;
+
+	// Keep the active tab visible and use the rest of the strip for an ordered prefix.
+	if (spare < 0) active.style.maxWidth = Math.max(0, limit) + 'px';
+	buttons.forEach((button, index) => {
+		if (button === active) return;
+		spare -= widths[index] + gap;
+		button.hidden = overflowing && spare < 0;
+	});
+	more.hidden = !overflowing;
+	if (menuAnchor === more) {
+		const hidden = buttons.filter((button) => button.hidden);
+		if (
+			hidden.length !== previousHidden.length ||
+			hidden.some((button, index) => button !== previousHidden[index])
+		) {
+			closeMenu();
+			(more.hidden ? active : more).focus({ preventScroll: true });
+		} else positionMenu(more);
+	} else if (buttons.includes(menuAnchor) && menuAnchor.hidden) {
+		closeMenu();
+		more.focus({ preventScroll: true });
+	} else if (focused === more && more.hidden) {
+		active.focus({ preventScroll: true });
+	} else if (buttons.includes(focused) && focused.hidden) {
+		more.focus({ preventScroll: true });
+	}
+}
+function openViewOverflow(button, last = false) {
+	const hidden = [...$('#toolbar .tabs').querySelectorAll('[role="tab"][hidden]')];
+	if (!hidden.length) return;
+	showMenu(
+		button,
+		hidden
+			.map((tab) =>
+				item(
+					'overflow-view',
+					tab.innerHTML,
+					'',
+					'data-view="' + esc(tab.dataset.view) + '"',
+					'overflow-view'
+				)
+			)
+			.join('')
+	);
+	const menu = $('#menu');
+	menu.setAttribute('aria-label', 'More views');
+	button.setAttribute('aria-expanded', 'true');
+	menu.querySelector(last ? 'button:last-child' : 'button').focus();
+}
 function toolbar() {
 	const view = currentView();
 	const savedFilters = savedFilterLabels(view);
 	const hasFilters = savedFilters.length > 0;
-	const scrollLeft = $('#toolbar .tabs')?.scrollLeft ?? 0;
+	viewStripObserver.disconnect();
 	$('#toolbar').innerHTML =
-		'<div class="tabs" role="tablist" aria-label="Database views">' +
+		'<div class="view-strip"><div class="tabs" role="tablist" aria-label="Database views">' +
 		views
 			.map((view) =>
 				action(
 					'view',
 					'',
-					(icon(view.icon) || icon(viewIcons[view.type] ?? 'table')) + ' ' + esc(view.name),
+					(icon(view.icon) || icon(viewIcons[view.type] ?? 'table')) +
+						'<span>' +
+						esc(view.name) +
+						'</span>',
 					current === view.name ? 'current' : '',
 					'role="tab" aria-selected="' +
 						(current === view.name) +
@@ -299,10 +374,19 @@ function toolbar() {
 						'" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"' +
 						(view.icon && /^[a-z0-9-]+$/.test(view.icon) && !icon(view.icon)
 							? ' data-tabler-icon="' + view.icon + '"'
-							: '')
+							: ''),
+					view.name
 				)
 			)
 			.join('') +
+		'</div>' +
+		action(
+			'more-views',
+			'More views',
+			icon('more'),
+			'tool',
+			'aria-haspopup="dialog" aria-controls="menu" aria-expanded="false" hidden'
+		) +
 		action(
 			'add-view',
 			'Add a view',
@@ -350,13 +434,13 @@ function toolbar() {
 		) +
 		action('new-page', '', 'New', 'new-button', canCreate() ? '' : 'disabled') +
 		'</div>';
-	const tabs = $('#toolbar .tabs');
-	tabs.scrollLeft = scrollLeft;
-	loadCustomViewIcons(tabs, backend.loadTablerIconSet);
+	layoutViewTabs();
+	viewStripObserver.observe($('#toolbar .view-strip'));
+	loadCustomViewIcons($('#toolbar .tabs'), backend.loadTablerIconSet);
 	const definition = getViewQuery(view);
 	const sorts = definition.sorts
-		.filter((sort) => compileSort(sort))
-		.map((sort) => queryField(sort.field).col.label);
+		.map((sort) => sort.saved?.label ?? queryField(sort.field)?.col.label)
+		.filter(Boolean);
 	const viewChip = (section, label) =>
 		action(
 			section,
@@ -469,10 +553,16 @@ function cell(col, row, inPeek = false) {
 function currentView() {
 	return views.find((view) => view.name === current);
 }
-async function changeView(name) {
+async function changeView(name, fromOverflow = false) {
 	const view = views.find((item) => item.name === name);
 	if (view && name !== current) await openLocalTable(activeTableId, view.id ?? name);
-	$('#toolbar [aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	if (fromOverflow) {
+		const target =
+			name === current
+				? $('#toolbar [aria-selected="true"]')
+				: $('#toolbar [data-action="more-views"]');
+		target?.focus({ preventScroll: true });
+	}
 }
 function calendar(data) {
 	const first = new Date(showMonth.getFullYear(), showMonth.getMonth(), 1 - showMonth.getDay());
@@ -1147,8 +1237,11 @@ function closeAnchoredMenu(anchor) {
 	return true;
 }
 function closeMenu() {
+	if (menuAnchor?.dataset.action === 'more-views')
+		menuAnchor.setAttribute('aria-expanded', 'false');
 	menuAnchor = null;
 	const menu = $('#menu');
+	menu.removeAttribute('aria-label');
 	menu.getAnimations().forEach((animation) => animation.cancel());
 	if (menu.dataset.settings === 'true')
 		$('#toolbar [data-action=settings]')?.setAttribute('aria-expanded', 'false');
@@ -1729,8 +1822,12 @@ document.addEventListener('click', (event) => {
 		case 'add-view':
 			openViewCreator(button);
 			break;
+		case 'more-views':
+			openViewOverflow(button);
+			break;
+		case 'overflow-view':
 		case 'view':
-			changeView(button.dataset.view);
+			void changeView(button.dataset.view, type === 'overflow-view');
 			break;
 		case 'prev-month':
 		case 'next-month':
@@ -2093,8 +2190,11 @@ document.addEventListener('keydown', (event) => {
 			toggleSearch(false);
 			database();
 			$('#toolbar [data-action=search]').focus({ preventScroll: true });
-		} else if (!$('#menu').hidden) closeMenu();
-		else if (peekId !== null) closePeek();
+		} else if (!$('#menu').hidden) {
+			const anchor = menuAnchor;
+			closeMenu();
+			if (anchor?.dataset.action === 'more-views') anchor.focus({ preventScroll: true });
+		} else if (peekId !== null) closePeek();
 		else if (narrowSidebar.matches && mobileSidebarOpen) setSidebar(false);
 		else if (!event.repeat && !event.isComposing && !textEditing && selectedRows.size) {
 			event.preventDefault();
@@ -2223,7 +2323,11 @@ function startGridDrag(type, id) {
 	const isView = type === 'view';
 	const horizontal = isView || type === 'column';
 	const grid = isView ? $('#toolbar .tabs') : $('#database');
-	const selector = isView ? '[data-view-id]' : horizontal ? 'th[data-col]' : 'tr[data-record]';
+	const selector = isView
+		? '[data-view-id]:not([hidden])'
+		: horizontal
+			? 'th[data-col]'
+			: 'tr[data-record]';
 	const gap = isView ? parseFloat(getComputedStyle(grid).columnGap) || 0 : 0;
 	const scroll = () => (horizontal ? grid.scrollLeft : grid.scrollTop + $('main').scrollTop);
 	const initialScroll = scroll();
@@ -2309,7 +2413,11 @@ function dropGridItem(event) {
 		return;
 	}
 	if (type === 'view') {
-		moveViewTab(id, index);
+		const target = drag.layout[index].id;
+		moveViewTab(
+			id,
+			views.findIndex((view) => viewIdentity(view) === target)
+		);
 		return;
 	}
 	const before = layoutPositions(type, id);
@@ -2337,12 +2445,39 @@ function moveViewTab(id, index) {
 	views.splice(index, 0, view);
 	writePreference(viewOrderPreference(activeTableId), views.map(viewIdentity), activeTableId);
 	toolbar();
-	const moved = $('#toolbar [data-view-id="' + CSS.escape(id) + '"]');
-	moved?.focus({ preventScroll: true });
-	moved?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	const moved = $('#toolbar [data-view-id="' + CSS.escape(id) + '"]:not([hidden])');
+	(moved ?? $('#toolbar [data-action="more-views"]'))?.focus({ preventScroll: true });
 	announce(view.name + ' moved to position ' + (index + 1));
 }
+$('#menu').addEventListener('keydown', (event) => {
+	const anchor = menuAnchor;
+	if (anchor?.dataset.action !== 'more-views') return;
+	const items = [...event.currentTarget.querySelectorAll('[data-action="overflow-view"]')];
+	const index = items.indexOf(document.activeElement);
+	if (event.key === 'Tab') {
+		if (index === (event.shiftKey ? 0 : items.length - 1)) {
+			closeMenu();
+			anchor.focus({ preventScroll: true });
+		}
+		return;
+	}
+	const next = {
+		ArrowUp: (index + items.length - 1) % items.length,
+		ArrowDown: (index + 1) % items.length,
+		Home: 0,
+		End: items.length - 1
+	}[event.key];
+	if (next === undefined) return;
+	event.preventDefault();
+	items[next]?.focus();
+});
 $('#toolbar').addEventListener('keydown', (event) => {
+	const more = event.target.closest('[data-action="more-views"]');
+	if (more && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+		event.preventDefault();
+		openViewOverflow(more, event.key === 'ArrowUp');
+		return;
+	}
 	const tab = event.target.closest('[data-view-id]');
 	if (
 		!tab ||

@@ -218,7 +218,7 @@ function tableLinks(favorites) {
 		)
 		.join('');
 }
-function writingOrEditing(allowFilterDialog = false) {
+function writingOrEditing(allowQueryDialog = false) {
 	return (
 		pendingWrites > 0 ||
 		preferenceWrites > 0 ||
@@ -227,7 +227,7 @@ function writingOrEditing(allowFilterDialog = false) {
 		) ||
 		document.activeElement?.matches('.record-title:not([readonly])') ||
 		!$('#menu').hidden ||
-		($('#view-options').open && !(allowFilterDialog && viewMenuSection === 'filter')) ||
+		($('#view-options').open && !allowQueryDialog) ||
 		$('#add-property-dialog').open ||
 		$('#add-view-dialog').open ||
 		Boolean($('#column-description-repair')) ||
@@ -332,7 +332,7 @@ function installTable(payload, refreshing) {
 async function openLocalTable(
 	id,
 	view,
-	{ refresh = false, track = true, append = false, allowFilterDialog = false } = {}
+	{ refresh = false, track = true, append = false, allowQueryDialog = false } = {}
 ) {
 	if (!backend) {
 		showWorkspaceStatus('Workspace connection is unavailable.');
@@ -372,7 +372,7 @@ async function openLocalTable(
 		if (!append && request === loadSequence)
 			payload.favorites = await loadTableFavorites(payload.tables);
 		if (request !== loadSequence) return false;
-		if ((refresh || append) && writingOrEditing(allowFilterDialog)) {
+		if ((refresh || append) && writingOrEditing(allowQueryDialog)) {
 			if (append) deferredTableContinuation = true;
 			else deferredRefresh = true;
 			return false;
