@@ -8,6 +8,7 @@ const recentSearchTargets = [];
 let searchIndex = [];
 let searchResults = [];
 let activeSearchResult = 0;
+let renderedSearchQuery;
 
 function rememberSearchTarget(kind, id) {
 	const key = activeTableId + ':' + kind + ':' + id;
@@ -21,7 +22,7 @@ function searchField(text, label = '', block = null) {
 	return { text: content, folded: content.toLocaleLowerCase(), label, block };
 }
 function collectWorkspaceSearch() {
-	return rows.map((row) => ({
+	const records = rows.map((row) => ({
 		key: activeTableId + ':record:' + row.id,
 		id: row.id,
 		tableId: activeTableId,
@@ -35,6 +36,16 @@ function collectWorkspaceSearch() {
 			)
 			.filter((field) => field.text)
 	}));
+	const tables = tableEntries.map((table) => ({
+		key: table.id + ':table:' + table.id,
+		id: table.id,
+		tableId: table.id,
+		kind: 'table',
+		heading: searchField(table.title),
+		meta: 'Table',
+		details: []
+	}));
+	return [...records, ...tables];
 }
 function termsForSearch(value) {
 	const terms = [...value.matchAll(/"([^"]+)"|[^\s"]+/g)].map((match) =>
@@ -84,7 +95,11 @@ function findWorkspaceMatches(value, terms) {
 						: titleMatches
 							? 40
 							: 20;
-		matches.push({ entry, details: details.slice(0, 2), rank });
+		matches.push({
+			entry,
+			details: details.slice(0, 2),
+			rank: rank + (entry.kind === 'table' ? 15 : 0)
+		});
 	}
 	matches.sort((a, b) => b.rank - a.rank);
 	return { items: matches.slice(0, 30), count: matches.length };
@@ -126,7 +141,7 @@ function searchOption({ entry, details }, terms, index) {
 		option.dataset.resultKind = entry.kind;
 		option.innerHTML =
 			'<span class="workspace-result-icon">' +
-			icon(entry.kind === 'document' ? 'file' : 'table') +
+			icon(entry.kind === 'table' ? 'table' : 'file') +
 			'</span><span class="workspace-result-body"><strong></strong>' +
 			'<span class="workspace-result-snippet" hidden></span>' +
 			'<span class="workspace-result-meta"></span></span>' +
@@ -155,9 +170,12 @@ function searchOption({ entry, details }, terms, index) {
 }
 
 function renderWorkspaceSearch() {
-	const terms = termsForSearch(workspaceQuery.value);
-	const { items, count } = findWorkspaceMatches(workspaceQuery.value, terms);
-	const previousKey = searchResults[activeSearchResult]?.entry.key;
+	const value = workspaceQuery.value;
+	const terms = termsForSearch(value);
+	const { items, count } = findWorkspaceMatches(value, terms);
+	const previousKey =
+		value === renderedSearchQuery ? searchResults[activeSearchResult]?.entry.key : undefined;
+	renderedSearchQuery = value;
 	const label = terms.length
 		? count > items.length
 			? 'Showing ' + items.length + ' of ' + count
@@ -211,6 +229,7 @@ function openWorkspaceSearch() {
 	closeMenu();
 	hideCellNotice();
 	searchIndex = collectWorkspaceSearch();
+	renderedSearchQuery = undefined;
 	workspaceQuery.value = '';
 	renderWorkspaceSearch();
 	workspaceSearch.showModal();
@@ -221,7 +240,11 @@ async function openWorkspaceSearchResult(index) {
 	if (!result) return;
 	const { entry } = result;
 	workspaceSearch.close();
-	if (entry.tableId !== activeTableId) await openLocalTable(entry.tableId);
+	if (entry.kind === 'table') {
+		if (await openLocalTable(entry.tableId)) rememberSearchTarget('table', entry.id);
+		return;
+	}
+	if (entry.tableId !== activeTableId && !(await openLocalTable(entry.tableId))) return;
 	if (findRecord(entry.id)) openRow(entry.id);
 	else if (backend?.loadRecord && entry.tableId === activeTableId) {
 		try {

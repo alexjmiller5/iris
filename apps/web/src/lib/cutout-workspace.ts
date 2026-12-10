@@ -842,7 +842,7 @@ export class CutoutWorkspace {
 			? [...new Set([...member.ids, id])]
 			: member.ids.filter((value) => value !== id);
 		if (ids.length !== member.ids.length)
-			await this.persist(table, row, { id: row, [member.field]: ids }, false);
+			await this.persist(table, row, { id: row, [member.field]: ids });
 	}
 
 	saveDocument(
@@ -985,18 +985,27 @@ export class CutoutWorkspace {
 		}));
 	}
 
-	async write(table: string, values: Patch) {
+	async write(table: string, values: Row) {
 		const columns = this.columnsByTable.get(table);
-		if (!columns || !values.id) throw new Error('Open this table before editing.');
-		const patch: Row = { id: values.id };
+		if (!columns) throw new Error('Open this table before editing.');
+		const patch: Row = {};
 		for (const [id, value] of Object.entries(values)) {
 			if (id === 'id') continue;
 			const entry = columns.find(({ column }) => column.id === id);
 			if (!entry?.property || entry.column.readOnly) throw new Error('This property is read-only.');
 			patch[entry.property.col] = value;
 		}
-		if (Object.keys(patch).length > 1)
-			await this.queue(() => this.persist(table, values.id, patch, true));
+		const id = values.id;
+		if (typeof id === 'string') {
+			if (Object.keys(patch).length)
+				await this.queue(() => this.persist(table, id, { ...patch, id }));
+			return;
+		}
+		return this.queue(async () => {
+			const saved = await this.database.request('write', { table, patch });
+			this.revisions.get(table)?.set(String(saved.id), saved);
+			return shapeRow(saved, columns);
+		});
 	}
 
 	runAction(
@@ -1053,7 +1062,7 @@ export class CutoutWorkspace {
 	}
 
 	async trash(table: string, id: string) {
-		await this.queue(() => this.persist(table, id, { id, deleted_at: true }, false));
+		await this.queue(() => this.persist(table, id, { id, deleted_at: true }));
 	}
 
 	private queue<T>(write: () => Promise<T>) {
@@ -1065,24 +1074,17 @@ export class CutoutWorkspace {
 		return next;
 	}
 
-	private async persist(table: string, id: string, patch: Row, mayCreate: boolean) {
+	private async persist(table: string, id: string, patch: Row) {
 		const records = this.revisions.get(table);
 		if (!records) throw new Error('Open this table before editing.');
 		const before = records.get(id);
-		if (!before) {
-			const [existing] = await this.database.request('rows', {
-				view: { table, filters: [{ column: 'id', op: 'eq', value: id }], limit: 1 }
-			});
-			if (existing || !mayCreate) throw new Error('Refresh the table before editing this record.');
-		}
 		const revision = before?.updated_at;
-		if (before && (typeof revision !== 'string' || !validEditTimestamp(revision))) {
+		if (typeof revision !== 'string' || !validEditTimestamp(revision))
 			throw new Error('Refresh the table before editing this record.');
-		}
 		const saved = await this.database.request('write', {
 			table,
 			patch,
-			...(typeof revision === 'string' ? { expectedUpdatedAt: revision } : {})
+			expectedUpdatedAt: revision
 		});
 		(this.revisions.get(table) ?? records).set(id, saved);
 	}

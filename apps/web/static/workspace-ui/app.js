@@ -1078,13 +1078,16 @@ async function saveNewRecord() {
 	const button = $('#peek [data-action=save-record]');
 	button.disabled = true;
 	try {
-		if (!(await persistRow(row, true))) return;
+		const { id, ...fields } = row;
+		const created = await persistRow(fields, true);
+		if (!created) return;
 		newRecord = null;
-		rows.unshift(row);
-		rememberSearchTarget('record', row.id);
+		if (peekId === id) peekId = created.id;
+		rows.unshift(created);
+		rememberSearchTarget('record', created.id);
 		peek();
 		database();
-		announceNewRecord(row, $('#peek .record-title'));
+		announceNewRecord(created, $('#peek .record-title'));
 		recordNavigation();
 	} finally {
 		input.disabled = false;
@@ -1193,8 +1196,7 @@ async function persistRow(patch, fromPeek = false) {
 	pendingWrites++;
 	clearWriteError(fromPeek);
 	try {
-		await backend.write(activeTableId, patch);
-		return true;
+		return (await backend.write(activeTableId, patch)) ?? true;
 	} catch (error) {
 		const detail = error?.violations
 			?.map((item) => item.message)

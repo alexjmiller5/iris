@@ -29,7 +29,6 @@ function openInlineRecord(button) {
 		lane.insertBefore(host, button);
 	}
 	const input = host.querySelector('[data-inline-title]');
-	const id = crypto.randomUUID();
 	let pending = false;
 	let failed = false;
 	finishInlineRecord = async (cancel = false, focus = false) => {
@@ -38,10 +37,11 @@ function openInlineRecord(button) {
 		if (!cancel && name) {
 			pending = true;
 			input.readOnly = true;
-			const row = { id, name };
+			const fields = { name };
 			if (button.dataset.groupField && button.dataset.groupValue)
-				row[button.dataset.groupField] = button.dataset.groupValue;
-			if (!(await persistRow(row))) {
+				fields[button.dataset.groupField] = button.dataset.groupValue;
+			const row = await persistRow(fields);
+			if (!row) {
 				input.readOnly = false;
 				pending = false;
 				failed = true;
@@ -59,9 +59,9 @@ function openInlineRecord(button) {
 				grid
 					.querySelector(
 						'[data-action=cell][data-row="' +
-							CSS.escape(id) +
+							CSS.escape(row.id) +
 							'"][data-field=name],.card[data-row="' +
-							CSS.escape(id) +
+							CSS.escape(row.id) +
 							'"]'
 					)
 					?.focus({ preventScroll: true });

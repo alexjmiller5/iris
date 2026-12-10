@@ -9,6 +9,12 @@ if (!source || new URL(origin).hostname !== '127.0.0.1')
 const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due TEXT');
+logDDL(hub.db, `CREATE TABLE fixture_record (
+	id TEXT PRIMARY KEY NOT NULL, description TEXT,
+	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	deleted_at TEXT, hub_at TEXT
+)`);
 logDDL(hub.db, `CREATE TABLE iris_preferences (
 	id TEXT PRIMARY KEY NOT NULL, key TEXT NOT NULL UNIQUE, scope TEXT NOT NULL, value TEXT NOT NULL,
 	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -18,6 +24,9 @@ logDDL(hub.db, `CREATE TABLE iris_preferences (
 hub.db.db.exec(`
 	INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
 	VALUES ('widgets.due','widgets','due','Due date',5,'date');
+	INSERT INTO catalog_tables (id,kind,display) VALUES ('fixture_record','table','description');
+	INSERT INTO catalog_properties (id,tbl,col,label,sort,type,required)
+	VALUES ('fixture_record.description','fixture_record','description','Description',0,'text',1);
 	UPDATE widgets SET due='2026-12-10',body=replace(hex(zeroblob(48)),'00','Long text ') WHERE id='fixture-record';
 	UPDATE widgets SET due='2026-12-11', title=replace(hex(zeroblob(25)),'00','Wrapped title '),
 		body='First line of notes'||char(10)||'Second line of notes' WHERE id='second-record';
@@ -221,7 +230,32 @@ try {
 	await expect(row).toHaveCount(0);
 	await page.keyboard.press('Meta+z');
 	await expect(row).toBeVisible();
-	console.log('Saved filters, text editor, cell hover, clipboard, duplication and trash with undo verified.');
+	await page.keyboard.press('Meta+k');
+	const palette = page.getByRole('dialog', { name: 'Search workspace' });
+	const query = palette.getByRole('combobox', { name: 'Search workspace' });
+	await query.fill('fixture record');
+	const matches = palette.getByRole('option');
+	await expect(matches.first()).toHaveAttribute('data-result-kind', 'table', { timeout: 4000 });
+	await expect(matches.first()).toHaveAttribute('aria-selected', 'true');
+	await expect(palette.locator('[data-result-kind="record"]').filter({ hasText: 'Fixture record' })).not.toHaveCount(0);
+	await expect(palette.getByRole('listbox')).toHaveAttribute('aria-busy', 'false');
+	await query.press('Enter');
+	await expect(page.getByRole('heading', { name: 'Fixture record', exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Description column' })).toBeVisible();
+	const toolbarNew = page.locator('#toolbar').getByRole('button', { name: 'New', exact: true });
+	await expect(toolbarNew).toBeEnabled();
+	await toolbarNew.click();
+	const draft = page.locator('#peek .record-title');
+	await draft.fill('Created from the toolbar');
+	await draft.press('Enter');
+	await expect.poll(() => hub.db.db.query("SELECT description FROM fixture_record WHERE description='Created from the toolbar'").get()).toMatchObject({ description: 'Created from the toolbar' });
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'New page', exact: true }).click();
+	const inline = page.getByRole('textbox', { name: 'New page title', exact: true });
+	await inline.fill('Created inline');
+	await inline.press('Enter');
+	await expect.poll(() => hub.db.db.query("SELECT description FROM fixture_record WHERE description='Created inline'").get()).toMatchObject({ description: 'Created inline' });
+	console.log('Workspace search, record creation, filter edits, clipboard, and table interactions verified.');
 
 } finally {
 	await browser.close();
