@@ -56,6 +56,11 @@ type CutoutView = {
 	iconRecord?: string;
 };
 type Patch = Row & { id: string };
+const preferenceTable = 'iris_preferences';
+const preferenceFields = ['key', 'scope', 'value'];
+function preferenceScope(table?: string) {
+	return table ? 'table:' + table : 'workspace';
+}
 type NewProperty = { name: string; description: string; type: string; options?: string };
 const creatableTypes = new Set([
 	'text',
@@ -168,14 +173,15 @@ export class CutoutWorkspace {
 
 	async load(tableId?: string, viewName?: string, offset = 0, minimumRows = 0) {
 		const { catalog } = await this.database.request('snapshot');
-		const tables: Table[] = catalog.tables.map((table) => ({
+		const availableTables = catalog.tables.filter((entry) => entry.id !== preferenceTable);
+		const tables: Table[] = availableTables.map((table) => ({
 			id: String(table.id),
 			title: titleOf(table)
 		}));
 		const table =
-			catalog.tables.find((entry) => entry.id === (tableId || this.lastTable)) ??
-			catalog.tables.find((entry) => !entry.readOnly) ??
-			catalog.tables[0];
+			availableTables.find((entry) => entry.id === (tableId || this.lastTable)) ??
+			availableTables.find((entry) => !entry.readOnly) ??
+			availableTables[0];
 		if (!table) {
 			return {
 				tables,
@@ -301,6 +307,15 @@ export class CutoutWorkspace {
 			views,
 			activeView: view?.name ?? views[0].name,
 			hasViewIcons,
+			preferences:
+				catalog.tables.some((entry) => entry.id === preferenceTable) &&
+				preferenceFields.every((field) =>
+					catalog.properties.some(
+						(property) => property.tbl === preferenceTable && property.col === field
+					)
+				)
+					? await this.loadPreferences(id)
+					: null,
 			readOnly: !permissions.writable,
 			viewCreationError:
 				viewList.unavailable ??
@@ -309,6 +324,77 @@ export class CutoutWorkspace {
 					: viewPermissions.reason?.message || 'Saved views are read-only.'),
 			more: rows.length > page.length
 		};
+	}
+
+	private loadPreferences(table: string) {
+		return this.queue(async () => {
+			const rows = await this.readPage(
+				{
+					table: preferenceTable,
+					columns: ['key', 'value'],
+					groups: [
+						{
+							match: 'any',
+							filters: [undefined, table].map((scope) => ({
+								column: 'scope',
+								op: 'eq',
+								value: preferenceScope(scope)
+							}))
+						}
+					]
+				},
+				0,
+				1000
+			);
+			return Object.fromEntries(
+				rows.flatMap(({ key, value }) => {
+					if (typeof key !== 'string' || typeof value !== 'string') return [];
+					try {
+						return [[key, JSON.parse(value)]];
+					} catch {
+						return [];
+					}
+				})
+			);
+		});
+	}
+
+	savePreference(key: string, value: unknown, table?: string, importLegacy = false) {
+		return this.queue(async () => {
+			const permission = await this.database.request('writeability', { table: preferenceTable });
+			if (!permission.writable)
+				throw new Error(
+					permission.reason?.message || 'Workspace preferences could not be saved to Soma.'
+				);
+			const view: View = {
+				table: preferenceTable,
+				filters: [{ column: 'key', op: 'eq', value: key }],
+				limit: 1
+			};
+			const [active] = await this.database.request('rows', { view });
+			const [deleted] = active
+				? []
+				: await this.database.request('rows', {
+						view: { ...view, trash: true }
+					});
+			const before = active ?? deleted;
+			const json = JSON.stringify(value);
+			if ((importLegacy && before) || active?.value === json) return;
+			const revision = before?.updated_at;
+			if (before && (typeof revision !== 'string' || !validEditTimestamp(revision)))
+				throw new Error('Refresh the workspace before saving this preference.');
+			await this.database.request('write', {
+				table: preferenceTable,
+				patch: {
+					...(before ? { id: before.id } : {}),
+					key,
+					scope: preferenceScope(table),
+					value: json,
+					...(deleted ? { deleted_at: null } : {})
+				},
+				...(typeof revision === 'string' ? { expectedUpdatedAt: revision } : {})
+			});
+		});
 	}
 
 	private async readPage(view: View, offset: number, size: number) {
@@ -374,6 +460,25 @@ export class CutoutWorkspace {
 				id: previous.id,
 				expectedUpdatedAt: previous.updated_at
 			});
+		});
+	}
+
+	renameView(table: string, id: string, revision: string, input: string) {
+		const name = input.trim();
+		if (!name || name.length > 100) throw new Error('Enter a view name up to 100 characters.');
+		return this.queue(async () => {
+			const { views } = await this.database.request('listViews', { table });
+			const view = views.find((entry) => entry.id === id);
+			if (!view?.definition) throw new Error('Refresh the view before renaming it.');
+			if (view.name === name) return view.id;
+			const saved = await this.database.request('saveView', {
+				id,
+				table,
+				name,
+				definition: view.definition,
+				expectedUpdatedAt: revision
+			});
+			return saved.id;
 		});
 	}
 

@@ -37,6 +37,7 @@
 
 	type WorkspaceWindow = Window & {
 		irisWorkspaceBackend?: object;
+		irisReplicaPreference?: () => Parameters<typeof replicaSettings>[0];
 		irisWorkspaceRefresh?: () => void;
 		irisWorkspaceNavigationReady?: Promise<void>;
 		irisWorkspaceConnectionChanged?: () => void;
@@ -96,16 +97,22 @@
 			check();
 		}
 		updateConnection();
-		stopSync = runReplicaSync(worker, next, (error, active) => {
-			if (connection?.token !== next.token) return;
-			syncing = active;
-			syncError = error;
-			status =
-				error || (active ? 'Syncing…' : remembered ? 'Connected' : 'Connected for this page.');
-			updateConnection();
-			if (!active) void updateSyncSnapshot(worker);
-			if (error === 'hub HTTP 401' || error === 'hub HTTP 403') void checkRevocation(worker, next);
-		});
+		stopSync = runReplicaSync(
+			worker,
+			next,
+			(error, active) => {
+				if (connection?.token !== next.token) return;
+				syncing = active;
+				syncError = error;
+				status =
+					error || (active ? 'Syncing…' : remembered ? 'Connected' : 'Connected for this page.');
+				updateConnection();
+				if (!active) void updateSyncSnapshot(worker);
+				if (error === 'hub HTTP 401' || error === 'hub HTTP 403')
+					void checkRevocation(worker, next);
+			},
+			() => replicaSettings((window as WorkspaceWindow).irisReplicaPreference?.())
+		);
 		scheduleRefresh();
 	}
 
@@ -266,6 +273,7 @@
 				runAction: workspace.runAction.bind(workspace),
 				trash: workspace.trash.bind(workspace),
 				undoSavedChange: workspace.undoSavedChange.bind(workspace),
+				savePreference: workspace.savePreference.bind(workspace),
 				savedUndoShortcut,
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
@@ -275,6 +283,7 @@
 				columnDescriptionRepair: workspace.columnDescriptionRepair.bind(workspace),
 				repairColumnDescription: workspace.repairColumnDescription.bind(workspace),
 				createView: workspace.createView.bind(workspace),
+				renameView: workspace.renameView.bind(workspace),
 				deleteView: workspace.deleteView.bind(workspace),
 				loadFavorites: workspace.loadFavorites.bind(workspace),
 				saveFavorite: workspace.saveFavorite.bind(workspace),

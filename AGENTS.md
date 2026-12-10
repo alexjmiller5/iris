@@ -13,6 +13,10 @@ The project title is Iris and the slug is `iris`.
   icons for the workspace live in `static/workspace-ui/icons.js`. Optional saved
   view icons come from Soma's `view_icons` table, keyed by `view_id` with a bundled
   Tabler name in `icon`. Table favorites use Soma's `sidebar_pins` API.
+  Workspace and view preferences use the cataloged Soma `iris_preferences` table.
+  Read and write them through the replica and the core write session so they
+  sync and join the same undo history as record edits. Browser key-value
+  storage is read only to import legacy preferences.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.

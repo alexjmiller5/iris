@@ -22,17 +22,95 @@ const tableContinuationObserver = new IntersectionObserver(
 	{ root: document.querySelector('#iris-workspace-main'), rootMargin: '0px 0px 800px 0px' }
 );
 
+const preferences = new Map();
+let preferencesReady = false;
+let preferenceWrites = 0;
+window.irisReplicaPreference = () => readPreference('iris:replica');
 function readPreference(key) {
+	return preferences.get(key);
+}
+function readLegacyPreference(key) {
 	try {
 		return JSON.parse(localStorage.getItem(key));
 	} catch {
 		return null;
 	}
 }
-function writePreference(key, value) {
-	try {
-		localStorage.setItem(key, JSON.stringify(value));
-	} catch {}
+function writePreference(key, value, table, legacy = false) {
+	const previous = preferences.get(key);
+	if (!legacy && JSON.stringify(previous) === JSON.stringify(value)) return;
+	preferences.set(key, structuredClone(value));
+	if (!preferencesReady) {
+		showWriteError('Connect to a Soma workspace with Iris preferences to save this setting.');
+		return;
+	}
+	preferenceWrites++;
+	return backend
+		.savePreference(key, value, table, legacy)
+		.then(() => true)
+		.catch((error) => {
+			showWriteError(
+				error?.violations?.[0]?.message || error?.message || 'Could not save this preference.'
+			);
+			if (!legacy) deferredRefresh = true;
+			return false;
+		})
+		.finally(() => {
+			preferenceWrites--;
+			flushDeferredRefresh();
+		});
+}
+function installPreferences(values, table, items) {
+	preferencesReady = values != null;
+	if (!preferencesReady) return;
+	function installLegacy(storageKey, entries, scope) {
+		const pending = entries.flatMap(([key, legacy]) => {
+			preferences.delete(key);
+			if (Object.hasOwn(values, key)) {
+				preferences.set(key, values[key]);
+				return [];
+			}
+			return legacy == null ? [] : [writePreference(key, legacy, scope, true)];
+		});
+		if (!entries.some(([, legacy]) => legacy != null)) return;
+		void Promise.all(pending).then((results) => {
+			if (!results.every(Boolean)) return;
+			try {
+				localStorage.removeItem(storageKey);
+			} catch {}
+		});
+	}
+	for (const key of [
+		'iris.appearance',
+		sidebarPreference,
+		'iris.workspace.record-layout',
+		'iris:replica'
+	]) {
+		const legacy = key === 'iris.appearance' ? readLegacyAppearance() : readLegacyPreference(key);
+		installLegacy(key, [[key, legacy]]);
+	}
+	if (table) {
+		const tabs = viewOrderPreference(table);
+		installLegacy(tabs, [[tabs, readLegacyPreference(tabs)]], table);
+		for (const view of items) {
+			const key = viewPreference(table, view);
+			const legacy = readLegacyPreference(key);
+			installLegacy(
+				key,
+				[
+					[key, legacy?.layout],
+					[viewQueryPreference(table, view), legacy?.queryDefinition],
+					[viewRowOrderPreference(table, view), undefined]
+				],
+				table
+			);
+		}
+	}
+	desktopSidebarOpen = readPreference(sidebarPreference) !== true;
+	const recordLayout = readPreference('iris.workspace.record-layout');
+	recordOpeningMode = ['center', 'side', 'full'].includes(recordLayout) ? recordLayout : 'center';
+	applyIrisAppearance(readPreference('iris.appearance'));
+	layoutSidebar();
 }
 function viewIdentity(view) {
 	return view.id ?? view.name;
@@ -53,13 +131,19 @@ function orderViewTabs(table, items) {
 function viewPreference(table, view) {
 	return 'iris.workspace.layout.' + table + '.' + (view.id ?? view.name);
 }
+function viewQueryPreference(table, view) {
+	return 'iris.workspace.query.' + table + '.' + viewIdentity(view);
+}
+function viewRowOrderPreference(table, view) {
+	return 'iris.workspace.row-order.' + table + '.' + viewIdentity(view);
+}
 function activeFavoritePins() {
 	return favoriteState.pins.filter((pin) => !pin.deleted_at && !pin.unavailable);
 }
 
 async function loadTableFavorites(tables) {
 	if (!tables.length || !backend.loadFavorites) return favoriteState;
-	const cached = readPreference(legacyFavoritesKey);
+	const cached = readLegacyPreference(legacyFavoritesKey);
 	const knownTables = new Set(tables.map(({ id }) => id));
 	const legacy = Array.isArray(cached)
 		? [...new Set(cached.filter((id) => knownTables.has(id)))]
@@ -82,7 +166,7 @@ async function loadTableFavorites(tables) {
 
 function applyTableFavorites() {
 	const selected = new Set(activeFavoritePins().map((pin) => pin.tbl));
-	const legacy = favoriteState.unavailable ? readPreference(legacyFavoritesKey) : null;
+	const legacy = favoriteState.unavailable ? readLegacyPreference(legacyFavoritesKey) : null;
 	if (Array.isArray(legacy)) for (const id of legacy) selected.add(id);
 	for (const table of tableEntries) table.favorite = selected.has(table.id);
 	favorite = selected.has(activeTableId);
@@ -137,6 +221,7 @@ function tableLinks(favorites) {
 function writingOrEditing() {
 	return (
 		pendingWrites > 0 ||
+		preferenceWrites > 0 ||
 		Boolean(inlineEdit || finishInlineRecord || recordTitleDraft || newRecord || stripPointer) ||
 		document.activeElement?.matches('.record-title:not([readonly])') ||
 		!$('#menu').hidden ||
@@ -199,19 +284,21 @@ function installTable(payload, refreshing) {
 		width: Number.isFinite(col.width) ? Math.min(620, Math.max(42, col.width)) : 145
 	}));
 	columns = [...catalogColumns];
+	installPreferences(payload.preferences, activeTableId, payload.views ?? []);
 	views = orderViewTabs(
 		activeTableId,
 		(payload.views ?? []).map((view) => ({
 			...view,
-			...readPreference(viewPreference(activeTableId, view))
+			layout: readPreference(viewPreference(activeTableId, view)),
+			queryDefinition: readPreference(viewQueryPreference(activeTableId, view)),
+			rowOrder: readPreference(viewRowOrderPreference(activeTableId, view))
 		}))
 	);
 	if (activeTableId && !views.length)
 		views = [
 			{
 				name: 'Table',
-				type: 'table',
-				...readPreference(viewPreference(activeTableId, { name: 'Table' }))
+				type: 'table'
 			}
 		];
 	current =

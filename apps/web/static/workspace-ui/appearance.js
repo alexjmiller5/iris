@@ -10,11 +10,16 @@
 		});
 	}
 
-	try {
-		apply(localStorage.getItem(preference));
-	} catch {
-		apply('system');
-	}
+	window.applyIrisAppearance = apply;
+	window.readLegacyAppearance = () => {
+		try {
+			const value = localStorage.getItem(preference);
+			return Object.hasOwn(modes, value) ? value : null;
+		} catch {
+			return null;
+		}
+	};
+	apply('system');
 
 	window.irisAppearanceControl = () =>
 		'<label class="appearance-control"><span>Appearance</span>' +
@@ -44,12 +49,6 @@
 	document.addEventListener('change', (event) => {
 		if (!event.target.matches('[data-appearance-control]')) return;
 		apply(event.target.value);
-		try {
-			localStorage.setItem(preference, root.dataset.appearance);
-		} catch {}
-	});
-
-	window.addEventListener('storage', (event) => {
-		if (event.key === preference || event.key === null) apply(event.newValue);
+		writePreference(preference, root.dataset.appearance);
 	});
 })();

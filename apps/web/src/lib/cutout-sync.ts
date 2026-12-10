@@ -2,11 +2,14 @@ import type { WorkspaceDatabase } from './database';
 import type { HubConnection } from './device-enrollment';
 import { ChangeSocket, leadership, SyncScheduler } from './sync-status';
 
-export function replicaSettings() {
+export function replicaSettings(preference?: { maxRows?: number; tables?: object }) {
 	try {
-		const { maxRows, tables } = JSON.parse(localStorage.getItem('iris:replica') ?? '{}');
+		const { maxRows, tables } = preference ?? {};
 		return {
-			maxRows: Number.isSafeInteger(maxRows) && maxRows >= 0 ? (maxRows as number) : 50_000,
+			maxRows:
+				typeof maxRows === 'number' && Number.isSafeInteger(maxRows) && maxRows >= 0
+					? maxRows
+					: 50_000,
 			tables: Object.fromEntries(
 				Object.entries(tables ?? {}).filter(
 					(entry): entry is [string, boolean] => typeof entry[1] === 'boolean'
@@ -22,7 +25,8 @@ export function replicaSettings() {
 export function runReplicaSync(
 	database: WorkspaceDatabase,
 	connection: HubConnection,
-	report: (error: string, syncing: boolean) => void
+	report: (error: string, syncing: boolean) => void,
+	preferences: () => ReturnType<typeof replicaSettings> = replicaSettings
 ) {
 	let leader = false;
 	let error = '';
@@ -32,7 +36,7 @@ export function runReplicaSync(
 			ready: online,
 			async run() {
 				try {
-					await database.request('sync', { ...connection, ...replicaSettings() });
+					await database.request('sync', { ...connection, ...preferences() });
 					error = '';
 				} catch (cause) {
 					error = cause instanceof Error ? cause.message : String(cause);

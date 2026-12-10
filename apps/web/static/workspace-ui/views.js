@@ -399,6 +399,7 @@ function applyViewQuery(rebuild) {
 	delete view.sort;
 	delete view.typedFilter;
 	delete view.sortOrder;
+	writePreference(viewQueryPreference(activeTableId, view), editedQuery, activeTableId);
 	clearSelection();
 	toolbar();
 	database();
@@ -805,11 +806,17 @@ function viewCreationFields(layout) {
 	return columns.filter((column) => types.includes(column.type));
 }
 
-function openViewCreator(anchor) {
+let viewBeingRenamed = null;
+function openViewCreator(anchor, rename = null) {
 	const panel = $('#add-view-dialog');
 	if (!activeTableId || viewCreationError || panel.open || writingOrEditing()) return;
 	const form = $('#add-view-form');
 	form.reset();
+	viewBeingRenamed = rename;
+	$('#add-view-title').textContent = rename ? 'Rename view' : 'New view';
+	form.querySelector('[type=submit]').textContent = rename ? 'Save name' : 'Create view';
+	form.elements.layout.closest('label').hidden = Boolean(rename);
+	form.elements.name.value = rename?.name ?? '';
 	form.elements.layout.querySelector('[value=board]').disabled =
 		!viewCreationFields('board').length;
 	form.elements.layout.querySelector('[value=calendar]').disabled =
@@ -819,6 +826,7 @@ function openViewCreator(anchor) {
 	$('#add-view-error').hidden = true;
 	showCreationPopover(panel, anchor);
 	form.elements.name.focus({ preventScroll: true });
+	if (rename) form.elements.name.select();
 }
 
 function installViewCreator() {
@@ -862,14 +870,18 @@ function installViewCreator() {
 		const error = $('#add-view-error');
 		fields.disabled = true;
 		error.hidden = true;
+		const rename = viewBeingRenamed;
+		const selected = currentView()?.id ?? current;
 		let id;
 		try {
-			id = await backend.createView(table, {
-				name: name.value,
-				kind: layout.value,
-				field: field.value,
-				endField: endField.value
-			});
+			id = rename
+				? await backend.renameView(table, rename.id, rename.revision, name.value)
+				: await backend.createView(table, {
+						name: name.value,
+						kind: layout.value,
+						field: field.value,
+						endField: endField.value
+					});
 		} catch (failure) {
 			error.textContent =
 				failure?.violations?.map((violation) => violation.message).join(' ') ||
@@ -882,11 +894,11 @@ function installViewCreator() {
 		if (!id) return;
 		panel.close();
 		deferredRefresh = false;
-		if (await openLocalTable(table, id)) {
-			const tab = $('#toolbar [aria-selected=true]');
+		if (await openLocalTable(table, rename ? selected : id, { refresh: Boolean(rename) })) {
+			const tab = $('#toolbar [data-view-id="' + CSS.escape(id) + '"]');
 			tab?.focus({ preventScroll: true });
 			tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-			announce('View created');
+			announce(rename ? 'View renamed' : 'View created');
 		}
 	});
 }
@@ -903,6 +915,9 @@ function openViewTabMenu(tab) {
 				'data-icon-record="' + esc(view.iconRecord) + '"'
 			)
 		: '';
+	const rename = viewCreationError
+		? ''
+		: item('rename-view', 'Rename view', '', 'data-saved-view="' + esc(view.id) + '"');
 	const trash = viewCreationError
 		? ''
 		: item(
@@ -913,7 +928,7 @@ function openViewTabMenu(tab) {
 				'danger'
 			);
 	if (!editIcon && !trash) return false;
-	showMenu(tab, editIcon + trash, 'button');
+	showMenu(tab, rename + editIcon + trash, 'button');
 	return true;
 }
 

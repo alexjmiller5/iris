@@ -117,9 +117,6 @@ const sidebarPreference = 'iris.sidebar.collapsed';
 let desktopSidebarOpen = true;
 let mobileSidebarOpen = false;
 const collapsedSections = new Set();
-try {
-	desktopSidebarOpen = localStorage.getItem(sidebarPreference) !== 'true';
-} catch {}
 const sidebarIsOpen = () => (narrowSidebar.matches ? mobileSidebarOpen : desktopSidebarOpen);
 function layoutSidebar() {
 	const open = sidebarIsOpen();
@@ -133,9 +130,7 @@ function setSidebar(open, track = true) {
 	if (narrowSidebar.matches) mobileSidebarOpen = open;
 	else {
 		desktopSidebarOpen = open;
-		try {
-			localStorage.setItem(sidebarPreference, String(!open));
-		} catch {}
+		writePreference(sidebarPreference, !open);
 	}
 	closeMenu();
 	layoutSidebar();
@@ -570,7 +565,6 @@ function database() {
 	tableContinuationObserver.disconnect();
 	deferredTableContinuation = false;
 	if (currentView()) currentView().layout = layoutForCurrentView();
-	rememberWorkspaceChange();
 	const db = $('#database');
 	db.style.setProperty('--table-width', gridWidth() + 'px');
 	const horizontal = db.scrollLeft,
@@ -1357,8 +1351,7 @@ function rememberWorkspaceChange() {
 	if (!activeTableId || !currentView()) return;
 	const view = currentView();
 	view.layout = layoutForCurrentView();
-	const visible = { layout: view.layout, queryDefinition: view.queryDefinition };
-	writePreference(viewPreference(activeTableId, view), visible);
+	writePreference(viewPreference(activeTableId, view), view.layout, activeTableId);
 }
 async function trashRows(targets) {
 	if (!writable || !targets.length || pendingWrites) return;
@@ -1519,6 +1512,7 @@ function menuFor(kind, button) {
 function changeColumnVisibility(field) {
 	if (hiddenColumns.has(field)) hiddenColumns.delete(field);
 	else hiddenColumns.add(field);
+	rememberWorkspaceChange();
 	database();
 }
 document.addEventListener('click', (event) => {
@@ -1586,6 +1580,14 @@ document.addEventListener('click', (event) => {
 		case 'favorite':
 			void toggleFavorite(button);
 			break;
+		case 'rename-view': {
+			const view = views.find(({ id }) => id === button.dataset.savedView);
+			if (view) {
+				const tab = $('#toolbar [data-view-id="' + CSS.escape(view.id) + '"]');
+				openViewCreator(tab, view);
+			}
+			break;
+		}
 		case 'delete-view':
 			void removeView(button.dataset.savedView);
 			break;
@@ -1738,6 +1740,7 @@ document.addEventListener('click', (event) => {
 		case 'wrap-column':
 			if (wrappedColumns.has(col.id)) wrappedColumns.delete(col.id);
 			else wrappedColumns.add(col.id);
+			rememberWorkspaceChange();
 			database();
 			break;
 		case 'column-left':
@@ -1748,6 +1751,7 @@ document.addEventListener('click', (event) => {
 			if (target) {
 				const before = layoutPositions();
 				move(columns, col, target, step === 1);
+				rememberWorkspaceChange();
 				database();
 				animateReorder(before);
 			}
@@ -2153,11 +2157,13 @@ function dropGridItem(event) {
 			columns.find((col) => col.id === target.id),
 			after
 		);
+		rememberWorkspaceChange();
 	} else {
 		const view = currentView();
 		const order = manualViewRows(rows, view).map((row) => row.id);
 		move(order, id, target.id, after);
 		view.rowOrder = order;
+		writePreference(viewRowOrderPreference(activeTableId, view), order, activeTableId);
 	}
 	database();
 	animateReorder(before, false);
@@ -2170,7 +2176,7 @@ function moveViewTab(id, index) {
 	if (!activeTableId || from < 0 || index < 0 || index >= views.length || index === from) return;
 	const [view] = views.splice(from, 1);
 	views.splice(index, 0, view);
-	writePreference(viewOrderPreference(activeTableId), views.map(viewIdentity));
+	writePreference(viewOrderPreference(activeTableId), views.map(viewIdentity), activeTableId);
 	toolbar();
 	const moved = $('#toolbar [data-view-id="' + CSS.escape(id) + '"]');
 	moved?.focus({ preventScroll: true });
@@ -2297,7 +2303,6 @@ document.addEventListener(
 	true
 );
 
-recordOpeningMode = readPreference('iris.workspace.record-layout') ?? 'center';
 installViewOptions();
 installColumnEditor();
 installViewCreator();

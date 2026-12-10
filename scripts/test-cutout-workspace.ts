@@ -2,11 +2,25 @@ import { chromium, expect } from '@playwright/test';
 import { enrollmentHub } from './enrollment-hub';
 import { installCoreSchemas, logDDL } from './workspace-regression-hub';
 
-const origin = 'http://127.0.0.1:19614';
+const origin = process.env.IRIS_TEST_ORIGIN ?? 'http://127.0.0.1:19614';
+if (new URL(origin).hostname !== '127.0.0.1') throw new Error('Use the disposable local workspace.');
 const source = process.argv[2];
 if (!source) throw new Error('Provide a Soma checkout for the isolated Worker fixture.');
 const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
+logDDL(hub.db, `CREATE TABLE iris_preferences (
+	id TEXT PRIMARY KEY NOT NULL, key TEXT NOT NULL UNIQUE, scope TEXT NOT NULL, value TEXT NOT NULL,
+	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	deleted_at TEXT, hub_at TEXT
+)`);
+hub.db.db.exec(`
+	INSERT INTO catalog_tables(id,kind,display) VALUES ('iris_preferences','table','id');
+	INSERT INTO catalog_properties(id,tbl,col,type) VALUES
+		('iris_preferences.key','iris_preferences','key','text'),
+		('iris_preferences.scope','iris_preferences','scope','text'),
+		('iris_preferences.value','iris_preferences','value','json');
+`);
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN scheduled_on TEXT');
 hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
 	VALUES ('widgets.scheduled_on','widgets','scheduled_on','Scheduled on',5,'date');
@@ -39,7 +53,7 @@ const browser = cdp
 	: await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
 const page = cdp
 	? browser.contexts().flatMap((context) => context.pages()).find((page) => new URL(page.url()).origin === origin)
-	: await browser.newPage();
+	: await browser.newPage({ viewport: { width: 1600, height: 1000 }, ignoreHTTPSErrors: true });
 if (!page) throw new Error('Open the isolated cutout-smoke page before running through CDP.');
 const tab = await page.context().newCDPSession(page);
 const setOffline = (offline: boolean) => tab.send('Network.emulateNetworkConditions', {
@@ -108,7 +122,52 @@ try {
 	await expect(headers.filter({ hasText: 'Quantity' }).locator('svg').first()).toHaveAttribute('data-icon', 'hash');
 	await expect(headers.filter({ hasText: 'Tags' }).locator('svg')).toHaveAttribute('data-icon', 'tags');
 	const quantityHeader = page.getByRole('button', { name: 'Quantity column', exact: true });
+	const columnOrder = () => headers.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-col')));
+	const originalOrder = await columnOrder();
+	const dateHeader = page.getByRole('button', { name: 'Scheduled on column', exact: true });
+	async function dragColumn(source: typeof quantityHeader, target: typeof quantityHeader) {
+		const start = (await source.boundingBox())!;
+		const end = (await target.boundingBox())!;
+		await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(end.x + end.width * 0.75, end.y + end.height / 2, { steps: 12 });
+		await page.mouse.up();
+	}
+	await dragColumn(quantityHeader, dateHeader);
+	await expect.poll(columnOrder).not.toEqual(originalOrder);
+	const savedViewLayout = () => hub.db.db.query(
+		"SELECT value FROM iris_preferences WHERE key='iris.workspace.layout.widgets.fixture-view' AND deleted_at IS NULL"
+	).get() as { value: string } | null;
+	await expect.poll(() => savedViewLayout()?.value, { timeout: 20_000 }).toBeTruthy();
+	await page.keyboard.press('Meta+z');
+	await expect.poll(columnOrder).toEqual(originalOrder);
+	await expect.poll(savedViewLayout, { timeout: 20_000 }).toBeNull();
+	await expect(legacy.getByRole('button', { name: 'Open ' + editedTitle })).toHaveCount(1);
+	await page.getByRole('tab', { name: 'Unfiltered', exact: true }).click();
+	await page.getByRole('tab', { name: 'Ready', exact: true }).click();
+	await expect.poll(columnOrder).toEqual(originalOrder);
+	const readyTab = page.getByRole('tab', { name: 'Ready', exact: true });
+	const unfilteredTab = page.getByRole('tab', { name: 'Unfiltered', exact: true });
+	await dragColumn(readyTab, unfilteredTab);
+	const tabOrder = ['fixture-other-view', 'fixture-view'];
+	await expect(page.getByRole('tab')).toHaveText(['Unfiltered', 'Ready']);
+	await expect.poll(() => {
+		const row = hub.db.db.query(
+			"SELECT value FROM iris_preferences WHERE key='iris.workspace.view-order.widgets' AND deleted_at IS NULL"
+		).get() as { value: string } | null;
+		return JSON.parse(row?.value ?? 'null');
+	}, { timeout: 20_000 }).toEqual(tabOrder);
 	const menu = page.locator('#menu');
+	await unfilteredTab.click({ button: 'right' });
+	await menu.getByRole('button', { name: 'Rename view', exact: true }).click();
+	const rename = page.getByRole('dialog', { name: 'Rename view', exact: true });
+	await rename.getByRole('textbox', { name: 'Name' }).fill('Renamed');
+	await rename.getByRole('button', { name: 'Save name' }).click();
+	await expect(page.getByRole('tab')).toHaveText(['Renamed', 'Ready']);
+	await expect(readyTab).toHaveAttribute('aria-selected', 'true');
+	await expect.poll(() => (hub.db.db.query(
+		"SELECT name FROM views WHERE id='fixture-other-view'"
+	).get() as { name: string }).name, { timeout: 20_000 }).toBe('Renamed');
 	const hide = menu.getByRole('button', { name: 'Hide in view' });
 	await quantityHeader.click();
 	await expect(hide).toBeVisible();
@@ -123,14 +182,18 @@ try {
 	})).toBe(true);
 	await hide.click();
 	await expect(quantityHeader).toHaveCount(0);
-	await page.getByRole('tab', { name: 'Unfiltered', exact: true }).click();
+	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').hidden, { timeout: 20_000 }).toContain('quantity');
+	await page.getByRole('tab', { name: 'Renamed', exact: true }).click();
 	await expect(quantityHeader).toBeVisible();
 	await page.getByRole('tab', { name: 'Ready', exact: true }).click();
 	await expect(quantityHeader).toHaveCount(0);
 	await page.getByRole('button', { name: 'View settings', exact: true }).click();
 	await menu.getByRole('button', { name: 'Quantity', exact: true }).click();
 	await expect(quantityHeader).toBeVisible();
-	await page.getByRole('button', { name: 'View settings', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').hidden, { timeout: 20_000 }).toEqual([]);
+	await expect(page.locator('#database')).toHaveAttribute('aria-busy', 'false');
 	const secondRow = page.locator('[data-record="second-record"]');
 	await secondRow.getByRole('button', { name: 'Done!', exact: true }).press('Enter');
 	await expect(secondRow).toHaveCount(0);

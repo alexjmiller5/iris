@@ -3,6 +3,24 @@
 Iris is a local-first workspace for catalogued Soma databases. The Svelte web
 app runs in a browser and in the Tauri desktop launcher for macOS.
 
+## Synced workspace preferences
+
+For a Soma hub that does not yet have the Iris preference table, run these
+commands from an enrolled Soma CLI, then sync. The workspace uses this table
+for view order, column order and visibility, appearance, and layout preferences.
+Iris keeps those settings available offline through the local Soma replica.
+
+```sh
+soma table create iris_preferences 'key:text!' 'scope:text!' 'value:json!' \
+  --description 'key=Stable Iris preference key.' \
+  --description 'scope=Workspace or table scope for the preference.' \
+  --description 'value=JSON preference value.'
+soma table set iris_preferences --kind table --display key \
+  --description 'Workspace and saved view preferences for Iris.'
+soma sql "CREATE UNIQUE INDEX iris_preferences_key ON iris_preferences(key)"
+soma sync
+```
+
 ## Develop
 
 Run `nix develop` for the pinned Bun toolchain. Install workspace dependencies,
