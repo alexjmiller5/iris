@@ -413,28 +413,6 @@ td:last-child {
 	padding: 0 8px;
 	background: light-dark(#fff, #292929);
 }
-.row-action-controls {
-	display: flex;
-	align-items: center;
-	gap: 3px;
-	padding-inline: 5px;
-}
-.row-action-controls .row-action {
-	margin-inline: 0;
-}
-.copy-row-id {
-	display: grid;
-	place-items: center;
-	width: 23px;
-	height: 26px;
-	flex: none;
-	border-radius: 5px;
-	color: var(--muted);
-}
-.copy-row-id .ico {
-	width: 14px;
-	height: 14px;
-}
 .cell.row-action:hover:not(:disabled) {
 	background: light-dark(#eee, #343434);
 }

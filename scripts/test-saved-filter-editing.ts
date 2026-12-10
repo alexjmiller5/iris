@@ -70,9 +70,13 @@ try {
 	await page.evaluate(() => { document.documentElement.dataset.appearance = 'light'; });
 	await expect.poll(() => labelColor(statusBadge)).not.toBe(colorWhite);
 	await expect.poll(() => labelColor(tagBadge)).not.toBe(colorWhite);
-	const copy = row.getByRole('button', { name: 'Copy row ID' });
-	const done = (await row.getByRole('button', { name: 'Done', exact: true }).boundingBox())!;
-	expect((await copy.boundingBox())!.x).toBeGreaterThanOrEqual(done.x + done.width);
+	const copy = row.getByRole('button', { name: 'Copy ID', exact: true });
+	const copyColumn = page.getByRole('button', { name: 'Copy ID column', exact: true });
+	await expect(copyColumn).toBeVisible();
+	await expect(copy).toBeVisible();
+	expect(await row.locator('td[data-col]').evaluateAll((cells) =>
+		cells.slice(0, 3).map((cell) => cell.getAttribute('data-col'))
+	)).toEqual(['action:done', 'button:copy-id', 'name']);
 	await copy.click();
 	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('fixture-record');
 	await page.getByRole('button', { name: 'Body column', exact: true }).click();
@@ -123,6 +127,7 @@ try {
 		has: page.getByRole('button', { name: 'Title for Fixture record', exact: true })
 	});
 	const duplicate = page.getByRole('button', { name: 'Duplicate', exact: true });
+	await expect(duplicate.locator('[data-icon="duplicate"]')).toHaveCount(1);
 	await duplicate.click({ timeout: 4000 });
 	await expect.poll(async () => ({
 		rows: await matchingRows.count(),

@@ -1,7 +1,5 @@
 function layoutForCurrentView() {
-	const copyIdAfter = currentView()?.layout?.copyIdAfter;
 	return {
-		...(copyIdAfter ? { copyIdAfter } : {}),
 		widths: Object.fromEntries(columns.map((col) => [col.id, col.width])),
 		order: gridColumns(true).map((col) => col.id),
 		hidden: [...hiddenColumns],
@@ -10,8 +8,20 @@ function layoutForCurrentView() {
 }
 function applyViewLayout(view) {
 	const layout = view?.layout;
-	const defaults = new Map(catalogColumns.map((col, index) => [col.id, { col, index }]));
-	const order = new Map((layout?.order ?? []).map((id, index) => [id, index]));
+	const fields = [...(layout?.order ?? [])];
+	if (view?.type === 'table' && layout?.copyIdAfter && !fields.includes(copyIdColumn.id)) {
+		const anchor = 'action:' + layout.copyIdAfter;
+		const index = fields.indexOf(anchor);
+		if (!fields.length) fields.push(...columns.map(({ id }) => id));
+		if (index === -1) fields.unshift(anchor, copyIdColumn.id);
+		else fields.splice(index + 1, 0, copyIdColumn.id);
+		view.layout = { ...layout, order: fields };
+	}
+	if (view?.type === 'table' && fields.includes(copyIdColumn.id)) columns.push(copyIdColumn);
+	const defaults = new Map(
+		[...catalogColumns, copyIdColumn].map((col, index) => [col.id, { col, index }])
+	);
+	const order = new Map(fields.map((id, index) => [id, index]));
 	columns = columns.map((col) => ({
 		...col,
 		width: Number.isFinite(layout?.widths?.[col.id])

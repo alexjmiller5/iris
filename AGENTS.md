@@ -18,7 +18,7 @@ The project title is Iris and the slug is `iris`.
   Read and write them through the replica and the core write session so they
   sync and join the same undo history as record edits. Query filters belong in
   the saved view definition so the core applies them before pagination.
-  A layout may set `copyIdAfter` to an action ID to show Copy row ID beside it.
+  The `button:copy-id` view layout entry is a Copy ID button column that uses the browser clipboard.
   Browser key-value storage is read only to import legacy preferences.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in

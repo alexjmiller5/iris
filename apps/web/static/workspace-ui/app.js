@@ -22,6 +22,7 @@ const backend = window.irisWorkspaceBackend;
 let options = {};
 let columns = [];
 let catalogColumns = [];
+const copyIdColumn = { id: 'button:copy-id', label: 'Copy ID', type: 'button', width: 94 };
 let rows = [];
 let title = 'Iris workspace';
 let current = null;
@@ -379,23 +380,22 @@ function visibleRows() {
 }
 function cell(col, row, inPeek = false) {
 	if (['document', 'attachment'].includes(col.type)) return resourceCell(col, row);
-	if (col.actionId) {
-		const rowData = 'data-row="' + esc(row.id) + '"';
-		const run = action(
+	if (col.id === copyIdColumn.id)
+		return action(
+			'copy-row-id',
+			col.label,
+			esc(col.label),
+			'cell row-action',
+			'data-row="' + esc(row.id) + '"'
+		);
+	if (col.actionId)
+		return action(
 			'row-action',
 			col.label,
 			esc(col.label),
 			'cell row-action',
-			rowData + ' data-row-action="' + esc(col.actionId) + '"'
+			'data-row="' + esc(row.id) + '" data-row-action="' + esc(col.actionId) + '"'
 		);
-		if (currentView()?.layout?.copyIdAfter !== col.actionId) return run;
-		return (
-			'<div class="row-action-controls">' +
-			run +
-			action('copy-row-id', 'Copy row ID', icon('copy'), 'copy-row-id', rowData) +
-			'</div>'
-		);
-	}
 
 	if (
 		col.readOnly ||
@@ -591,12 +591,12 @@ function updateBulk() {
 				? action(
 						'bulk-duplicate',
 						'Duplicate',
-						icon('copy'),
+						icon('duplicate'),
 						'bulk-icon',
 						'aria-keyshortcuts="Meta+D Control+D"'
 					)
 				: '') +
-			glyph('bulk-copy', 'Copy row IDs', 'hash', 'bulk-icon') +
+			glyph('bulk-copy', 'Copy row IDs', 'clipboard-text', 'bulk-icon') +
 			(writable ? glyph('bulk-trash', 'Move to trash', 'trash', 'bulk-icon') : '') +
 			glyph('clear-selection', 'Clear selection', 'close', 'bulk-icon')
 		: '';
@@ -1520,12 +1520,14 @@ function menuFor(kind, button) {
 						item('column-sort', 'Sort descending', 'down', field + ' data-value="desc"')
 					: '') +
 				item('fit-column', 'Fit to content', 'expand', field) +
-				item(
-					'wrap-column',
-					wrappedColumns.has(col.id) ? 'Unwrap text' : 'Wrap text',
-					'wrap',
-					field
-				) +
+				(col.type === 'button'
+					? ''
+					: item(
+							'wrap-column',
+							wrappedColumns.has(col.id) ? 'Unwrap text' : 'Wrap text',
+							'wrap',
+							field
+						)) +
 				(col.id === 'name' ? '' : item('hide-column', 'Hide in view', 'close', field))
 			);
 		case 'settings':
