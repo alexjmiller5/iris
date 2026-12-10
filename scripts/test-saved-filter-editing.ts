@@ -181,7 +181,14 @@ try {
 	await expect.poll(order).toEqual(['Reorder Title sort', 'Reorder Due date sort']);
 	await sorts.getByRole('button', { name: 'Close view menu' }).click();
 	await row.hover();
-	await row.getByRole('checkbox', { name: 'Select Fixture record' }).check();
+	const selection = row.getByRole('checkbox', { name: 'Select Fixture record' });
+	await selection.check();
+	await expect(page.locator('#bulkbar')).toBeVisible();
+	await selection.press('Escape');
+	await expect(selection).not.toBeChecked();
+	await expect(selection).toBeFocused();
+	await expect(page.locator('#bulkbar')).toBeHidden();
+	await selection.check();
 	const matchingRows = page.locator('[data-record]').filter({
 		has: page.getByRole('button', { name: 'Title for Fixture record', exact: true })
 	});

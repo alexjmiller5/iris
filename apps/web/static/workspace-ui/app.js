@@ -586,6 +586,12 @@ function clearSelection() {
 	selectedRows.clear();
 	selectionAnchor = null;
 }
+function deselectRows() {
+	clearSelection();
+	for (const checkbox of $('#database').querySelectorAll('[data-select-row]:checked'))
+		checkbox.checked = false;
+	updateBulk();
+}
 function selectedVisibleRows() {
 	return visibleRows().filter((row) => selectedRows.has(row.id));
 }
@@ -1736,8 +1742,7 @@ document.addEventListener('click', (event) => {
 			recordNavigation();
 			break;
 		case 'clear-selection':
-			clearSelection();
-			database();
+			deselectRows();
 			break;
 		case 'bulk-copy': {
 			const ids = selectedVisibleRows().map((row) => row.id);
@@ -2089,7 +2094,10 @@ document.addEventListener('keydown', (event) => {
 		} else if (!$('#menu').hidden) closeMenu();
 		else if (peekId !== null) closePeek();
 		else if (narrowSidebar.matches && mobileSidebarOpen) setSidebar(false);
-		else hideCellNotice();
+		else if (!event.repeat && !event.isComposing && !textEditing && selectedRows.size) {
+			event.preventDefault();
+			deselectRows();
+		} else hideCellNotice();
 	}
 	if (event.key === 'Enter' && el.matches('.record-title:not([readonly])') && !event.isComposing) {
 		event.preventDefault();
