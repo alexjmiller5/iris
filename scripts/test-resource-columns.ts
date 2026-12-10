@@ -7,8 +7,10 @@ try {
 	page.on('pageerror', (error) => errors.push(error.message));
 
 	await page.addInitScript(() => {
-		const rows: { id: string; title: string; body: string }[] = [];
+		const rows: { id: string; title: string; body: string; updated_at: string }[] = [];
 		const files: { id: string; title: string; body: string }[] = [];
+		const initialRevision = '2026-01-01T00:00:00.000Z';
+		let revision = Date.parse(initialRevision);
 		let backend: object;
 		Object.defineProperty(window, 'irisWorkspaceBackend', {
 			configurable: true,
@@ -36,7 +38,7 @@ try {
 					getResource: async (_table: string, _row: string, col: string, id: string) => {
 						const record = (col === 'doc' ? rows : files).find((item) => item.id === id);
 						if (!record) throw Error('Unavailable');
-						return { ...record, updated_at: '2026-01-01T00:00:00.000Z' };
+						return { updated_at: initialRevision, ...record };
 					},
 					saveDocument: async (
 						_table: string,
@@ -44,14 +46,16 @@ try {
 						_col: string,
 						title: string,
 						body: string,
-						prior?: { id: string }
+						prior?: { id: string; revision: string }
 					) => {
-						if (prior)
-							Object.assign(
-								rows.find((item) => item.id === prior.id)!,
-								{ title, body }
-							);
-						else rows.push({ id: String(rows.length), title, body });
+						if (!title.trim()) throw Error('Enter a document title.');
+						const updated_at = new Date(++revision).toISOString();
+						if (prior) {
+							const row = rows.find((item) => item.id === prior.id)!;
+							if (row.updated_at !== prior.revision) throw Error('Stale document revision');
+							Object.assign(row, { title, body, updated_at });
+						} else rows.push({ id: String(rows.length), title, body, updated_at });
+						return { revision: updated_at };
 					},
 					uploadResource: async (_table: string, _row: string, _col: string, file: File) => {
 						files.push({ id: file.name, title: file.name, body: await file.text() });
@@ -91,21 +95,42 @@ try {
 	});
 	await page.goto((process.env.IRIS_TEST_ORIGIN ?? 'http://127.0.0.1:19626') + '/workspace');
 	const addDoc = page.getByRole('button', { name: 'Add to Documents' });
+	const dialog = page.locator('#resource-dialog');
+	const body = dialog.getByRole('textbox', { name: 'Markdown', exact: true });
+	const sourceMode = async (mode: 'source' | 'write') => {
+		await dialog.getByRole('button', { name: 'Markdown options' }).click();
+		await dialog.getByRole('menuitem', { name: 'Markdown ' + mode }).click();
+	};
 	for (const title of ['First document', 'Second document']) {
 		await addDoc.click();
+		await expect(body).toHaveAttribute('contenteditable', 'true');
+		const bounds = (await dialog.boundingBox())!;
+		const viewport = page.viewportSize()!;
+		expect(Math.abs(bounds.x * 2 + bounds.width - viewport.width)).toBeLessThanOrEqual(2);
+		expect(Math.abs(bounds.y * 2 + bounds.height - viewport.height)).toBeLessThanOrEqual(2);
 		await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
-		await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill('# ' + title);
-		await page.getByRole('button', { name: 'Save document' }).click();
+		await sourceMode('source');
+		await body.fill('# ' + title);
+		await sourceMode('write');
+		await expect(body.getByRole('heading', { level: 1, name: title })).toBeVisible();
+		await page.getByRole('button', { name: 'Create document' }).click();
 		await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible();
 	}
 	await page.getByRole('button', { name: 'First document', exact: true }).click();
-	await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
-		'# First document'
-	);
-	await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Renamed document');
-	await page.getByRole('button', { name: 'Save document' }).click();
+	await expect(body.getByRole('heading', { level: 1, name: 'First document' })).toBeVisible();
+	const title = dialog.getByRole('textbox', { name: 'Title', exact: true });
+	await title.fill('');
+	await expect(dialog.getByRole('alert')).toHaveText('Enter a document title.');
+	await title.fill('Renamed document');
+	await expect(dialog.getByRole('status')).toHaveText('Saved on this device');
+	await sourceMode('source');
+	await body.fill('# Revised document');
+	await page.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Renamed document', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Second document', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Renamed document', exact: true }).click();
+	await expect(body.getByRole('heading', { level: 1, name: 'Revised document' })).toBeVisible();
+	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: 'Add to Files' }).click();
 	await page.locator('#resource-form input[type=file]').setInputFiles({
 		name: 'sample.txt',
@@ -125,12 +150,12 @@ try {
 	await page.getByRole('button', { name: 'Upload file' }).click();
 	const markdown = page.getByRole('button', { name: 'sample.md', exact: true });
 	await markdown.click();
-	const body = page.getByRole('textbox', { name: 'Markdown', exact: true });
-	await expect(body).toHaveValue('# Original');
+	await expect(body.getByRole('heading', { level: 1, name: 'Original' })).toBeVisible();
+	await sourceMode('source');
 	await body.fill('# Revised');
-	await page.getByRole('button', { name: 'Save file', exact: true }).click();
+	await page.getByRole('button', { name: 'Close', exact: true }).click();
 	await markdown.click();
-	await expect(body).toHaveValue('# Revised');
+	await expect(body.getByRole('heading', { level: 1, name: 'Revised' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
 	expect(errors).toEqual([]);
 	console.log(

@@ -101,8 +101,8 @@
 			<fieldset>
 				<div id="resource-loading" hidden></div>
 				<div id="resource-document">
-					<label>Title<input name="title" maxlength="250" /></label>
-					<label>Markdown<textarea name="body" rows="12"></textarea></label>
+					<label>Title<input name="title" maxlength="250" placeholder="Untitled" /></label>
+					<div id="resource-editor"></div>
 				</div>
 				<div id="resource-upload">
 					<label>File<input type="file" name="upload" /></label>
@@ -113,7 +113,9 @@
 				</div>
 				<p id="resource-error" role="alert" hidden></p>
 				<div class="add-property-actions">
+					<span id="resource-save-status" role="status"></span>
 					<button type="button" id="resource-remove">Remove link</button>
+					<button type="button" id="resource-discard" hidden>Discard changes</button>
 					<button type="button" id="resource-close">Close</button>
 					<button type="button" id="resource-download" hidden>Download</button>
 					<button type="submit" id="resource-save"></button>

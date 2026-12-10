@@ -45,6 +45,11 @@ async function restoreNavigation(location) {
 	restoringNavigation = true;
 	try {
 		closeMenu();
+		if ($('#resource-dialog').open && !(await closeResourceDialog?.())) {
+			restoringNavigation = false;
+			recordNavigation(true);
+			return;
+		}
 		for (const dialog of workspaceRoot.querySelectorAll('dialog[open]')) dialog.close('cancel');
 		if (location.table && location.row && backend?.resolveRecordLink) {
 			try {

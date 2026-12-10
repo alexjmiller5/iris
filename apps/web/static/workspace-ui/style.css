@@ -3160,13 +3160,21 @@ button,
 }
 
 #resource-dialog {
+	position: fixed;
+	inset: 0;
+	margin: auto;
 	width: min(38rem, calc(100vw - 2rem));
-	max-height: calc(100vh - 2rem);
+	max-height: calc(100dvh - 2rem);
 	border: 1px solid var(--line);
 	border-radius: 12px;
 	padding: 1.25rem;
 	background: light-dark(white, #252525);
 	color: var(--text);
+}
+#resource-dialog.resource-note {
+	width: min(48rem, calc(100vw - 2rem));
+	padding: clamp(1rem, 4vw, 2.5rem);
+	background: light-dark(white, #191919);
 }
 
 #resource-dialog::backdrop {
@@ -3185,8 +3193,7 @@ button,
 	margin: 0.75rem 0;
 }
 
-#resource-form textarea,
-#resource-form input {
+#resource-form :is([name='title'], [name='search'], [name='upload']) {
 	width: 100%;
 	padding: 0.45rem 0.6rem;
 	border: 1px solid var(--line);
@@ -3197,20 +3204,58 @@ button,
 	margin: 0 0 0.8rem;
 	font-size: 1.15rem;
 }
-#resource-form textarea {
-	font-family: ui-monospace, monospace;
+#resource-document > label {
+	gap: 0;
+	font-size: 0;
+}
+#resource-form [name='title'] {
+	padding: 0.4rem 0;
+	border: 0;
+	font-size: clamp(1.35rem, 4vw, 2rem);
+	font-weight: 650;
+}
+#resource-editor {
+	--color-paper: light-dark(white, #191919);
+	--color-ink: var(--text);
+	--color-rule: var(--line);
+	--color-muted: var(--muted);
+	--color-bone: light-dark(#f7f7f5, #262626);
+	--color-accent: light-dark(#246eba, #82b8ed);
+}
+#resource-editor .markdown-editor {
+	border: 0;
+	border-top: 1px solid var(--line);
+	border-radius: 0;
+}
+#resource-editor .ProseMirror {
+	min-height: 15rem;
+	padding-inline-start: 0;
 }
 #resource-form .add-property-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 0.35rem;
 	margin-top: 1rem;
 }
+#resource-form .add-property-actions button {
+	padding: 0.35rem 0.6rem;
+}
+#resource-form .add-property-actions button:enabled:hover {
+	background: var(--hover);
+}
+#resource-save-status {
+	margin-inline-end: auto;
+	color: var(--muted);
+	font-size: 0.8rem;
+}
 #resource-save {
-	padding: 0.35rem 0.65rem;
 	background: var(--blue);
 	color: white;
 }
-
-#resource-form textarea {
-	resize: vertical;
+#resource-form .add-property-actions #resource-save:enabled:hover {
+	background: light-dark(#176fc5, #215f9e);
 }
 
 #resource-results {

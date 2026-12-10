@@ -231,6 +231,7 @@
 
 	onMount(() => {
 		let disposed = false;
+		let navigationReady = false;
 		const surface = window as WorkspaceWindow;
 		const elements: HTMLScriptElement[] = [];
 		let worker: WorkspaceDatabase;
@@ -258,7 +259,7 @@
 		worker.addEventListener('change', changed);
 		function online() {
 			updateConnection();
-			void restore(worker);
+			if (navigationReady) void restore(worker);
 		}
 		window.addEventListener('online', online);
 		window.addEventListener('offline', updateConnection);
@@ -298,6 +299,16 @@
 				loadFavorites: workspace.loadFavorites.bind(workspace),
 				saveFavorite: workspace.saveFavorite.bind(workspace),
 				getResource: workspace.getResource.bind(workspace),
+				mountResourceMarkdown: async (
+					target: HTMLElement,
+					props: Parameters<
+						typeof import('$lib/resource-markdown-editor').mountResourceMarkdown
+					>[1],
+					signal: AbortSignal
+				) => {
+					const { mountResourceMarkdown } = await import('$lib/resource-markdown-editor');
+					if (!signal.aborted) return mountResourceMarkdown(target, props);
+				},
 				saveDocument: workspace.saveDocument.bind(workspace),
 				saveMarkdownResource: workspace.saveMarkdownResource.bind(workspace),
 				resourceMembership: workspace.resourceMembership.bind(workspace),
@@ -331,8 +342,10 @@
 			}
 			if (!document.querySelector('.iris-workspace[data-ready=true]'))
 				throw new Error('The workspace interface did not start.');
-			void restore(worker);
 			await surface.irisWorkspaceNavigationReady;
+			if (disposed) return;
+			navigationReady = true;
+			void restore(worker);
 		}
 		void start()
 			.catch((error) => {
@@ -371,6 +384,8 @@
 <svelte:head>
 	<title>Iris</title>
 	{#each styles as name}<link rel="stylesheet" href={workspaceAsset(name)} />{/each}
+	<!-- Fetch together and leave execution to the ordered loader once the database opens. -->
+	{#each scripts as name}<link rel="preload" as="script" href={workspaceAsset(name)} />{/each}
 </svelte:head>
 
 {@html markup}

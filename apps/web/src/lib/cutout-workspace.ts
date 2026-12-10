@@ -901,11 +901,11 @@ export class CutoutWorkspace {
 					patch: { ...patch, id: existing.id },
 					expectedUpdatedAt: existing.revision
 				});
-				return String(saved.id);
+				return { id: String(saved.id), revision: String(saved.updated_at) };
 			}
 			const id = await this.createResource(target, 'draft_key', draft, patch);
 			await this.setMembership(table, row, column, id, true);
-			return id;
+			return { id };
 		});
 	}
 

@@ -1,3 +1,4 @@
+let closeResourceDialog;
 function resourceCell(col, row) {
 	const values = propertyList(row[col.id]).filter((value) => value && typeof value.id === 'string');
 	const attrs = 'data-field="' + esc(col.id) + '" data-row="' + esc(row.id) + '"';
@@ -26,31 +27,147 @@ async function openResource(anchor, row, column, id) {
 	const fields = form.querySelector('fieldset');
 	const error = $('#resource-error');
 	const save = $('#resource-save');
+	const saveStatus = $('#resource-save-status');
+	const discard = $('#resource-discard');
 	const remove = $('#resource-remove');
 	const downloadButton = $('#resource-download');
+	const editorHost = $('#resource-editor');
+	const heading = $('#resource-heading');
 	const documentMode = column.type === 'document';
 	const editable = writable && !column.readOnly;
 	const args = [activeTableId, row.id, column.id];
+	const lifetime = new AbortController();
+	const current = () => dialog.open && !lifetime.signal.aborted;
+	let destroyEditor;
+	let saveTimer;
+	let saving;
+	let body = '';
+	let savedBody = '';
+	let savedTitle = '';
+	let record;
+	let markdownFile = false;
+	let loading = true;
 	let draft = crypto.randomUUID().replaceAll('-', '');
-	form.elements.upload.onchange = form.elements.body.oninput = () => {
+	form.elements.upload.onchange = () => {
 		draft = crypto.randomUUID().replaceAll('-', '');
-	};
-	dialog.oncancel = (event) => {
-		if (fields.disabled) event.preventDefault();
 	};
 	const showError = (cause) => {
 		error.hidden = false;
 		error.textContent = cause instanceof Error ? cause.message : String(cause);
 	};
+	const changed = () =>
+		Boolean(record && editable && (documentMode || markdownFile)) &&
+		(body !== savedBody || (documentMode && form.elements.title.value !== savedTitle));
+	function edit() {
+		if (!current()) return;
+		if (!changed()) {
+			if (!saving && record && editable) saveStatus.textContent = 'Saved on this device';
+			return;
+		}
+		saveStatus.textContent = 'Unsaved changes';
+		clearTimeout(saveTimer);
+		if (documentMode) saveTimer = setTimeout(() => void persist(), 500);
+	}
+	function persist() {
+		clearTimeout(saveTimer);
+		if (saving) return saving;
+		if (!changed()) return Promise.resolve(true);
+		saving = (async () => {
+			try {
+				saveStatus.textContent = 'Saving…';
+				error.hidden = true;
+				discard.hidden = true;
+				while (current() && changed()) {
+					const nextBody = body;
+					const title = form.elements.title.value;
+					if (documentMode) {
+						const saved = await backend.saveDocument(
+							...args,
+							title,
+							nextBody,
+							{ id, revision: record.updated_at },
+							draft
+						);
+						record.updated_at = saved.revision;
+						savedTitle = title;
+						heading.textContent = title.trim();
+					} else {
+						await backend.saveMarkdownResource(...args, id, record.updated_at, nextBody, draft);
+					}
+					savedBody = nextBody;
+					window.irisWorkspaceRefresh?.();
+				}
+				saveStatus.textContent = 'Saved on this device';
+				return true;
+			} catch (cause) {
+				saveStatus.textContent = 'Unsaved changes';
+				discard.hidden = false;
+				showError(cause);
+				return false;
+			}
+		})().finally(() => {
+			saving = undefined;
+		});
+		return saving;
+	}
+	async function close() {
+		if (fields.disabled && loading) {
+			dialog.close();
+			return true;
+		}
+		if (fields.disabled) return false;
+		if (!changed() && !saving) {
+			dialog.close();
+			return true;
+		}
+		fields.disabled = true;
+		editorHost.inert = true;
+		try {
+			if (!(await persist()) || !current()) return false;
+			dialog.close();
+			return true;
+		} finally {
+			if (current()) {
+				fields.disabled = false;
+				editorHost.inert = false;
+			}
+		}
+	}
+	async function showEditor(value) {
+		body = savedBody = value;
+		destroyEditor = await backend.mountResourceMarkdown(
+			editorHost,
+			{
+				id: 'linked-note-markdown',
+				label: 'Markdown',
+				value,
+				disabled: !editable,
+				onchange(value) {
+					if (!current()) return;
+					if (!documentMode && body !== value) draft = crypto.randomUUID().replaceAll('-', '');
+					body = value;
+					edit();
+				}
+			},
+			lifetime.signal
+		);
+		if (!current()) destroyEditor?.();
+		else $('#resource-document').hidden = false;
+	}
 	form.reset();
+	editorHost.inert = false;
+	dialog.classList.toggle('resource-note', documentMode);
+	heading.classList.toggle('sr-only', documentMode);
 	error.hidden = true;
-	$('#resource-document').hidden = !documentMode;
+	discard.hidden = true;
+	saveStatus.textContent = '';
+	$('#resource-document').hidden = true;
 	form.elements.title.closest('label').hidden = !documentMode;
 	downloadButton.hidden = true;
 	$('#resource-upload').hidden = documentMode || Boolean(id);
 	$('#resource-picker').hidden = Boolean(id) || !editable;
 	$('#resource-results').replaceChildren();
-	$('#resource-heading').textContent = documentMode
+	heading.textContent = documentMode
 		? id
 			? 'Markdown document'
 			: 'New document'
@@ -58,69 +175,80 @@ async function openResource(anchor, row, column, id) {
 			? 'File'
 			: 'Add a file';
 	form.elements.title.readOnly = !editable;
-	form.elements.body.readOnly = !editable;
+	form.elements.title.oninput = edit;
 	remove.hidden = !id || !editable;
-	save.hidden = documentMode && !editable;
-	save.textContent = documentMode ? 'Save document' : id ? 'Download' : 'Upload file';
+	save.hidden = documentMode && (Boolean(id) || !editable);
+	save.textContent = documentMode ? 'Create document' : id ? 'Download' : 'Upload file';
 	const placeholder = $('#resource-loading');
-	placeholder.hidden = !id;
-	if (id) placeholder.innerHTML = workspaceSkeleton('Opening file', 3, 1);
-	if (id) $('#resource-document').hidden = true;
-	fields.disabled = Boolean(id);
+	placeholder.hidden = !id && !documentMode;
+	if (!placeholder.hidden)
+		placeholder.innerHTML = workspaceSkeleton(documentMode ? 'Opening note' : 'Opening file', 3, 1);
+	fields.disabled = Boolean(id) || documentMode;
 	dialog.showModal();
-	$('#resource-close').onclick = () => dialog.close();
+	closeResourceDialog = close;
+	$('#resource-close').onclick = () => void close();
+	discard.onclick = () => dialog.close();
+	dialog.oncancel = (event) => {
+		event.preventDefault();
+		void close();
+	};
 	dialog.onclose = () => {
+		lifetime.abort();
+		closeResourceDialog = undefined;
+		clearTimeout(saveTimer);
+		destroyEditor?.();
 		form.onsubmit = null;
 		form.elements.search.oninput = null;
 		form.elements.upload.onchange = null;
-		form.elements.body.oninput = null;
+		form.elements.title.oninput = null;
 		downloadButton.onclick = null;
 		remove.onclick = null;
 		if (anchor.isConnected) anchor.focus({ preventScroll: true });
 		setTimeout(flushDeferredRefresh, 0);
 	};
-	let record;
-	let markdownBody;
 	let requestVersion = 0;
 	try {
 		if (id) {
 			record = await backend.getResource(...args, id);
-			if (!dialog.open) return;
-			$('#resource-heading').textContent = String(record.title);
+			if (!current()) return;
+			heading.textContent = String(record.title);
 			if (documentMode) {
-				$('#resource-document').hidden = false;
-				form.elements.title.value = record.title ?? '';
-				form.elements.body.value = record.body ?? '';
+				form.elements.title.value = savedTitle = record.title ?? '';
+				await showEditor(record.body ?? '');
 			} else if (/\.(md|markdown)$/i.test(String(record.title))) {
 				try {
 					const { blob } = await backend.downloadResource(...args, id);
-					if (!dialog.open) return;
-					markdownBody = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+					const markdown = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
 						await blob.arrayBuffer()
 					);
-					form.elements.body.value = markdownBody;
-					markdownBody = form.elements.body.value;
-					$('#resource-document').hidden = false;
+					if (!current()) return;
+					dialog.classList.add('resource-note');
+					await showEditor(markdown);
+					if (!current()) return;
+					markdownFile = true;
 					downloadButton.hidden = false;
-					save.textContent = 'Save file';
-					save.hidden = !editable;
+					save.hidden = true;
 				} catch (cause) {
 					// Keep the ordinary download control available when text can't be opened.
-					showError(cause);
+					if (current()) showError(cause);
 				}
 			}
-		}
+		} else if (documentMode) await showEditor('');
 	} catch (cause) {
-		if (dialog.open) {
+		if (current()) {
 			showError(cause);
 			save.hidden = true;
 			remove.hidden = true;
 		}
 		return;
 	} finally {
-		placeholder.hidden = true;
-		fields.disabled = false;
+		loading = false;
+		if (current()) {
+			placeholder.hidden = true;
+			fields.disabled = false;
+		}
 	}
+	if (!current()) return;
 	const execute = async (work, changed = true) => {
 		if (!dialog.open || fields.disabled) return;
 		fields.disabled = true;
@@ -145,39 +273,23 @@ async function openResource(anchor, row, column, id) {
 		setTimeout(() => URL.revokeObjectURL(url), 1000);
 	};
 	downloadButton.onclick = () => void execute(downloadFile, false);
-	remove.onclick = () => void execute(() => backend.resourceMembership(...args, id, false));
+	remove.onclick = async () => {
+		if (await persist()) await execute(() => backend.resourceMembership(...args, id, false));
+	};
 	form.onsubmit = (event) => {
 		event.preventDefault();
 		if (save.hidden) return;
-		void execute(
-			async () => {
-				if (documentMode) {
-					await backend.saveDocument(
-						...args,
-						form.elements.title.value,
-						form.elements.body.value,
-						record ? { id, revision: record.updated_at } : undefined,
-						draft
-					);
-				} else if (markdownBody !== undefined) {
-					if (form.elements.body.value !== markdownBody)
-						await backend.saveMarkdownResource(
-							...args,
-							id,
-							record.updated_at,
-							form.elements.body.value,
-							draft
-						);
-				} else if (id) {
-					await downloadFile();
-				} else {
-					const file = form.elements.upload.files[0];
-					if (!file) throw new Error('Choose a file to upload.');
-					await backend.uploadResource(...args, file, draft);
-				}
-			},
-			documentMode || markdownBody !== undefined || !id
-		);
+		void execute(async () => {
+			if (documentMode) {
+				await backend.saveDocument(...args, form.elements.title.value, body, undefined, draft);
+			} else if (id) {
+				await downloadFile();
+			} else {
+				const file = form.elements.upload.files[0];
+				if (!file) throw new Error('Choose a file to upload.');
+				await backend.uploadResource(...args, file, draft);
+			}
+		}, documentMode || !id);
 	};
 	if (!id && editable) {
 		const search = async () => {
