@@ -232,11 +232,13 @@ function renderTop() {
 		action('connect', '', icon('link') + '<span>' + esc(connectionLabel()) + '</span>', 'connect') +
 		'<span id="workspace-sync" class="workspace-sync" role="status" hidden></span>' +
 		(activeTableId
-			? glyph(
+			? action(
 					'favorite',
 					favorite ? 'Remove from favorites' : 'Add to favorites',
-					'star',
-					favorite ? 'starred' : ''
+					icon('star'),
+					favorite ? 'starred' : '',
+					favoriteState.unavailable ? 'disabled' : '',
+					favoriteState.unavailable || (favorite ? 'Remove from favorites' : 'Add to favorites')
 				)
 			: '') +
 		glyph('page-menu', 'Page menu', 'more', '') +
@@ -256,7 +258,7 @@ function toolbar() {
 				action(
 					'view',
 					'',
-					icon(viewIcons[view.type] ?? 'table') + ' ' + esc(view.name),
+					(icon(view.icon) || icon(viewIcons[view.type] ?? 'table')) + ' ' + esc(view.name),
 					current === view.name ? 'current' : '',
 					'role="tab" aria-selected="' +
 						(current === view.name) +
@@ -386,8 +388,7 @@ function cell(col, row, inPeek = false) {
 	return action(
 		'cell',
 		col.label + ' for ' + (row.name || 'Untitled'),
-		(col.id === 'name' ? icon('file') : '') +
-			(display(col, row) || (inPeek ? '<span class="muted">Empty</span>' : '')),
+		display(col, row) || (inPeek ? '<span class="muted">Empty</span>' : ''),
 		'cell',
 		attrs,
 		col.id === 'name' && !inPeek ? '' : undefined
@@ -1501,7 +1502,9 @@ function menuFor(kind, button) {
 		case 'page-menu':
 			return (
 				item('undo-saved', 'Undo last saved change') +
-				item('favorite', favorite ? 'Remove from favorites' : 'Add to favorites', 'star') +
+				(activeTableId && !favoriteState.unavailable
+					? item('favorite', favorite ? 'Remove from favorites' : 'Add to favorites', 'star')
+					: '') +
 				item('copy-link', 'Copy link', 'link')
 			);
 		case 'workspace':
@@ -1583,10 +1586,16 @@ document.addEventListener('click', (event) => {
 			if (views[0]) void changeView(views[0].name);
 			break;
 		case 'favorite':
-			favorite = !favorite;
-			setFavorite(activeTableId, favorite);
-			sidebar();
-			renderTop();
+			void toggleFavorite(button);
+			break;
+		case 'delete-view':
+			void removeView(button.dataset.savedView);
+			break;
+		case 'view-icon-settings':
+			void restoreNavigation({
+				table: 'view_icons',
+				row: button.dataset.iconRecord || undefined
+			}).then(() => recordNavigation());
 			break;
 		case 'add-property':
 			openPropertyCreator(button);
@@ -1963,7 +1972,7 @@ function fitColumn(col) {
 	probe.innerHTML = propIcon(col) + esc(col.label);
 	let desired = probe.getBoundingClientRect().width + 6;
 	for (const row of visibleRows()) {
-		probe.innerHTML = (col.id === 'name' ? icon('file') : '') + display(col, row);
+		probe.innerHTML = display(col, row);
 		probe.style.fontWeight = col.id === 'name' ? '590' : '400';
 		desired = Math.max(desired, probe.getBoundingClientRect().width + 6);
 	}
@@ -2294,6 +2303,7 @@ recordOpeningMode = readPreference('iris.workspace.record-layout') ?? 'center';
 installViewOptions();
 installColumnEditor();
 installViewCreator();
+installViewTabMenu();
 $('#view-options').addEventListener('close', flushDeferredRefresh);
 $('#workspace-search').addEventListener('close', () => setTimeout(flushDeferredRefresh, 0));
 $('#view-options form').addEventListener('submit', (event) => event.preventDefault());

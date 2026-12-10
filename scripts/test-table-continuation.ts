@@ -6,7 +6,26 @@ const origin = process.env.IRIS_TEST_ORIGIN ?? 'https://127.0.0.1:19623';
 const source = process.argv[2];
 if (!source) throw new Error('Provide a Soma checkout for the isolated fixture.');
 const hub = await enrollmentHub(source, origin);
-await installCoreSchemas(hub.db, source, ['saved-views']);
+await installCoreSchemas(hub.db, source, ['saved-views', 'sidebar-pins']);
+logDDL(
+	hub.db,
+	`CREATE TABLE view_icons (
+	id TEXT PRIMARY KEY, view_id TEXT, icon TEXT,
+	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), deleted_at TEXT, hub_at TEXT
+)`
+);
+hub.db.db.exec(`
+	INSERT INTO catalog_tables(id,kind,display) VALUES ('view_icons','table','icon');
+	INSERT INTO catalog_properties(id,tbl,col,type,ref_table) VALUES
+		('view_icons.view_id','view_icons','view_id','ref','views'),
+		('view_icons.icon','view_icons','icon','text',NULL);
+	INSERT INTO views(id,tbl,name,definition) VALUES ('sample-view','widgets','Fixture list','{"version":2}');
+	INSERT INTO view_icons(id,view_id,icon) VALUES ('sample-icon','sample-view','tabler:map-pin');
+	INSERT INTO sidebar_pins(id,tbl,position,deleted_at)
+	VALUES ('pin:v1:' || lower(hex('view_icons')),'view_icons',0,'2026-01-02T00:00:00.000Z');
+`);
+
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due TEXT');
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN appointment TEXT');
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN finish TEXT');
@@ -36,6 +55,11 @@ try {
 		ignoreHTTPSErrors: true,
 		colorScheme: 'dark'
 	});
+	await page.addInitScript(() => {
+		if (sessionStorage.getItem('legacy-pin-fixture')) return;
+		sessionStorage.setItem('legacy-pin-fixture', 'true');
+		localStorage.setItem('iris.workspace.favorites', '["views","view_icons"]');
+	});
 	await page.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
 	await page.goto(origin + '/workspace');
 	await page.getByRole('button', { name: 'Connect to a hub', exact: true }).click();
@@ -53,6 +77,22 @@ try {
 	const count = page.locator('#database .count');
 	const main = page.locator('#iris-workspace-main');
 	await expect(rows.first()).toBeVisible({ timeout: 45_000 });
+	await expect(rows.first().locator('.title-cell .cell > svg')).toHaveCount(0);
+	await expect(rows.first().locator('.title-cell-open')).toHaveCount(1);
+	await expect(
+		page.getByRole('tab', { name: 'Fixture list', exact: true }).locator('svg')
+	).toHaveAttribute('data-icon', 'map-pin');
+	await expect(
+		page.getByRole('button', { name: 'Title column', exact: true }).locator('svg')
+	).toHaveAttribute('data-icon', 'letter-case');
+
+	const sharedPin = (table: string) =>
+		hub.db.db.query('SELECT deleted_at FROM sidebar_pins WHERE tbl=?').get(table);
+	await expect.poll(() => sharedPin('views'), { timeout: 20_000 }).toEqual({ deleted_at: null });
+	expect(sharedPin('view_icons')).toEqual({ deleted_at: '2026-01-02T00:00:00.000Z' });
+
+	expect(await page.evaluate(() => localStorage.getItem('iris.workspace.favorites'))).toBeNull();
+
 	expect(await rows.count()).toBe(500);
 	await expect(footer).toHaveCount(0);
 	await expect(count).toHaveCount(0);
@@ -89,7 +129,13 @@ try {
 		.locator('svg path');
 	await expect(filled).toHaveCSS('stroke', gold);
 	await expect(filled).toHaveCSS('fill', gold);
+	await expect.poll(() => sharedPin('widgets'), { timeout: 20_000 }).toEqual({ deleted_at: null });
+
 	await filled.click();
+	await expect
+		.poll(() => sharedPin('widgets'), { timeout: 20_000 })
+		.toEqual({ deleted_at: expect.any(String) });
+
 	await expect(unfilled).toHaveCSS('fill', 'none');
 	await expect(unfilled).toHaveCSS('stroke', gold);
 
@@ -235,6 +281,12 @@ try {
 	await saveView.click();
 	const gallery = page.getByRole('tab', { name: 'Gallery view', exact: true });
 	await expect(gallery).toHaveAttribute('aria-selected', 'true');
+	await gallery.click({ button: 'right' });
+	await page.getByRole('button', { name: 'Delete view', exact: true }).click();
+	await expect(gallery).toHaveCount(0);
+	await page.keyboard.press('Meta+z');
+	await expect(gallery).toBeVisible();
+
 	await openCreator('Review table');
 	await saveView.click();
 	const table = page.getByRole('tab', { name: 'Review table', exact: true });
@@ -288,6 +340,11 @@ try {
 	await expect(fixture).toHaveCount(0);
 	await page.keyboard.press('Meta+z');
 	await expect(fixture).toBeVisible();
+	await page.getByRole('tab', { name: 'Fixture list', exact: true }).click({ button: 'right' });
+	await page.getByRole('button', { name: 'Open icon in Soma', exact: true }).click();
+	await expect(
+		page.getByRole('dialog', { name: 'Record page' }).getByRole('textbox', { name: 'Page title' })
+	).toHaveValue('tabler:map-pin');
 
 	console.log(
 		'Table continuation, view creation, and repeated undo for edits, views and trash verified.'

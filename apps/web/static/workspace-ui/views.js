@@ -890,3 +890,82 @@ function installViewCreator() {
 		}
 	});
 }
+
+function openViewTabMenu(tab) {
+	if (!tab) return false;
+	const view = views.find(({ id }) => id === tab.dataset.viewId);
+	if (!view?.revision) return false;
+	const editIcon = hasViewIcons
+		? item(
+				'view-icon-settings',
+				'Open icon in Soma',
+				'open',
+				'data-icon-record="' + esc(view.iconRecord) + '"'
+			)
+		: '';
+	const trash = viewCreationError
+		? ''
+		: item(
+				'delete-view',
+				'Delete view',
+				'trash',
+				'data-saved-view="' + esc(view.id) + '"',
+				'danger'
+			);
+	if (!editIcon && !trash) return false;
+	showMenu(tab, editIcon + trash, 'button');
+	return true;
+}
+
+async function removeView(id) {
+	const view = views.find((entry) => entry.id === id);
+	if (
+		!view?.revision ||
+		viewCreationError ||
+		pendingWrites ||
+		inlineEdit ||
+		finishInlineRecord ||
+		recordTitleDraft ||
+		newRecord
+	)
+		return;
+	const table = activeTableId;
+	const selected = currentView()?.id ?? current;
+	pendingWrites++;
+	clearWriteError();
+	let saved = false;
+	try {
+		await backend.deleteView(view.id, view.revision);
+		saved = true;
+	} catch (error) {
+		showWriteError(
+			error?.violations?.map((violation) => violation.message).join(' ') ||
+				error?.message ||
+				'Could not delete the view.'
+		);
+		return;
+	} finally {
+		pendingWrites--;
+		if (!saved) flushDeferredRefresh();
+	}
+	deferredRefresh = false;
+	if (await openLocalTable(table, selected, { refresh: true, track: false })) {
+		recordNavigation(true);
+		$('#toolbar [aria-selected=true]')?.focus({ preventScroll: true });
+		announce(view.name + ' deleted.');
+	}
+}
+
+function installViewTabMenu() {
+	const toolbar = $('#toolbar');
+	toolbar.addEventListener('contextmenu', (event) => {
+		if (openViewTabMenu(event.target.closest('[role=tab][data-view-id]'))) event.preventDefault();
+	});
+	toolbar.addEventListener('keydown', (event) => {
+		if (
+			(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) &&
+			openViewTabMenu(event.target.closest('[role=tab][data-view-id]'))
+		)
+			event.preventDefault();
+	});
+}

@@ -10,7 +10,10 @@ The project title is Iris and the slug is `iris`.
   interactions. `cutout-workspace.ts` maps them to catalogued columns and
   revisioned worker writes. Saved table action columns use the saved view
   layout and send both row and view revisions to the worker. The column type
-  icons for the workspace live in `static/workspace-ui/icons.js`. SQLite runs in a dedicated Worker
+  icons for the workspace live in `static/workspace-ui/icons.js`. Optional saved
+  view icons come from Soma's `view_icons` table, keyed by `view_id` with a bundled
+  Tabler name in `icon`. Table favorites use Soma's `sidebar_pins` API.
+  SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.
 - `apps/desktop` is the Tauri launcher for that hosted workspace. Keep the

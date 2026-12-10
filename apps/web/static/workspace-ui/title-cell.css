@@ -7,7 +7,6 @@
 	display: flex;
 	align-items: center;
 	flex: 1;
-	gap: 7px;
 	min-width: 0;
 	height: 35px;
 	padding: 0 9px;
@@ -20,12 +19,6 @@
 .title-cell .cell-text {
 	overflow: hidden;
 	text-overflow: ellipsis;
-}
-.title-cell .cell > svg {
-	flex: none;
-	width: 15px;
-	height: 15px;
-	color: light-dark(#7c7971, #b0aea4);
 }
 .title-cell .title-cell-open {
 	display: inline-flex;
@@ -61,9 +54,6 @@
 @container (max-width: 80px) {
 	.title-cell .cell {
 		padding-inline: 4px;
-	}
-	.title-cell .cell > svg {
-		display: none;
 	}
 	.title-cell .title-cell-open {
 		margin-right: 2px;

@@ -1,8 +1,11 @@
 let activeTableId = null;
 let tableEntries = [];
+const legacyFavoritesKey = 'iris.workspace.favorites';
+let favoriteState = { pins: [], unavailable: 'Connecting to Soma.' };
 let remoteRecord = null;
 let loadSequence = 0;
 let loadingTable = false;
+let hasViewIcons = false;
 let moreRows = false;
 let loadedOffset = 0;
 
@@ -50,18 +53,73 @@ function orderViewTabs(table, items) {
 function viewPreference(table, view) {
 	return 'iris.workspace.layout.' + table + '.' + (view.id ?? view.name);
 }
-function setFavorite(id, favorite) {
-	if (!id) return;
-	const favorites = new Set(readPreference('iris.workspace.favorites') ?? []);
-	if (favorite) favorites.add(id);
-	else favorites.delete(id);
-	writePreference('iris.workspace.favorites', [...favorites]);
-	const entry = tableEntries.find((table) => table.id === id);
-	if (entry) entry.favorite = favorite;
+function activeFavoritePins() {
+	return favoriteState.pins.filter((pin) => !pin.deleted_at && !pin.unavailable);
+}
+
+async function loadTableFavorites(tables) {
+	if (!tables.length || !backend.loadFavorites) return favoriteState;
+	const cached = readPreference(legacyFavoritesKey);
+	const knownTables = new Set(tables.map(({ id }) => id));
+	const legacy = Array.isArray(cached)
+		? [...new Set(cached.filter((id) => knownTables.has(id)))]
+		: [];
+	try {
+		const state = await backend.loadFavorites(legacy);
+		if (!state.unavailable && cached !== null) {
+			try {
+				localStorage.removeItem(legacyFavoritesKey);
+			} catch {}
+		}
+		return state;
+	} catch (error) {
+		return {
+			pins: favoriteState.pins,
+			unavailable: error?.message || 'Could not load Soma favorites.'
+		};
+	}
+}
+
+function applyTableFavorites() {
+	const selected = new Set(activeFavoritePins().map((pin) => pin.tbl));
+	const legacy = favoriteState.unavailable ? readPreference(legacyFavoritesKey) : null;
+	if (Array.isArray(legacy)) for (const id of legacy) selected.add(id);
+	for (const table of tableEntries) table.favorite = selected.has(table.id);
+	favorite = selected.has(activeTableId);
+}
+
+async function toggleFavorite(button) {
+	if (!activeTableId || favoriteState.unavailable || pendingWrites || !backend.saveFavorite) return;
+	const table = activeTableId;
+	const next = !favorite;
+	const previous = favoriteState.pins.find((pin) => pin.tbl === table);
+	pendingWrites++;
+	button.disabled = true;
+	clearWriteError();
+	try {
+		favoriteState = await backend.saveFavorite(table, next, previous);
+		applyTableFavorites();
+		sidebar();
+		renderTop();
+		$('#top [data-action=favorite]')?.focus({ preventScroll: true });
+	} catch (error) {
+		showWriteError(
+			error?.violations?.map((violation) => violation.message).join(' ') ||
+				error?.message ||
+				'Could not update Soma favorites.'
+		);
+	} finally {
+		pendingWrites--;
+		button.disabled = false;
+		flushDeferredRefresh();
+	}
 }
 function tableLinks(favorites) {
-	return tableEntries
-		.filter((table) => !favorites || table.favorite)
+	const ordered =
+		favorites && !favoriteState.unavailable
+			? activeFavoritePins().flatMap((pin) => tableEntries.filter((table) => table.id === pin.tbl))
+			: tableEntries.filter((table) => !favorites || table.favorite);
+	return ordered
 		.map((table) =>
 			action(
 				'open-table',
@@ -122,12 +180,13 @@ function canCreate() {
 	);
 }
 function installTable(payload, refreshing) {
-	const favorites = new Set(readPreference('iris.workspace.favorites') ?? []);
-	tableEntries = payload.tables.map((table) => ({ ...table, favorite: favorites.has(table.id) }));
+	tableEntries = payload.tables;
+	if (payload.favorites) favoriteState = payload.favorites;
 	const sameTable = (payload.table ?? null) === activeTableId;
 	if (!sameTable) remoteRecord = null;
 	activeTableId = payload.table || null;
-	favorite = favorites.has(activeTableId);
+	applyTableFavorites();
+	hasViewIcons = Boolean(payload.hasViewIcons);
 	title = payload.title || 'Iris workspace';
 	writable = Boolean(activeTableId) && !payload.readOnly;
 	viewCreationError = payload.viewCreationError ?? 'Choose a table.';
@@ -217,6 +276,8 @@ async function openLocalTable(id, view, { refresh = false, track = true, append 
 			append ? loadedOffset : undefined,
 			refresh && id === activeTableId && currentView()?.type === 'table' ? loadedOffset : undefined
 		);
+		if (!append && request === loadSequence)
+			payload.favorites = await loadTableFavorites(payload.tables);
 		if (request !== loadSequence) return false;
 		if ((refresh || append) && writingOrEditing()) {
 			if (append) deferredTableContinuation = true;

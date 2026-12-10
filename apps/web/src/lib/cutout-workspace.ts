@@ -7,6 +7,7 @@ import {
 	type RejectionsPage,
 	type RunRowActionArgs,
 	type SavedViewDefinition,
+	type SidebarPin,
 	type View,
 	type ViewPresentation,
 	type Row
@@ -51,6 +52,8 @@ type CutoutView = {
 	groupBy?: string;
 	dateField?: string;
 	endDateField?: string;
+	icon?: string;
+	iconRecord?: string;
 };
 type Patch = Row & { id: string };
 type NewProperty = { name: string; description: string; type: string; options?: string };
@@ -207,6 +210,13 @@ export class CutoutWorkspace {
 			usable.find((item) => item.id === viewName || item.name === viewName) ??
 			usable.find((item) => item.id === defaultView.viewId) ??
 			usable[0];
+		const hasViewIcons = catalog.tables.some((entry) => entry.id === 'view_icons');
+		const icons =
+			hasViewIcons && usable.length
+				? await this.loadViewIcons(usable.map(({ id }) => id)).catch(
+						() => new Map<string, { name: string; id: string }>()
+					)
+				: new Map<string, { name: string; id: string }>();
 		const views: CutoutView[] = usable.map((item) => {
 			const presentation = item.definition?.presentation;
 			const revision = item.updated_at;
@@ -223,6 +233,8 @@ export class CutoutWorkspace {
 				revision: revision ?? undefined,
 				actionColumns: actionable ? actionColumns(definition, columns.length) : [],
 				name: item.name,
+				icon: icons.get(item.id)?.name,
+				iconRecord: icons.get(item.id)?.id,
 				type: presentation?.kind ?? 'table',
 				groupBy: keyFor(presentation?.groupColumn),
 				dateField: keyFor(presentation?.dateColumn),
@@ -288,6 +300,7 @@ export class CutoutWorkspace {
 			options: Object.fromEntries(optionPairs),
 			views,
 			activeView: view?.name ?? views[0].name,
+			hasViewIcons,
 			readOnly: !permissions.writable,
 			viewCreationError:
 				viewList.unavailable ??
@@ -310,6 +323,64 @@ export class CutoutWorkspace {
 			if (batch.length < limit) break;
 		}
 		return rows;
+	}
+
+	private async loadViewIcons(ids: string[]) {
+		const view: View = {
+			table: 'view_icons',
+			columns: ['id', 'view_id', 'icon'],
+			groups: [
+				{ match: 'any', filters: ids.map((id) => ({ column: 'view_id', op: 'eq', value: id })) }
+			]
+		};
+		const rows = await this.readPage(view, 0, ids.length);
+		return new Map(
+			rows.flatMap(({ id, view_id, icon }) =>
+				typeof id === 'string' && typeof view_id === 'string' && typeof icon === 'string'
+					? [[view_id, { name: icon.trim().replace(/^tabler:/, ''), id }] as const]
+					: []
+			)
+		);
+	}
+
+	loadFavorites(legacy: string[]) {
+		return this.queue(async () => {
+			let state = await this.database.request('listSidebarPins', {});
+			if (state.unavailable) return state;
+			for (const table of legacy) {
+				// A shared pin or tombstone supersedes the old device preference.
+				if (state.pins.some((pin) => pin.tbl === table)) continue;
+				try {
+					state = await this.database.request('pinTable', { table, expectedUpdatedAt: null });
+				} catch (error) {
+					state = await this.database.request('listSidebarPins', {});
+					if (!state.pins.some((pin) => pin.tbl === table)) throw error;
+				}
+			}
+			return state;
+		});
+	}
+
+	saveFavorite(table: string, favorite: boolean, previous?: SidebarPin) {
+		return this.queue(() => {
+			if (favorite)
+				return this.database.request('pinTable', {
+					table,
+					expectedUpdatedAt: previous?.updated_at ?? null
+				});
+			if (!previous || previous.tbl !== table)
+				throw new Error('Refresh the favorite before removing it.');
+			return this.database.request('unpinTable', {
+				id: previous.id,
+				expectedUpdatedAt: previous.updated_at
+			});
+		});
+	}
+
+	deleteView(id: string, revision: string) {
+		return this.queue(() =>
+			this.database.request('deleteView', { id, expectedUpdatedAt: revision })
+		);
 	}
 
 	async createView(
