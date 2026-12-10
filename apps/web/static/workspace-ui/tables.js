@@ -85,6 +85,7 @@ function writingOrEditing() {
 		$('#view-options').open ||
 		$('#add-property-dialog').open ||
 		$('#add-view-dialog').open ||
+		Boolean($('#column-description-repair')) ||
 		$('#resource-dialog').open ||
 		workspaceSearch.open
 	);
@@ -195,8 +196,20 @@ async function openLocalTable(id, view, { refresh = false, track = true, append 
 	if (append && loadingTable) return false;
 	const request = ++loadSequence;
 	loadingTable = true;
-	$('#database').setAttribute('aria-busy', 'true');
-	if (!refresh && !append) showWorkspaceStatus('Loading workspace…');
+	const db = $('#database');
+	const placeholder = $('#workspace-loading');
+	const continuation = append ? db.querySelector('.table-continuation') : null;
+	db.setAttribute('aria-busy', 'true');
+	if (!refresh && !append) {
+		showWorkspaceStatus('');
+		placeholder.setAttribute('aria-label', 'Opening table');
+		placeholder.innerHTML = skeletonRows(6, 5);
+		placeholder.hidden = false;
+		db.hidden = true;
+	} else if (continuation) {
+		continuation.classList.add('fetching');
+		continuation.innerHTML = workspaceSkeleton('Loading more rows', 2, 5);
+	}
 	try {
 		const payload = await backend.load(
 			id,
@@ -210,6 +223,7 @@ async function openLocalTable(id, view, { refresh = false, track = true, append 
 			else deferredRefresh = true;
 			return false;
 		}
+		db.hidden = false;
 		const scroller = $('#iris-workspace-main');
 		const scrollTop = scroller.scrollTop;
 		if (append) {
@@ -238,7 +252,11 @@ async function openLocalTable(id, view, { refresh = false, track = true, append 
 	} finally {
 		if (request === loadSequence) {
 			loadingTable = false;
-			$('#database').setAttribute('aria-busy', 'false');
+			db.setAttribute('aria-busy', 'false');
+			placeholder.hidden = true;
+			db.hidden = false;
+			continuation?.classList.remove('fetching');
+			continuation?.replaceChildren();
 			flushDeferredRefresh();
 		}
 	}

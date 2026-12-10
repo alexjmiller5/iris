@@ -62,6 +62,10 @@ async function openResource(anchor, row, column, id) {
 	remove.hidden = !id || !editable;
 	save.hidden = documentMode && !editable;
 	save.textContent = documentMode ? 'Save document' : id ? 'Download' : 'Upload file';
+	const placeholder = $('#resource-loading');
+	placeholder.hidden = !id;
+	if (id) placeholder.innerHTML = workspaceSkeleton('Opening file', 3, 1);
+	if (id) $('#resource-document').hidden = true;
 	fields.disabled = Boolean(id);
 	dialog.showModal();
 	$('#resource-close').onclick = () => dialog.close();
@@ -84,6 +88,7 @@ async function openResource(anchor, row, column, id) {
 			if (!dialog.open) return;
 			$('#resource-heading').textContent = String(record.title);
 			if (documentMode) {
+				$('#resource-document').hidden = false;
 				form.elements.title.value = record.title ?? '';
 				form.elements.body.value = record.body ?? '';
 			} else if (/\.(md|markdown)$/i.test(String(record.title))) {
@@ -113,6 +118,7 @@ async function openResource(anchor, row, column, id) {
 		}
 		return;
 	} finally {
+		placeholder.hidden = true;
 		fields.disabled = false;
 	}
 	const execute = async (work, changed = true) => {

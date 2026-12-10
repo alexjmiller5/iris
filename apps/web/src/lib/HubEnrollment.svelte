@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
+	import Skeleton from './Skeleton.svelte';
 	import { IconArrowUpRight, IconKey, IconX } from '@tabler/icons-svelte';
 	import {
 		DeviceEnrollment,
@@ -78,7 +79,9 @@
 	{#if pending}<button class="secondary" type="button" onclick={() => void model?.cancel()}
 			><IconX size={16} />Cancel approval</button
 		>{/if}
-	{#if enrollmentState.message}<p
+	{#if enrollmentState.phase === 'generating' || enrollmentState.phase === 'connecting'}
+		<Skeleton shape="lines" rows={2} label={enrollmentState.message} />
+	{:else if enrollmentState.message}<p
 			role={enrollmentState.phase === 'failed' ? 'alert' : 'status'}
 			class="hint"
 		>

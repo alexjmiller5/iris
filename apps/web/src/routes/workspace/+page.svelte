@@ -1,16 +1,21 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { version } from '$app/environment';
 	import { createHttpHub, irisHref, type RejectedEdit, type SyncStatus } from 'iris-core/client';
 	import { CutoutWorkspace } from '$lib/cutout-workspace';
+	import { savedUndoShortcut } from '$lib/undo-shortcut';
 	import { replicaSettings, runReplicaSync } from '$lib/cutout-sync';
 	import { WorkspaceDatabase } from '$lib/database';
 	import { sessionRequest, type HubConnection } from '$lib/device-enrollment';
 	import { browserSession, workspaceSyncIndicator } from '$lib/workspace-session';
 	import HubEnrollment from '$lib/HubEnrollment.svelte';
 	import RejectedEdits from '$lib/RejectedEdits.svelte';
+	import Skeleton from '$lib/Skeleton.svelte';
 	import { rejectionSnapshot, type RejectionSnapshot } from '$lib/rejection-inbox';
 	import markup from '$lib/workspace-ui-markup.html?raw';
 
+	const workspaceAsset = (name: string) =>
+		'/workspace-ui/' + name + '?v=' + encodeURIComponent(version);
 	const styles = ['appearance.css', 'style.css', 'title-cell.css', 'property-pickers.css'];
 	const scripts = [
 		'appearance.js',
@@ -33,6 +38,7 @@
 	type WorkspaceWindow = Window & {
 		irisWorkspaceBackend?: object;
 		irisWorkspaceRefresh?: () => void;
+		irisWorkspaceNavigationReady?: Promise<void>;
 		irisWorkspaceConnectionChanged?: () => void;
 		irisWorkspaceReviewEdit?: (table: string, row: string, message: string) => Promise<void>;
 	};
@@ -43,6 +49,7 @@
 	let connection = $state<HubConnection | null>(null);
 	let status = $state('');
 	let startupError = $state('');
+	let startupSlow = $state(false);
 	let busy = $state(false);
 	let refreshTimer: ReturnType<typeof setTimeout>;
 	let stopSync: (() => void) | undefined;
@@ -218,7 +225,18 @@
 		let disposed = false;
 		const surface = window as WorkspaceWindow;
 		const elements: HTMLScriptElement[] = [];
-		const worker = new WorkspaceDatabase();
+		let worker: WorkspaceDatabase;
+		function failStartup(error: unknown) {
+			startupError = message(error);
+			document.querySelector('#workspace-loading')?.setAttribute('hidden', '');
+		}
+		try {
+			worker = new WorkspaceDatabase();
+		} catch (error) {
+			failStartup(error);
+			return;
+		}
+		const startupTimer = setTimeout(() => (startupSlow = true), 12000);
 		const workspace = new CutoutWorkspace(worker, () => connection);
 		database = worker;
 		sessionChannel = new BroadcastChannel('iris:soma-session');
@@ -247,11 +265,15 @@
 				write: workspace.write.bind(workspace),
 				runAction: workspace.runAction.bind(workspace),
 				trash: workspace.trash.bind(workspace),
+				undoSavedChange: workspace.undoSavedChange.bind(workspace),
+				savedUndoShortcut,
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
 				resolveRecordLink: (table: string, row: string) =>
 					worker.request('resolveSourceLink', { url: irisHref('row', table, row) }),
 				addProperty: workspace.addProperty.bind(workspace),
+				columnDescriptionRepair: workspace.columnDescriptionRepair.bind(workspace),
+				repairColumnDescription: workspace.repairColumnDescription.bind(workspace),
 				createView: workspace.createView.bind(workspace),
 				getResource: workspace.getResource.bind(workspace),
 				saveDocument: workspace.saveDocument.bind(workspace),
@@ -281,7 +303,7 @@
 				if (disposed) return;
 				await new Promise<void>((resolve, reject) => {
 					const element = document.createElement('script');
-					element.src = '/workspace-ui/' + name;
+					element.src = workspaceAsset(name);
 					element.onload = () => resolve();
 					element.onerror = () =>
 						reject(new Error('Could not load the workspace. Reload and try again.'));
@@ -289,13 +311,26 @@
 					document.head.appendChild(element);
 				});
 			}
+			if (!document.querySelector('.iris-workspace[data-ready=true]'))
+				throw new Error('The workspace interface did not start.');
 			void restore(worker);
+			await surface.irisWorkspaceNavigationReady;
 		}
-		void start().catch((error) => {
-			if (!disposed) startupError = message(error);
-		});
+		void start()
+			.catch((error) => {
+				if (!disposed) failStartup(error);
+			})
+			.finally(() => {
+				clearTimeout(startupTimer);
+				if (!disposed) {
+					startupSlow = false;
+					if (document.querySelector('#database[aria-busy=false]'))
+						document.querySelector('#workspace-loading')?.setAttribute('hidden', '');
+				}
+			});
 		return () => {
 			disposed = true;
+			clearTimeout(startupTimer);
 			stopSync?.();
 			clearTimeout(expirationTimer);
 			clearTimeout(refreshTimer);
@@ -308,6 +343,7 @@
 			for (const element of elements) element.remove();
 			delete surface.irisWorkspaceBackend;
 			delete surface.irisWorkspaceRefresh;
+			delete surface.irisWorkspaceNavigationReady;
 			delete surface.irisWorkspaceConnectionChanged;
 			delete surface.irisWorkspaceReviewEdit;
 		};
@@ -316,12 +352,17 @@
 
 <svelte:head>
 	<title>Iris</title>
-	{#each styles as name}<link rel="stylesheet" href={'/workspace-ui/' + name} />{/each}
+	{#each styles as name}<link rel="stylesheet" href={workspaceAsset(name)} />{/each}
 </svelte:head>
 
 {@html markup}
 
-{#if startupError}<p class="workspace-startup" role="alert">{startupError}</p>{/if}
+{#if startupError || startupSlow}
+	<div class="workspace-startup" role={startupError ? 'alert' : 'status'}>
+		<p>{startupError || 'Opening the local workspace is taking longer than expected.'}</p>
+		<button type="button" onclick={() => location.reload()}>Reload workspace</button>
+	</div>
+{/if}
 <dialog bind:this={dialog} class="workspace-connection" aria-label="Connect to a hub">
 	<header>
 		<h2>Connect to a hub</h2>
@@ -343,7 +384,11 @@
 		/>
 	{/if}
 	{#if connection}
-		<p role="status">{status}</p>
+		{#if status === 'Syncing…'}<Skeleton shape="lines" rows={2} label={status} />{:else}<p
+				role="status"
+			>
+				{status}
+			</p>{/if}
 		<button class="sign-out" type="button" onclick={signOut} disabled={busy}
 			>Sign out of Soma</button
 		>
@@ -409,7 +454,21 @@
 		position: fixed;
 		bottom: 16px;
 		left: 16px;
-		padding: 8px;
+		right: 16px;
+		margin-inline: auto;
+		max-width: 420px;
+		padding: 12px;
 		z-index: 10;
+		background: var(--connection-panel, light-dark(white, #252525));
+		border: 1px solid var(--connection-rule, light-dark(#ddd, #383838));
+		border-radius: 8px;
+	}
+	.workspace-startup p {
+		margin: 0 0 8px;
+	}
+	.workspace-startup button {
+		padding: 5px 8px;
+		border: 1px solid currentColor;
+		border-radius: 5px;
 	}
 </style>

@@ -179,7 +179,7 @@
 		</p>
 	{/if}
 	<!-- While results load, placeholder rows show it; the sentence stays for screen readers. -->
-	<p class="status" class:sr-only={$model.loading} role="status">{status}</p>
+	<p class="status" class:sr-only={$model.loading || opening} role="status">{status}</p>
 	{#if navigationError}<p class="failure" role="alert">
 			Some saved views could not be loaded: {navigationError}
 		</p>{/if}
@@ -247,11 +247,15 @@
 			{/if}
 		{/each}
 	</div>
-	{#if $model.loading || (navigationLoading && !destinations.length)}<Skeleton
+	{#if $model.loading || opening || (navigationLoading && !destinations.length)}<Skeleton
 			shape="list"
 			rows={$model.hits.length ? 2 : 4}
-			label={$model.loading ? 'Loading results' : 'Loading saved views'}
-			announce={!$model.loading}
+			label={opening
+				? 'Opening result'
+				: $model.loading
+					? 'Loading results'
+					: 'Loading saved views'}
+			announce={!$model.loading && !opening}
 		/>{/if}
 	{#if $model.hasMore}
 		<button

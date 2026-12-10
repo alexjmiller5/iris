@@ -23,6 +23,8 @@ hub.db.db
 		'New column definitions require a description.',
 		`SELECT id FROM changed WHERE deleted_at IS NULL AND trim(coalesce(description,'')) = ''`
 	);
+hub.db.db.exec(`INSERT INTO catalog_tables(id,kind,display)
+	VALUES ('catalog_properties','system','id')`);
 const browser = await chromium.launch({
 	executablePath: process.env.IRIS_CHROME,
 	headless: true
@@ -65,6 +67,10 @@ try {
 	const approval = page.getByRole('link', { name: 'Open approval page' });
 	await expect(approval).toBeVisible();
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
+	await page
+		.getByRole('complementary', { name: 'Workspace' })
+		.getByRole('button', { name: 'Widgets', exact: true })
+		.click({ timeout: 45_000 });
 	await expect(page.locator('[data-record="fixture-record"]')).toBeVisible({ timeout: 45_000 });
 	const add = page.getByRole('button', { name: 'Add property', exact: true });
 	await expect(add).toBeEnabled();
@@ -94,13 +100,15 @@ try {
 	const review = page.getByText('1 rejected edit needs attention', { exact: true });
 	await expect(review).toBeVisible();
 	await review.click();
-	await expect(page.getByRole('button', { name: 'Review rejected edit' })).toBeVisible();
-	await page.keyboard.press('Escape');
-	await add.click();
-	await panel.getByLabel('Name', { exact: true }).fill('Review effort');
-	await chooseType('Number');
-	await description.fill('  Estimated effort in hours.  ');
-	await panel.getByRole('button', { name: 'Add column' }).click();
+	await page.getByRole('button', { name: 'Review rejected edit' }).click();
+	const record = page.getByRole('dialog', { name: 'Record page' });
+	const repair = record.getByRole('textbox', { name: 'Column description', exact: true });
+	await expect(record.getByRole('textbox', { name: 'Page title' })).toHaveAttribute('readonly', '');
+	await expect(repair).toBeEditable();
+	await page.reload();
+	await expect(repair).toBeEditable();
+	await repair.fill('  Estimated effort in hours.  ');
+	await record.getByRole('button', { name: 'Save and retry', exact: true }).click();
 	await expect(panel).not.toBeVisible();
 	await expect(page.getByRole('button', { name: 'Review effort column' })).toHaveCount(1);
 	const getProperty = () =>

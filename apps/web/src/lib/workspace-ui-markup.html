@@ -17,6 +17,23 @@
 			<div id="bulkbar" hidden></div>
 			<p id="workspace-error" class="catalog-error" role="alert" hidden></p>
 			<p id="workspace-status" role="status" hidden></p>
+			<div
+				id="workspace-loading"
+				class="loading-skeleton"
+				role="status"
+				aria-label="Opening workspace"
+			>
+				<div aria-hidden="true">
+					<span></span><span></span><span></span><span></span><span></span>
+				</div>
+				<div aria-hidden="true">
+					<span></span><span></span><span></span><span></span><span></span>
+				</div>
+				<div aria-hidden="true">
+					<span></span><span></span><span></span><span></span><span></span>
+				</div>
+			</div>
+			<div id="record-loading" hidden></div>
 			<div id="database" aria-busy="false"></div>
 		</section>
 	</main>
@@ -53,6 +70,7 @@
 				</button>
 			</div>
 			<p id="workspace-search-status" role="status"></p>
+			<div id="workspace-search-loading" hidden></div>
 			<div id="workspace-results" role="listbox" aria-label="Search results"></div>
 		</div>
 	</dialog>
@@ -64,6 +82,7 @@
 		<form id="resource-form">
 			<h2 id="resource-heading"></h2>
 			<fieldset>
+				<div id="resource-loading" hidden></div>
 				<div id="resource-document">
 					<label>Title<input name="title" maxlength="250" /></label>
 					<label>Markdown<textarea name="body" rows="12"></textarea></label>

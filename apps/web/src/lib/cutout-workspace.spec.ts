@@ -6,7 +6,7 @@ import type { WorkspaceDatabase } from './database';
 const revision = '2026-02-01T12:00:00.000Z';
 const viewRevision = '2026-02-01T10:00:00.000Z';
 
-function fixture(relative = false, writable = true) {
+function fixture(relative = false, writable = true, writtenRevision = revision) {
 	const groups = relative
 		? [{ match: 'all', filters: [{ column: 'due', op: 'eq', relative: 'today' }] }]
 		: undefined;
@@ -67,7 +67,7 @@ function fixture(relative = false, writable = true) {
 			case 'runRowAction':
 				return { id: 'opaque-id', title: 'Real row', name: 'Finished', updated_at: revision };
 			case 'write':
-				return { id: 'opaque-id', title: 'Updated', updated_at: revision };
+				return { id: 'opaque-id', title: 'Updated', updated_at: writtenRevision };
 			default:
 				throw new Error(method);
 		}
@@ -147,6 +147,19 @@ describe('replacement workspace database adapter', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it('keeps a confirmed edit when a table read returns an older revision', async () => {
+		const written = '2026-02-01T12:01:00.000Z';
+		const { calls, workspace } = fixture(false, true, written);
+		await workspace.load('widgets');
+		await workspace.write('widgets', { id: 'opaque-id', name: 'Updated' });
+		const refreshed = await workspace.load('widgets');
+		expect(refreshed.rows[0].name).toBe('Updated');
+		await workspace.write('widgets', { id: 'opaque-id', name: 'Updated again' });
+		expect(calls.filter(([method]) => method === 'write').at(-1)?.[1]).toMatchObject({
+			expectedUpdatedAt: written
+		});
 	});
 
 	it('sends an optimistic canonical patch and refuses writes to derived properties', async () => {

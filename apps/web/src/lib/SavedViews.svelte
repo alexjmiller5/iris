@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Skeleton from './Skeleton.svelte';
 	import { onDestroy, tick, type Snippet } from 'svelte';
 	import {
 		IconCopyPlus,
@@ -207,15 +208,13 @@
 			This view is no longer available. Choose another saved view.
 		</p>
 	{:else if current && reason(current)}<p class="hint">{reason(current)}</p>{/if}
-	<p class="status" role="status">
-		{$model.pending === 'choose'
-			? 'Opening view…'
-			: $model.pending === 'delete'
-				? 'Deleting view…'
-				: $model.pending
-					? 'Saving view…'
-					: ''}
-	</p>
+	{#if $model.pending === 'choose'}
+		<Skeleton shape="pill" label="Opening view" />
+	{:else if $model.pending}
+		<p class="status" role="status">
+			{$model.pending === 'delete' ? 'Deleting view…' : 'Saving view…'}
+		</p>
+	{/if}
 </div>
 
 <style>

@@ -697,7 +697,7 @@
 			</div>{/if}
 	{/if}
 	{#if cellState.error && !edit}<p role="alert">{cellState.error}</p>{/if}
-	{#if cellState.phase === 'loading'}<p role="status">Opening cell…</p>{/if}
+	{#if cellState.phase === 'loading'}<Skeleton shape="pill" label="Opening cell" />{/if}
 	<div class="grid-actions">
 		<button
 			type="button"

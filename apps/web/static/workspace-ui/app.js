@@ -60,6 +60,20 @@ function animateSurface(node, keyframes, duration, easing = 'cubic-bezier(.2,.7,
 	if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
 		node.animate?.(keyframes, { duration, easing });
 }
+function skeletonRows(rows, columns) {
+	return ('<div aria-hidden="true">' + '<span></span>'.repeat(columns) + '</div>').repeat(rows);
+}
+function workspaceSkeleton(label, rows, columns) {
+	return (
+		'<div class="loading-skeleton" role="status" aria-label="' +
+		esc(label) +
+		'" style="--skeleton-columns:' +
+		columns +
+		'">' +
+		skeletonRows(rows, columns) +
+		'</div>'
+	);
+}
 const announce = (message) => {
 	$('#live').textContent = message;
 };
@@ -841,8 +855,52 @@ function peek(shouldFocus = false) {
 			.join('') +
 		'</div>' +
 		(row === newRecord ? action('save-record', '', 'Create page', 'new-button save-record') : '');
+	if (activeTableId === 'catalog_properties' && !String(row.description ?? '').trim())
+		void offerColumnDescriptionRepair(row.id, paper.querySelector('#record-error'));
 	if (!same) $('#record-scroll').scrollTop = 0;
 	if (shouldFocus) node.querySelector('.record-title').focus();
+}
+async function offerColumnDescriptionRepair(id, anchor) {
+	if (!backend.columnDescriptionRepair) return;
+	const repair = await backend.columnDescriptionRepair(id).catch(() => null);
+	if (!repair || !anchor.isConnected || activeTableId !== 'catalog_properties' || peekId !== id)
+		return;
+	anchor.insertAdjacentHTML(
+		'afterend',
+		'<form id="column-description-repair"><label>Column description' +
+			'<textarea name="description" required rows="2"></textarea></label>' +
+			'<button type="submit" class="new-button">Save and retry</button>' +
+			'<p role="alert" class="catalog-error" hidden></p></form>'
+	);
+	const form = $('#column-description-repair');
+	const input = form.elements.description;
+	const submit = form.querySelector('button');
+	const alert = form.querySelector('[role=alert]');
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		if (submit.disabled) return;
+		alert.hidden = true;
+		submit.disabled = input.readOnly = true;
+		pendingWrites++;
+		let table;
+		try {
+			table = await backend.repairColumnDescription(id, repair.revision, input.value);
+		} catch (error) {
+			alert.textContent =
+				error?.violations?.map((violation) => violation.message).join(' ') ||
+				error?.message ||
+				String(error);
+			alert.hidden = false;
+		} finally {
+			pendingWrites--;
+			submit.disabled = input.readOnly = false;
+		}
+		if (!table || !form.isConnected) return;
+		closePeek(false);
+		deferredRefresh = false;
+		if (await openLocalTable(table))
+			announce('Column description saved. Sync will retry the edit.');
+	});
 }
 function refresh() {
 	sidebar();
@@ -1047,6 +1105,53 @@ async function persistRow(patch, fromPeek = false) {
 		pendingWrites--;
 	}
 }
+async function undoSavedWorkspaceChange() {
+	if (!activeTableId || pendingWrites || !backend.undoSavedChange) return;
+	const fromPeek = peekId !== null;
+	if (
+		inlineEdit ||
+		finishInlineRecord ||
+		recordTitleDraft ||
+		newRecord ||
+		$('#column-description-repair')
+	) {
+		showWriteError('Finish or cancel your current edit before undoing a saved change.', fromPeek);
+		return;
+	}
+	closeMenu();
+	clearWriteError(fromPeek);
+	pendingWrites++;
+	let undone;
+	try {
+		undone = await backend.undoSavedChange();
+	} catch (error) {
+		const detail = error?.violations?.map((violation) => violation.message).join(' ');
+		showWriteError(
+			detail || 'Could not undo the saved change. ' + (error?.message ?? error),
+			fromPeek
+		);
+	} finally {
+		pendingWrites--;
+	}
+	if (!undone) {
+		if ($(fromPeek ? '#record-error' : '#workspace-error')?.hidden)
+			announce('No saved change to undo.');
+		flushDeferredRefresh();
+		return;
+	}
+	const table = activeTableId;
+	const view = currentView()?.id ?? current;
+	if (undone.table === table && undone.rowId === peekId) {
+		if (undone.kind === 'create') closePeek(false);
+		else if (remoteRecord?.id === peekId)
+			remoteRecord = await backend.loadRecord(table, undone.rowId).catch(() => null);
+	}
+	deferredRefresh = false;
+	await openLocalTable(table, view, { refresh: true, track: false });
+	recordNavigation(true);
+	announce('Undid the last saved change.');
+}
+
 async function runGridAction(button, row) {
 	const view = currentView();
 	if (
@@ -1390,10 +1495,12 @@ function menuFor(kind, button) {
 			return row === newRecord
 				? item('discard-new', 'Discard new page', 'close')
 				: row && writable
-					? item('delete', 'Move to trash', 'trash', rowId, 'danger')
-					: menuLabel('Read-only record');
+					? item('undo-saved', 'Undo last saved change') +
+						item('delete', 'Move to trash', 'trash', rowId, 'danger')
+					: item('undo-saved', 'Undo last saved change');
 		case 'page-menu':
 			return (
+				item('undo-saved', 'Undo last saved change') +
 				item('favorite', favorite ? 'Remove from favorites' : 'Add to favorites', 'star') +
 				item('copy-link', 'Copy link', 'link')
 			);
@@ -1461,6 +1568,9 @@ document.addEventListener('click', (event) => {
 			$('#' + section + '-pages').hidden = !open;
 			break;
 		}
+		case 'undo-saved':
+			void undoSavedWorkspaceChange();
+			break;
 		case 'connect':
 			backend?.connect();
 			break;
@@ -1760,6 +1870,11 @@ document.addEventListener('keydown', (event) => {
 		return;
 	}
 	if (modal || workspaceSearch.open) return;
+	if (backend.savedUndoShortcut?.(event)) {
+		event.preventDefault();
+		void undoSavedWorkspaceChange();
+		return;
+	}
 	if (shortcut === 'f' && peekId === null) {
 		event.preventDefault();
 		closeMenu();
@@ -2187,4 +2302,5 @@ workspaceRoot
 	.forEach((el) => (el.innerHTML = icon(el.dataset.workspaceIcon)));
 layoutSidebar();
 refresh();
-void installNavigation();
+workspaceRoot.dataset.ready = 'true';
+window.irisWorkspaceNavigationReady = installNavigation();

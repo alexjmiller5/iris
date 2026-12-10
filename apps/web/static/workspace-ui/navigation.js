@@ -27,6 +27,19 @@ function recordNavigation(replace = false) {
 	if (replace) history.replaceState(state, '', url);
 	else history.pushState(state, '', url);
 }
+let recordLoadSequence = 0;
+async function loadWorkspaceRecord(table, id) {
+	const request = ++recordLoadSequence;
+	const placeholder = $('#record-loading');
+	placeholder.innerHTML = workspaceSkeleton('Opening record', 4, 2);
+	placeholder.hidden = false;
+	try {
+		const row = await backend.loadRecord(table, id);
+		return request === recordLoadSequence && table === activeTableId ? row : null;
+	} finally {
+		if (request === recordLoadSequence) placeholder.hidden = true;
+	}
+}
 async function restoreNavigation(location) {
 	const before = workspaceLocation();
 	restoringNavigation = true;
@@ -69,7 +82,7 @@ async function restoreNavigation(location) {
 		let row = location.row && findRecord(location.row);
 		if (!row && location.row && backend?.loadRecord) {
 			try {
-				remoteRecord = await backend.loadRecord(activeTableId, location.row);
+				remoteRecord = await loadWorkspaceRecord(activeTableId, location.row);
 				row = remoteRecord;
 			} catch (error) {
 				showWriteError('Could not open record. ' + (error?.message ?? error));

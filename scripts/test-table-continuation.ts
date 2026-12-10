@@ -26,7 +26,10 @@ hub.db.db
 	VALUES ('fixture-quantity','table','widgets','invariant',?,?,1)`
 	)
 	.run('Quantity must be zero or more.', 'SELECT id FROM changed WHERE quantity<0');
-const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
+const browser = await chromium.launch({
+	executablePath: process.env.IRIS_CHROME,
+	headless: true
+});
 try {
 	const page = await browser.newPage({
 		viewport: { width: 1280, height: 800 },
@@ -72,7 +75,10 @@ try {
 			return element.scrollTop;
 		});
 	}
-	const favorite = page.getByRole('button', { name: 'Add to favorites', exact: true });
+	const favorite = page.getByRole('button', {
+		name: 'Add to favorites',
+		exact: true
+	});
 	const unfilled = favorite.locator('svg path');
 	await expect(unfilled).toHaveCSS('fill', 'none');
 	const gold = 'rgb(234, 196, 110)';
@@ -144,7 +150,10 @@ try {
 		exact: true
 	});
 	await appointment.click();
-	const includeTime = page.getByRole('switch', { name: 'Include time', exact: true });
+	const includeTime = page.getByRole('switch', {
+		name: 'Include time',
+		exact: true
+	});
 	await expect(includeTime).toHaveAttribute('aria-checked', 'false');
 	await includeTime.click();
 	const time = page.getByRole('textbox', { name: 'Start time', exact: true });
@@ -172,7 +181,10 @@ try {
 		await input.fill(name);
 	}
 	const layout = creator.getByLabel('Layout', { exact: true });
-	const saveView = creator.getByRole('button', { name: 'Create view', exact: true });
+	const saveView = creator.getByRole('button', {
+		name: 'Create view',
+		exact: true
+	});
 	await openCreator('Review board');
 	await layout.selectOption('board');
 	await expect(creator.getByLabel('Group by', { exact: true })).toHaveValue('status');
@@ -227,13 +239,58 @@ try {
 	await saveView.click();
 	const table = page.getByRole('tab', { name: 'Review table', exact: true });
 	await expect(table).toHaveAttribute('aria-selected', 'true');
+	await page.keyboard.press('Meta+z');
+	await expect(table).toHaveCount(0);
+	await openCreator('Review table');
+	await saveView.click();
+	await expect(table).toHaveAttribute('aria-selected', 'true');
 	await page.reload();
 	await expect(table).toHaveAttribute('aria-selected', 'true');
 	await expect(board).toBeVisible();
 	await expect(calendar).toBeVisible();
 	await expect(gallery).toBeVisible();
+	const quantityButton = fixture.getByRole('button', {
+		name: 'Quantity for Fixture record',
+		exact: true
+	});
+	for (const value of ['43', '44']) {
+		await quantityButton.click();
+		const input = fixture.getByRole('spinbutton', {
+			name: 'Quantity',
+			exact: true
+		});
+		await input.fill(value);
+		await input.press('Enter');
+		await expect(quantityButton).toHaveText(value);
+	}
+	await page.keyboard.press('Meta+z');
+	await expect(quantityButton).toHaveText('43');
+	await page.keyboard.press('Meta+z');
+	await expect(quantityButton).toHaveText('42');
+	await fixture.getByRole('button', { name: 'Title for Fixture record', exact: true }).click();
+	const titleInput = fixture.getByRole('textbox', {
+		name: 'Title',
+		exact: true
+	});
+	await titleInput.evaluate((input: HTMLInputElement) =>
+		input.setSelectionRange(input.value.length, input.value.length)
+	);
+	await page.keyboard.insertText(' draft');
+	await expect(titleInput).toHaveValue('Fixture record draft');
+	await page.keyboard.press('Meta+z');
+	await expect(titleInput).toHaveValue('Fixture record');
+	await titleInput.press('Escape');
+
+	await fixture.hover();
+	await fixture.getByRole('checkbox', { name: 'Select Fixture record' }).check();
+	await page.keyboard.press('Delete');
+	await page.locator('#trash-confirmation [value=trash]').click();
+	await expect(fixture).toHaveCount(0);
+	await page.keyboard.press('Meta+z');
+	await expect(fixture).toBeVisible();
+
 	console.log(
-		'Table continuation, favorite, inline validation, clean header, and saved view creation verified.'
+		'Table continuation, view creation, and repeated undo for edits, views and trash verified.'
 	);
 } finally {
 	await browser.close();

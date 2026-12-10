@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
+	import Skeleton from '../Skeleton.svelte';
 	import { IconChecklist, IconX } from '@tabler/icons-svelte';
 	import { createHttpHub, createChangesetAPI, isChangesetCapability } from 'iris-core/client';
 	import { sessionRequest, type HubConnection } from '../device-enrollment';
@@ -141,7 +142,11 @@
 		</div>
 		<button aria-label="Close review" onclick={() => dialog.close()}><IconX size={20} /></button>
 	</header>
-	{#if opening}<p role="status">Checking your connection and saved approvals…</p>{/if}
+	{#if opening}<Skeleton
+			shape="list"
+			rows={2}
+			label="Checking connection and saved approvals"
+		/>{/if}
 	{#if failure}<p role="alert" class="failure">{failure}</p>{/if}
 	{#if model}
 		<form
@@ -164,7 +169,7 @@
 		</form>
 	{/if}
 	{#if reviewState.error}<p role="alert" class="failure">{reviewState.error}</p>{/if}
-	{#if reviewState.busy}<p role="status">Checking the complete review…</p>{/if}
+	{#if reviewState.busy}<Skeleton shape="list" rows={2} label="Checking the complete review" />{/if}
 	{#if reviewState.unresolved}<p class="notice" role="status">
 			An earlier approval is still awaiting a confirmed result. Resolve that request before starting
 			another.

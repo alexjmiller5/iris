@@ -225,7 +225,7 @@ async function openWorkspaceSearchResult(index) {
 	if (findRecord(entry.id)) openRow(entry.id);
 	else if (backend?.loadRecord && entry.tableId === activeTableId) {
 		try {
-			const row = await backend.loadRecord(entry.tableId, entry.id);
+			const row = await loadWorkspaceRecord(entry.tableId, entry.id);
 			if (row && activeTableId === entry.tableId) {
 				remoteRecord = row;
 				openRow(row.id);
@@ -242,6 +242,10 @@ let searchPending = false;
 function setSearchPending(pending) {
 	searchPending = pending;
 	workspaceResults.setAttribute('aria-busy', String(pending));
+	const placeholder = document.querySelector('#workspace-search-loading');
+	placeholder.hidden = !pending || workspaceResults.children.length > 0;
+	if (!placeholder.hidden && !placeholder.hasChildNodes())
+		placeholder.innerHTML = workspaceSkeleton('Finding records', 3, 1);
 }
 
 async function finishWorkspaceSearch(token, text) {

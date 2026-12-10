@@ -266,18 +266,25 @@ export class CutoutWorkspace {
 		this.lastTable = id;
 		this.columnsByTable.set(id, columns);
 		const page = rows.slice(0, pageSize);
-		const canonical = offset
-			? (this.revisions.get(id) ?? new Map<string, Row>())
-			: new Map<string, Row>();
-		for (const row of page) canonical.set(String(row.id), row);
 		const labels = await this.resourceLabels(page, columns);
+		const known = this.revisions.get(id);
+		const canonical = offset ? new Map(known) : new Map<string, Row>();
+		const currentPage = page.map((row) => {
+			const rowId = String(row.id);
+			const recent = known?.get(rowId);
+			// A refresh can finish shaping a table after a local write has committed.
+			const current =
+				recent && String(recent.updated_at ?? '') > String(row.updated_at ?? '') ? recent : row;
+			canonical.set(rowId, current);
+			return current;
+		});
 		this.revisions.set(id, canonical);
 		return {
 			tables,
 			table: id,
 			title: titleOf(table),
 			columns: columns.map(({ column }) => column),
-			rows: page.map((row) => this.shapeResources(row, columns, labels)),
+			rows: currentPage.map((row) => this.shapeResources(row, columns, labels)),
 			options: Object.fromEntries(optionPairs),
 			views,
 			activeView: view?.name ?? views[0].name,
@@ -421,7 +428,46 @@ export class CutoutWorkspace {
 		return column;
 	}
 
+	async columnDescriptionRepair(id: string) {
+		const { catalog } = await this.database.request('snapshot');
+		const property = catalog.properties.find((candidate) => candidate.id === id);
+		if (!property?.tbl) return null;
+		const revision = await this.rejectedPropertyRevision(property);
+		return revision ? { table: property.tbl, column: property.col, revision } : null;
+	}
+
+	async repairColumnDescription(id: string, revision: string, value: string) {
+		const description = value.trim();
+		if (!description) throw new Error('Enter a description for this column.');
+		const target = await this.columnDescriptionRepair(id);
+		if (!target || target.revision !== revision)
+			throw new Error('This rejected edit changed. Reopen it before retrying.');
+		await this.savePropertyDescription(target.table, target.column, revision, description);
+		return target.table;
+	}
+
 	private async retryPropertyDescription(table: string, property: Property, description: string) {
+		const revision = await this.rejectedPropertyRevision(property);
+		if (!revision) return false;
+		await this.savePropertyDescription(table, property.col, revision, description);
+		return true;
+	}
+
+	private savePropertyDescription(
+		table: string,
+		column: string,
+		revision: string,
+		description: string
+	) {
+		return this.database.request('saveCatalogProperty', {
+			table,
+			column,
+			expectedUpdatedAt: revision,
+			fields: { description }
+		});
+	}
+
+	private async rejectedPropertyRevision(property: Property) {
 		const revision = property.updated_at;
 		if (
 			property.description?.trim() ||
@@ -430,7 +476,7 @@ export class CutoutWorkspace {
 			!/^p_[a-z0-9]+(?:_[a-z0-9]+)*_[a-f0-9]{12}(?:_ids)?$/.test(property.col) ||
 			(property.type === 'multi_ref' && !property.col.endsWith('_ids'))
 		)
-			return false;
+			return null;
 
 		let offset: number | null = 0;
 		while (offset !== null) {
@@ -442,18 +488,11 @@ export class CutoutWorkspace {
 						edit.rowID === property.id &&
 						edit.submitted.updated_at === revision
 				)
-			) {
-				await this.database.request('saveCatalogProperty', {
-					table,
-					column: property.col,
-					expectedUpdatedAt: revision,
-					fields: { description }
-				});
-				return true;
-			}
+			)
+				return revision;
 			offset = page.nextOffset;
 		}
-		return false;
+		return null;
 	}
 
 	async loadRecord(table: string, id: string) {
@@ -748,6 +787,15 @@ export class CutoutWorkspace {
 		});
 	}
 
+	undoSavedChange() {
+		return this.queue(async () => {
+			const { action } = await this.database.request('undoStatus', {});
+			if (!action) return null;
+			await this.database.request('undo', { receiptId: action.receiptId });
+			return action;
+		});
+	}
+
 	async trash(table: string, id: string) {
 		await this.queue(() => this.persist(table, id, { id, deleted_at: true }, false));
 	}
@@ -780,6 +828,6 @@ export class CutoutWorkspace {
 			patch,
 			...(typeof revision === 'string' ? { expectedUpdatedAt: revision } : {})
 		});
-		records.set(id, saved);
+		(this.revisions.get(table) ?? records).set(id, saved);
 	}
 }

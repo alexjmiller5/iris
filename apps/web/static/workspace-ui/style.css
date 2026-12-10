@@ -1732,44 +1732,60 @@ button,
 	margin-top: 12px;
 }
 .loading-skeleton {
-	width: min(760px, 100%);
-	padding: 8px 0;
+	width: 100%;
+	max-width: 1040px;
+	padding: 4px 0;
 }
-.loading-skeleton div {
+.loading-skeleton > div {
 	display: grid;
-	grid-template-columns: 1.6fr repeat(4, 1fr);
+	grid-template-columns: repeat(var(--skeleton-columns, 5), minmax(0, 1fr));
 	gap: 12px;
-	padding: 9px;
-	border-bottom: 1px solid light-dark(#eeeae5, #373737);
+	padding: 9px 10px;
+	border-bottom: 1px solid var(--line);
 }
 .loading-skeleton span {
-	width: 75%;
-	height: 15px;
+	width: 74%;
+	height: 13px;
 	border-radius: 4px;
-	background: light-dark(#eeece7, #363733);
-	position: relative;
-	overflow: hidden;
+	background: light-dark(#e9e9e7, #303030);
 }
-.loading-skeleton div:nth-child(3n) span {
-	width: 60%;
+.loading-skeleton > div:nth-child(3n) span,
+.loading-skeleton > div:nth-child(2n) span:nth-child(odd) {
+	width: 56%;
 }
-.loading-skeleton span::after {
+#workspace-loading {
+	margin-top: 8px;
+}
+.iris-workspace:not([data-ready]) #heading::before,
+.iris-workspace:not([data-ready]) #sidebar::after {
 	content: '';
-	position: absolute;
-	inset: 0;
-	transform: translateX(-110%);
-	background: linear-gradient(90deg, transparent, light-dark(#ffffff85, #ffffff16), transparent);
-	animation: skeleton-shimmer 1s ease-in-out infinite;
+	display: block;
+	border-radius: 5px;
+	background: light-dark(#e9e9e7, #303030);
 }
-@keyframes skeleton-shimmer {
-	to {
-		transform: translateX(110%);
-	}
+.iris-workspace:not([data-ready]) #heading::before {
+	width: min(220px, 60%);
+	height: 28px;
+	margin: 8px 0 22px;
 }
-@media (prefers-reduced-motion: reduce) {
-	.loading-skeleton span::after {
-		animation: none;
-	}
+.iris-workspace:not([data-ready]) #sidebar::after {
+	width: 60%;
+	height: 12px;
+	margin: 50px 14px 0;
+	box-shadow:
+		0 30px light-dark(#e9e9e7, #303030),
+		0 60px light-dark(#e9e9e7, #303030),
+		0 90px light-dark(#e9e9e7, #303030);
+}
+
+.table-continuation.fetching {
+	height: auto;
+}
+#workspace-search-loading {
+	margin: 0 6px;
+}
+#resource-loading {
+	min-height: 116px;
 }
 #database th {
 	position: sticky;
@@ -3229,4 +3245,25 @@ button,
 #property-type-results p {
 	padding: 5px 8px;
 	margin: 0;
+}
+
+#column-description-repair {
+	display: grid;
+	justify-items: start;
+	gap: 8px;
+	margin: 0 0 20px;
+}
+#column-description-repair label {
+	display: grid;
+	gap: 5px;
+	width: min(100%, 420px);
+}
+#column-description-repair textarea {
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	padding: 6px 8px;
+	resize: vertical;
+}
+#column-description-repair button {
+	padding: 5px 10px;
 }
