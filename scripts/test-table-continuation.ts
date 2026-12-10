@@ -112,6 +112,27 @@ try {
 	);
 	expect(new Set(ids).size).toBe(1008);
 	await expect(count).toHaveText('Count 1008');
+	const grid = page.locator('#database');
+	expect(await grid.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+	for (const fraction of [0, 0.5, 1]) {
+		await grid.evaluate((element, portion) => {
+			element.scrollLeft = (element.scrollWidth - element.clientWidth) * portion;
+		}, fraction);
+		await expect
+			.poll(() =>
+				count.evaluate((element) => {
+					const range = document.createRange();
+					range.selectNodeContents(element);
+					const grid = document.querySelector('#database')!.getBoundingClientRect();
+					const inset = grid.right - range.getBoundingClientRect().right;
+					return inset >= 0 && inset < 32;
+				})
+			)
+			.toBe(true);
+	}
+	await grid.evaluate((element) => {
+		element.scrollLeft = 0;
+	});
 	await expect(footer).toHaveCount(1);
 	await expect(page.getByRole('button', { name: 'Load more', exact: true })).toHaveCount(0);
 	const fixture = page.locator('#database tr[data-record="fixture-record"]');

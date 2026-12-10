@@ -310,6 +310,11 @@ svg {
 	text-align: right;
 	padding: 7px 12px;
 }
+#database > table + .count {
+	position: sticky;
+	inset-inline-start: 0;
+	width: min(100%, var(--table-width));
+}
 #database {
 	overflow-x: auto;
 	padding-left: 32px;
