@@ -595,7 +595,11 @@ function installViewOptions() {
 			} else if (ruleControl === 'operator') {
 				node.op = value;
 				node.value = '';
-				if (node.relative === 'now' && !Object.hasOwn(dateComparisons, value)) delete node.relative;
+				if (
+					Object.hasOwn(emptyRules, value) ||
+					(node.relative === 'now' && !Object.hasOwn(dateComparisons, value))
+				)
+					delete node.relative;
 			} else if (ruleControl === 'relative') {
 				node.relative = value === 'specific' ? undefined : value;
 			} else if (ruleControl === 'join') node.join = value;

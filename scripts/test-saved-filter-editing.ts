@@ -79,6 +79,12 @@ try {
 	await page.getByRole('option', { name: 'On or before', exact: true }).click();
 	await editor.getByRole('button', { name: 'Date: Specific date' }).click();
 	await page.getByRole('option', { name: 'Today', exact: true }).click();
+	await editor.getByRole('button', { name: 'Condition: On or before' }).click();
+	await page.getByRole('option', { name: 'Is empty', exact: true }).click();
+	await editor.getByRole('button', { name: 'Condition: Is empty' }).click();
+	await page.getByRole('option', { name: 'On or before', exact: true }).click();
+	await editor.getByRole('button', { name: 'Date: Specific date' }).click({ timeout: 3000 });
+	await page.getByRole('option', { name: 'Today', exact: true }).click();
 	await editor.getByRole('button', { name: 'Save filters' }).click();
 	await expect(second).toHaveCount(0);
 	await expect(page.locator('[data-record="fixture-record"]')).toBeVisible();
