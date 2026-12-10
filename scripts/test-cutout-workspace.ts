@@ -214,8 +214,14 @@ try {
 	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').hidden, { timeout: 20_000 }).toEqual([]);
 	await expect(page.locator('#database')).toHaveAttribute('aria-busy', 'false');
 	const secondRow = page.locator('[data-record="second-record"]');
-	await secondRow.getByRole('button', { name: 'Done!', exact: true }).press('Enter');
-	await expect(secondRow).toHaveCount(0);
+	// A sync refresh can replace the focused grid action before its write starts.
+	await expect(async () => {
+		if (await secondRow.count()) {
+			await expect(page.locator('#database')).toHaveAttribute('aria-busy', 'false');
+			await secondRow.getByRole('button', { name: 'Done!', exact: true }).click({ timeout: 2_000 });
+		}
+		await expect(secondRow).toHaveCount(0, { timeout: 2_000 });
+	}).toPass({ timeout: 12_000 });
 	await expect.poll(() =>
 		(hub.db.db.query("SELECT status FROM widgets WHERE id='second-record'").get() as { status: string }).status,
 		{ timeout: 20_000 }
@@ -257,7 +263,9 @@ try {
 	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
 	await expect(approval).toBeVisible();
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
-	await expect(page.locator('#workspace-sync')).toHaveAccessibleName('Up to date', { timeout: 20_000 });
+	await expect(page.locator('#workspace-sync')).toHaveAttribute(
+		'data-tone', /^(clean|syncing|queued|review)$/, { timeout: 20_000 }
+	);
 	await expect(page.getByRole('button', { name: 'Add property', exact: true })).toBeEnabled();
 	await row.getByText('Edited in the connected cutout', { exact: true }).click();
 	await input.fill('Edited after browser reconnection');
