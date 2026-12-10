@@ -35,23 +35,59 @@ export async function browserSession(
 	return { expires, connection: { endpoint, token } };
 }
 
-export function workspaceSyncIndicator(
-	connected: boolean,
-	online: boolean,
-	syncing: boolean,
-	error: string,
-	snapshot?: SyncStatus
-) {
+export function workspaceSyncIndicator({
+	connected,
+	bound,
+	online,
+	syncing,
+	error,
+	snapshot
+}: {
+	connected: boolean;
+	bound: boolean;
+	online: boolean;
+	syncing: boolean;
+	error: string;
+	snapshot?: SyncStatus;
+}) {
 	const rejected = snapshot?.rejected ?? 0;
 	const pending = Math.max(0, (snapshot?.pendingUiEdits ?? 0) - rejected);
-	if (online && connected && syncing) return { tone: 'syncing', label: 'Syncing…' };
-	if (pending)
+	const count = pending === 1 ? '1 change' : pending + ' changes';
+	const saved = pending ? count + ' saved on this device.' : '';
+	if (!online)
 		return {
-			tone: error && online ? 'error' : 'queued',
-			label: pending + (pending === 1 ? ' change queued' : ' changes queued')
+			tone: 'offline',
+			label: 'Offline',
+			detail: saved || 'Sync resumes when you’re back online.'
 		};
-	if (!online) return { tone: 'offline', label: 'Offline' };
-	if (!connected || rejected) return { tone: 'offline', label: 'Sync paused' };
-	if (error) return { tone: 'error', label: 'Sync issue' };
-	return { tone: 'clean', label: 'Up to date' };
+	if (!connected)
+		return bound
+			? {
+					tone: 'reconnect',
+					label: 'Reconnect to Soma',
+					detail: saved || 'Reconnect to resume syncing.'
+				}
+			: {
+					tone: 'connect',
+					label: 'Connect to a hub',
+					detail: 'Connect Iris to Soma to sync this workspace.'
+				};
+	if (rejected) {
+		const review = rejected === 1 ? '1 edit needs review.' : rejected + ' edits need review.';
+		return {
+			tone: 'review',
+			label: 'Review edits',
+			detail: review + (pending ? ' ' + count + ' queued.' : '')
+		};
+	}
+	if (syncing)
+		return {
+			tone: 'syncing',
+			label: 'Syncing…',
+			detail: pending ? 'Sending ' + count + '.' : 'Checking Soma for updates.'
+		};
+	if (error)
+		return { tone: 'error', label: 'Sync issue', detail: saved || 'Iris couldn’t sync with Soma.' };
+	if (pending) return { tone: 'queued', label: count + ' queued', detail: saved };
+	return { tone: 'clean', label: 'Up to date', detail: 'All changes are synced to Soma.' };
 }

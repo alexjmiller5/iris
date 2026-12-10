@@ -196,22 +196,55 @@ function sidebar() {
 		(tableEntries.some((table) => table.favorite) ? sidebarSection('favorite', 'Favorites') : '') +
 		sidebarSection('private', 'Private');
 }
-const connectionLabel = () => backend?.connectionLabel?.() ?? 'Connect to a hub';
+const syncIcons = {
+	connect: 'link',
+	reconnect: 'link-off',
+	clean: 'cloud-check',
+	syncing: 'refresh',
+	queued: 'cloud-upload',
+	offline: 'wifi-off',
+	review: 'clipboard-text',
+	error: 'alert-triangle'
+};
+const syncActions = {
+	connect: ['connect', 'Connect to a hub'],
+	reconnect: ['connect', 'Reconnect'],
+	clean: ['connect', 'Connection settings'],
+	review: ['connect', 'Review edits'],
+	error: ['retry-sync', 'Retry sync']
+};
+const syncButton = $('#workspace-sync');
+const syncPanel = $('#workspace-sync-panel');
+function positionSyncPanel() {
+	const rect = syncButton.getBoundingClientRect();
+	syncPanel.style.top = rect.bottom + 6 + 'px';
+	syncPanel.style.right = Math.max(8, innerWidth - rect.right) + 'px';
+}
+syncPanel.addEventListener('beforetoggle', (event) => {
+	if (event.newState === 'open') positionSyncPanel();
+});
+window.addEventListener('resize', () => {
+	if (syncPanel.matches(':popover-open')) positionSyncPanel();
+});
 window.irisWorkspaceConnectionChanged = () => {
-	const label = $('#top .connect span');
-	if (label) label.textContent = connectionLabel();
-	const indicator = $('#workspace-sync');
 	const state = backend?.syncIndicator?.();
-	if (indicator && state) {
-		indicator.hidden = connectionLabel() === 'Connect to a hub';
-		indicator.dataset.tone = state.tone;
-		indicator.title = state.label;
-		if (indicator.textContent !== state.label) indicator.textContent = state.label;
+	if (!state) return;
+	if (syncButton.dataset.tone !== state.tone) {
+		syncButton.dataset.tone = state.tone;
+		syncButton.innerHTML = icon(syncIcons[state.tone]);
 	}
+	syncButton.setAttribute('aria-label', state.label);
+	$('#workspace-sync-heading').textContent = state.label;
+	$('#workspace-sync-detail').textContent = state.detail;
+	const panelAction = $('#workspace-sync-action');
+	const next = syncActions[state.tone];
+	if (!next && document.activeElement === panelAction)
+		$('#workspace-sync-heading').focus({ preventScroll: true });
+	panelAction.hidden = !next;
+	if (next) [panelAction.dataset.action, panelAction.textContent] = next;
 };
 function renderTop() {
-	$('#top').innerHTML =
-		'<div class="left">' +
+	$('#top .left').innerHTML =
 		action(
 			'expand-sidebar',
 			'Expand sidebar',
@@ -219,11 +252,8 @@ function renderTop() {
 			'tool',
 			'aria-controls="sidebar" aria-expanded="false" aria-keyshortcuts="Meta+\\ Control+\\ Meta+Shift+\\ Control+Shift+\\"' +
 				(sidebarIsOpen() ? ' hidden' : '')
-		) +
-		action('home', '', icon('table') + ' ' + esc(title), 'crumb') +
-		'</div><div class="right">' +
-		action('connect', '', icon('link') + '<span>' + esc(connectionLabel()) + '</span>', 'connect') +
-		'<span id="workspace-sync" class="workspace-sync" role="status" hidden></span>' +
+		) + action('home', '', icon('table') + ' ' + esc(title), 'crumb');
+	$('#top .top-actions').innerHTML =
 		(activeTableId
 			? action(
 					'favorite',
@@ -233,9 +263,7 @@ function renderTop() {
 					favoriteState.unavailable ? 'disabled' : '',
 					favoriteState.unavailable || (favorite ? 'Remove from favorites' : 'Add to favorites')
 				)
-			: '') +
-		glyph('page-menu', 'Page menu', 'more', '') +
-		'</div>';
+			: '') + glyph('page-menu', 'Page menu', 'more', '');
 	window.irisWorkspaceConnectionChanged();
 }
 function heading() {
@@ -1591,7 +1619,11 @@ document.addEventListener('click', (event) => {
 			void undoSavedWorkspaceChange();
 			break;
 		case 'connect':
+			if (syncPanel.matches(':popover-open')) syncPanel.hidePopover();
 			backend?.connect();
+			break;
+		case 'retry-sync':
+			backend?.retrySync();
 			break;
 		case 'open-table':
 			if (narrowSidebar.matches && mobileSidebarOpen) setSidebar(false, false);
@@ -1956,6 +1988,7 @@ document.addEventListener('keydown', (event) => {
 		return;
 	}
 	if (event.key === 'Escape') {
+		if (syncPanel.matches(':popover-open')) return;
 		if (searchOpen && peekId === null) {
 			event.preventDefault();
 			query = '';

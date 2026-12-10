@@ -69,7 +69,7 @@ export function runReplicaSync(
 	window.addEventListener('offline', wake);
 	window.addEventListener('focus', wake);
 	wake();
-	return () => {
+	function stop() {
 		scheduler.stop();
 		socket.want(false);
 		lead.want(false);
@@ -78,5 +78,6 @@ export function runReplicaSync(
 		window.removeEventListener('online', wake);
 		window.removeEventListener('offline', wake);
 		window.removeEventListener('focus', wake);
-	};
+	}
+	return { stop, retry: () => scheduler.wake() };
 }

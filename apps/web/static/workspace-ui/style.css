@@ -2977,44 +2977,83 @@ button,
 .iris-workspace button:disabled:hover {
 	background-color: transparent;
 }
-.iris-workspace #top .connect {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	color: var(--text);
+#top .top-actions {
+	display: contents;
 }
-.workspace-sync {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	color: var(--muted);
-	font-size: 11px;
-	white-space: nowrap;
-}
-.workspace-sync::before {
-	content: '';
-	inline-size: 6px;
-	block-size: 6px;
+#top .workspace-sync {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 30px;
+	block-size: 30px;
+	padding: 0;
 	flex: none;
-	border-radius: 50%;
-	background: var(--muted);
+	color: var(--muted);
 }
-.workspace-sync[data-tone='clean']::before {
-	background: light-dark(#278159, #85bd9c);
+#top .workspace-sync .ico {
+	width: 18px;
+	height: 18px;
 }
-.workspace-sync[data-tone='syncing']::before {
-	background: var(--blue);
+#top .workspace-sync[data-tone='clean'] {
+	color: light-dark(#278159, #9bd3b3);
 }
-.workspace-sync[data-tone='queued']::before {
-	background: light-dark(#a86b13, #ddab61);
+#top .workspace-sync[data-tone='syncing'] {
+	color: var(--blue);
 }
-.workspace-sync[data-tone='error']::before {
-	background: light-dark(#bc483f, #ee9b92);
+#top .workspace-sync:is([data-tone='queued'], [data-tone='reconnect']) {
+	color: light-dark(#946014, #efc986);
 }
-@media (max-width: 550px) {
-	.workspace-sync {
-		max-width: 6px;
-		overflow: hidden;
+#top .workspace-sync:is([data-tone='error'], [data-tone='review']) {
+	color: light-dark(#bc483f, #f1aaab);
+}
+#workspace-sync-panel {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	width: min(280px, calc(100vw - 16px));
+	padding: 12px;
+	border: 1px solid var(--line);
+	border-radius: 9px;
+	background: light-dark(#ffffff, #242424);
+	color: var(--text);
+	box-shadow: 0 8px 24px #0004;
+}
+#workspace-sync-heading {
+	margin: 0 0 4px;
+	font-weight: 650;
+}
+#workspace-sync-detail {
+	margin: 0;
+	font-size: 13px;
+	color: var(--muted);
+}
+#workspace-sync-action {
+	margin-top: 8px;
+	padding: 5px 8px;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.workspace-sync[data-tone='syncing'] .ico {
+		animation: iris-sync-spin 900ms linear infinite;
+	}
+	.workspace-sync[data-tone='reconnect'] .ico {
+		animation: iris-sync-jiggle 460ms ease-out 1;
+	}
+}
+@keyframes iris-sync-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes iris-sync-jiggle {
+	25% {
+		transform: rotate(-13deg);
+	}
+	50% {
+		transform: rotate(11deg);
+	}
+	75% {
+		transform: rotate(-5deg);
 	}
 }
 .iris-workspace #workspace-status {

@@ -61,7 +61,8 @@ try {
 		};
 	});
 	await page.goto(origin + '/workspace');
-	await page.getByRole('button', { name: 'Connect to a hub', exact: true }).click();
+	await page.locator('#workspace-sync').click();
+	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' }).click();
 	await page.getByLabel('Hub address').fill(hub.server.url.origin);
 	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
 	const approval = page.getByRole('link', { name: 'Open approval page' });
@@ -96,7 +97,10 @@ try {
 	await expect(page.getByRole('button', { name: 'Review effort column' })).toBeVisible();
 	await page.waitForFunction(() => sessionStorage.getItem('fixture-column-rejected') === 'true');
 	await expect(page.locator('#top')).not.toContainText('edit rejected');
-	await page.getByRole('button', { name: 'Connected to Soma', exact: true }).click();
+	const sync = page.locator('#workspace-sync');
+	await expect(sync).toHaveAccessibleName('Review edits');
+	await sync.click();
+	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Review edits' }).click();
 	const review = page.getByText('1 rejected edit needs attention', { exact: true });
 	await expect(review).toBeVisible();
 	await review.click();

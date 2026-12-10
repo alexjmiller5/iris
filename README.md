@@ -31,14 +31,14 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Choose **Connect to a hub**, enter your Soma hub URL, and choose **Approve this
-browser**. On the hosted site, approval is remembered for 30 days in the same
+Open the sync icon in the workspace toolbar and choose **Connect to a hub**.
+Enter your Soma hub URL, then choose **Approve this browser**. On the hosted site, approval is remembered for 30 days in the same
 browser. Iris keeps the encrypted device credential in its own session store
 and loads it into memory when you reopen the page. Use **Sign out of Soma**
 in the connection dialog to end the remembered sign-in. Iris keeps local
 records and queued edits in SQLite and resumes sync when connected.
-The status beside the connection button shows when changes are queued,
-syncing, rejected, or up to date.
+The sync icon reflects the current state. Open it for details about queued
+changes, offline edits, or a sync issue, and for connection settings.
 
 The workspace browser smoke test uses an isolated Soma Worker fixture. Run the
 dev server on port 19614 before invoking it with a Soma checkout.

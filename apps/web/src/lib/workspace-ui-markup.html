@@ -9,7 +9,24 @@
 		hidden
 	></button>
 	<main id="iris-workspace-main">
-		<header id="top"></header>
+		<header id="top">
+			<div class="left"></div>
+			<div class="right">
+				<button
+					type="button"
+					id="workspace-sync"
+					class="tool workspace-sync"
+					popovertarget="workspace-sync-panel"
+					aria-label="Connect to a hub"
+				></button>
+				<div class="top-actions"></div>
+			</div>
+		</header>
+		<div id="workspace-sync-panel" popover role="dialog" aria-labelledby="workspace-sync-heading">
+			<h2 id="workspace-sync-heading" tabindex="-1" autofocus></h2>
+			<p id="workspace-sync-detail"></p>
+			<button type="button" id="workspace-sync-action" hidden></button>
+		</div>
 		<section id="workspace">
 			<div id="heading"></div>
 			<div id="toolbar"></div>

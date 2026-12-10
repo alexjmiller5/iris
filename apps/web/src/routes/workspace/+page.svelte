@@ -53,7 +53,7 @@
 	let startupSlow = $state(false);
 	let busy = $state(false);
 	let refreshTimer: ReturnType<typeof setTimeout>;
-	let stopSync: (() => void) | undefined;
+	let replicaSync: ReturnType<typeof runReplicaSync> | undefined;
 	let expirationTimer: ReturnType<typeof setTimeout>;
 	let syncSnapshot: SyncStatus | undefined;
 	let rejectionReview = $state<{ total: number; snapshot: RejectionSnapshot }>();
@@ -71,8 +71,8 @@
 	function disconnect() {
 		sessionGeneration++;
 		clearTimeout(expirationTimer);
-		stopSync?.();
-		stopSync = undefined;
+		replicaSync?.stop();
+		replicaSync = undefined;
 		connection = null;
 		remembered = false;
 		syncError = '';
@@ -81,7 +81,7 @@
 	}
 
 	function startConnection(worker: WorkspaceDatabase, next: HubConnection, expires?: number) {
-		stopSync?.();
+		replicaSync?.stop();
 		clearTimeout(expirationTimer);
 		connection = next;
 		endpoint = boundEndpoint = next.endpoint;
@@ -97,7 +97,7 @@
 			check();
 		}
 		updateConnection();
-		stopSync = runReplicaSync(
+		replicaSync = runReplicaSync(
 			worker,
 			next,
 			(error, active) => {
@@ -295,20 +295,16 @@
 				uploadResource: workspace.uploadResource.bind(workspace),
 				downloadResource: workspace.downloadResource.bind(workspace),
 				connect,
+				retrySync: () => replicaSync?.retry(),
 				syncIndicator: () =>
-					workspaceSyncIndicator(
-						Boolean(connection),
-						navigator.onLine,
+					workspaceSyncIndicator({
+						connected: Boolean(connection),
+						bound: Boolean(boundEndpoint),
+						online: navigator.onLine,
 						syncing,
-						syncError,
-						syncSnapshot
-					),
-				connectionLabel: () =>
-					connection
-						? 'Connected to Soma'
-						: boundEndpoint
-							? 'Reconnect to Soma'
-							: 'Connect to a hub'
+						error: syncError,
+						snapshot: syncSnapshot
+					})
 			};
 			await tick();
 			for (const name of scripts) {
@@ -343,7 +339,7 @@
 		return () => {
 			disposed = true;
 			clearTimeout(startupTimer);
-			stopSync?.();
+			replicaSync?.stop();
 			clearTimeout(expirationTimer);
 			clearTimeout(refreshTimer);
 			sessionChannel?.close();

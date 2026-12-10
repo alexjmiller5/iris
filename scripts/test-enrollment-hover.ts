@@ -40,7 +40,8 @@ try {
 		const page = await browser.newPage({ colorScheme: theme, reducedMotion: 'reduce' });
 		await page.route('https://hub.example.test/**', (route) => route.abort());
 		await page.goto(origin + '/workspace');
-		await page.getByRole('button', { name: 'Connect to a hub', exact: true }).click();
+		await page.locator('#workspace-sync').click();
+		await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' }).click();
 		const popup = page.getByRole('dialog', { name: 'Connect to a hub' });
 		await popup.getByLabel('Hub address').fill('https://hub.example.test');
 		await popup.getByText('Use a device token', { exact: true }).click();

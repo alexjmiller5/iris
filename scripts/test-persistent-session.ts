@@ -14,7 +14,11 @@ const context = await browser.newContext({ ignoreHTTPSErrors: true });
 try {
 	const page = await context.newPage();
 	await page.goto(origin + '/workspace');
-	await page.getByRole('button', { name: 'Connect to a hub', exact: true }).click();
+	const sync = page.locator('#workspace-sync');
+	await expect(sync).toHaveAccessibleName('Connect to a hub');
+	await expect(sync).toHaveText('');
+	await sync.click();
+	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' }).click();
 	await page.getByLabel('Hub address').fill(hub.server.url.origin);
 	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
 	const approval = page.getByRole('link', { name: 'Open approval page' });
@@ -56,24 +60,53 @@ try {
 		headers: { Origin: 'https://different-origin.example.test' }
 	})).status()).toBe(403);
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'Connected to Soma', exact: true })).toBeVisible({ timeout: 30_000 });
-	const sync = page.locator('#workspace-sync');
-	await expect(sync).toHaveText('Up to date', { timeout: 30_000 });
+	await expect(sync).toHaveAccessibleName('Up to date', { timeout: 30_000 });
+	await expect(sync).toHaveText('');
+	const animation = await page.evaluate(() => {
+		const surface = window as unknown as {
+			irisWorkspaceBackend: { syncIndicator: () => unknown };
+			irisWorkspaceConnectionChanged: () => void;
+		};
+		const original = surface.irisWorkspaceBackend.syncIndicator;
+		const preview = (tone: string) => {
+			surface.irisWorkspaceBackend.syncIndicator = () => ({ tone, label: tone, detail: '' });
+			surface.irisWorkspaceConnectionChanged();
+			const svg = document.querySelector('#workspace-sync svg')!;
+			const style = getComputedStyle(svg);
+			return [style.animationName, style.animationIterationCount];
+		};
+		try {
+			return [preview('syncing'), preview('reconnect')];
+		} finally {
+			surface.irisWorkspaceBackend.syncIndicator = original;
+			surface.irisWorkspaceConnectionChanged();
+		}
+	});
+	expect(animation).toEqual([['iris-sync-spin', 'infinite'], ['iris-sync-jiggle', '1']]);
 	await context.setOffline(true);
 	await row.getByRole('button', { name: 'Title for ' + longTitle }).click();
 	await row.getByRole('textbox', { name: 'Title' }).fill('Updated after reload');
 	await row.getByRole('textbox', { name: 'Title' }).press('Enter');
-	await expect(sync).toHaveText('1 change queued');
+	await expect(sync).toHaveAccessibleName('Offline');
+	await expect(sync).toHaveText('');
+	await sync.click();
+	const panel = page.locator('#workspace-sync-panel');
+	await expect(panel).toContainText('1 change saved on this device.');
+	await page.keyboard.press('Escape');
+	await expect(panel).toBeHidden();
 	await context.setOffline(false);
 	await expect.poll(() => hub.db.db.query('SELECT title FROM widgets WHERE id=?').get('fixture-record'), {
 		timeout: 20_000
 	}).toEqual({ title: 'Updated after reload' });
-	await expect(sync).toHaveText('Up to date');
-	await page.getByRole('button', { name: 'Connected to Soma', exact: true }).click();
+	await expect(sync).toHaveAccessibleName('Up to date');
+	await sync.click();
+	await panel.getByRole('button', { name: 'Connection settings' }).click();
 	await page.getByRole('button', { name: 'Sign out of Soma', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Reconnect to Soma', exact: true })).toBeVisible();
+	await expect(sync).toHaveAccessibleName('Reconnect to Soma');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'Reconnect to Soma', exact: true })).toBeVisible();
+	await expect(sync).toHaveAccessibleName('Reconnect to Soma');
+	await expect(sync.locator('svg')).toHaveCSS('animation-name', 'none');
 	expect((await context.cookies()).some((entry) => entry.name === cookie!.name)).toBe(false);
 	expect((await context.request.post(origin + '/api/soma-session', {
 		headers: { Origin: origin, Cookie: cookie!.name + '=' + cookie!.value }

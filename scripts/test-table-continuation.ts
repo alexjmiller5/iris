@@ -62,7 +62,8 @@ try {
 	});
 	await page.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
 	await page.goto(origin + '/workspace');
-	await page.getByRole('button', { name: 'Connect to a hub', exact: true }).click();
+	await page.locator('#workspace-sync').click();
+	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' }).click();
 	await page.getByLabel('Hub address').fill(hub.server.url.origin);
 	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
 	const approval = page.getByRole('link', { name: 'Open approval page' });

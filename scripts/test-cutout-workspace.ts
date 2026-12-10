@@ -72,6 +72,7 @@ try {
 	await expect(page.locator('.iris-workspace #sidebar')).toBeVisible();
 	await expect(page.getByText('Refresh the brand guidelines', { exact: true })).toHaveCount(0);
 	await connect.click();
+	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' }).click();
 	await page.getByLabel('Hub address').fill(hub.server.url.origin);
 	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
 	const approval = page.getByRole('link', { name: 'Open approval page' });
@@ -251,13 +252,12 @@ try {
 	await expect(row).toContainText('Edited in the connected cutout', { timeout: 20_000 });
 	await expect(quantityHeader).toHaveCount(0);
 	await page.getByRole('button', { name: 'Reconnect to Soma', exact: true }).click();
+	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Reconnect' }).click();
 	await expect(page.getByLabel('Hub address')).toHaveValue(hub.server.url.origin);
 	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
 	await expect(approval).toBeVisible();
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
-	await expect(page.getByRole('button', { name: 'Connected to Soma', exact: true })).toBeVisible({
-		timeout: 20_000
-	});
+	await expect(page.locator('#workspace-sync')).toHaveAccessibleName('Up to date', { timeout: 20_000 });
 	await expect(page.getByRole('button', { name: 'Add property', exact: true })).toBeEnabled();
 	await row.getByText('Edited in the connected cutout', { exact: true }).click();
 	await input.fill('Edited after browser reconnection');
