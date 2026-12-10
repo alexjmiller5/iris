@@ -19,7 +19,8 @@ hub.db.db.exec(`
 	INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
 	VALUES ('widgets.due','widgets','due','Due date',5,'date');
 	UPDATE widgets SET due='2026-12-10',body=replace(hex(zeroblob(48)),'00','Long text ') WHERE id='fixture-record';
-	UPDATE widgets SET due='2026-12-11' WHERE id='second-record';
+	UPDATE widgets SET due='2026-12-11', title=replace(hex(zeroblob(25)),'00','Wrapped title '),
+		body='First line of notes'||char(10)||'Second line of notes' WHERE id='second-record';
 	UPDATE widgets SET due='2026-12-10',status='Completed' WHERE id='legacy-record';
 	INSERT INTO views (id,tbl,name,definition) VALUES ('fixture-filter','widgets','Ready',
 		'{"version":2,"filters":[{"column":"status","op":"eq","value":"Dynamic"}],"wrap":["title"],"actions":[{"id":"done","label":"Done","values":{"status":"Completed"}}],"layout":[{"kind":"action","id":"done","width":88},{"kind":"column","id":"title"}]}');
@@ -29,7 +30,7 @@ hub.db.db.exec(`
 		('iris_preferences.scope','iris_preferences','scope','text'),
 		('iris_preferences.value','iris_preferences','value','json');
 	INSERT INTO iris_preferences(id,key,scope,value) VALUES
-		('layout-fixture','iris.workspace.layout.widgets.fixture-filter','table:widgets','{"copyIdAfter":"done"}');
+		('layout-fixture','iris.workspace.layout.widgets.fixture-filter','table:widgets','{"copyIdAfter":"done","wrapped":["name"]}');
 `);
 const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
 try {
@@ -49,6 +50,11 @@ try {
 	await page.getByRole('complementary', { name: 'Workspace' }).getByRole('button', { name: 'Widgets', exact: true }).click({ timeout: 45_000 });
 	const second = page.locator('[data-record="second-record"]');
 	await expect(second).toBeVisible();
+	const tallRow = (await second.boundingBox())!;
+	expect(tallRow.height).toBeGreaterThan(100);
+	const notes = (await second.locator('td[data-col="body"] .cell-text').boundingBox())!;
+	const title = (await second.locator('td[data-col="name"] .cell-text').boundingBox())!;
+	expect(Math.abs(notes.y - title.y)).toBeLessThanOrEqual(2);
 	const body = page.locator('[data-record="fixture-record"] td[data-col="body"]');
 	const cellHeight = (await body.boundingBox())!.height;
 	await body.getByRole('button', { name: 'Body for Fixture record' }).click();

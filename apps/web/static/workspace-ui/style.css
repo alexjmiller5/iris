@@ -1359,11 +1359,9 @@ button,
 	height: 100%;
 }
 @container (height > 35px) {
-	#database .fill-text .cell {
-		align-items: flex-start;
-		padding-block: 5px;
-	}
 	#database .fill-text .cell-text {
+		align-self: flex-start;
+		margin-top: 5px;
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: max(1, round(down, calc((100cqh - 10px) / 1lh)));
@@ -1372,10 +1370,8 @@ button,
 		white-space: normal;
 		overflow-wrap: anywhere;
 	}
-	#database .fill-text .title-cell {
-		align-items: flex-start;
-	}
 	#database .fill-text .title-cell-open {
+		align-self: flex-start;
 		margin-top: 7.5px;
 	}
 }
