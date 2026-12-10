@@ -11,8 +11,9 @@ The project title is Iris and the slug is `iris`.
   revisioned worker writes. Saved table action columns use the saved view
   layout and send both row and view revisions to the worker. The column type
   icons for the workspace live in `static/workspace-ui/icons.js`. Optional saved
-  view icons come from Soma's `view_icons` table, keyed by `view_id` with a bundled
-  Tabler name in `icon`. Table favorites use Soma's `sidebar_pins` API.
+  view icons come from Soma's `view_icons` table, keyed by `view_id` with a Tabler
+  name in `icon`. Icons outside the toolbar bundle load from the pinned Tabler
+  asset on demand. Table favorites use Soma's `sidebar_pins` API.
   Workspace and view preferences use the cataloged Soma `iris_preferences` table.
   Read and write them through the replica and the core write session so they
   sync and join the same undo history as record edits. Browser key-value

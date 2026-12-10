@@ -83,6 +83,23 @@ try {
 	await expect(
 		page.getByRole('tab', { name: 'Fixture list', exact: true }).locator('svg')
 	).toHaveAttribute('data-icon', 'map-pin');
+	const viewIcon = page.getByRole('tab', { name: 'Fixture list', exact: true }).locator('svg');
+	async function updateIcon(value: string, rendered: string) {
+		const response = await fetch(new URL('/v1/rows/push', hub.server.url), {
+			method: 'POST',
+			headers: { Authorization: 'Bearer fixture', 'Content-Type': 'application/json' },
+			body: JSON.stringify({
+				table: 'view_icons',
+				columns: ['id', 'icon', 'updated_at'],
+				rows: [{ id: 'sample-icon', icon: value, updated_at: new Date().toISOString() }]
+			})
+		});
+		expect(await response.json()).toMatchObject({ upserted: 1, rejected: [] });
+		await expect(viewIcon).toHaveAttribute('data-icon', rendered, { timeout: 20_000 });
+	}
+	await updateIcon('tabler:clock-exclamation', 'clock-exclamation');
+	await updateIcon('tabler:unknown-fixture-icon', 'table');
+	await updateIcon('tabler:map-pin', 'map-pin');
 	await expect(
 		page.getByRole('button', { name: 'Title column', exact: true }).locator('svg')
 	).toHaveAttribute('data-icon', 'letter-case');

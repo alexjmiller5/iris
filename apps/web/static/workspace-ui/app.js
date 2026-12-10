@@ -287,7 +287,10 @@ function toolbar() {
 						esc(view.name) +
 						'" data-view-id="' +
 						esc(viewIdentity(view)) +
-						'" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"'
+						'" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"' +
+					(view.icon && /^[a-z0-9-]+$/.test(view.icon) && !icon(view.icon)
+						? ' data-tabler-icon="' + view.icon + '"'
+						: '')
 				)
 			)
 			.join('') +
@@ -329,7 +332,9 @@ function toolbar() {
 		) +
 		action('new-page', '', 'New', 'new-button', canCreate() ? '' : 'disabled') +
 		'</div>';
-	$('#toolbar .tabs').scrollLeft = scrollLeft;
+	const tabs = $('#toolbar .tabs');
+	tabs.scrollLeft = scrollLeft;
+	loadCustomViewIcons(tabs, backend.loadTablerIconSet);
 	const plan = buildViewPlan(currentView());
 	const definition = getViewQuery(currentView());
 	const savedFilters = savedFilterLabels(currentView());

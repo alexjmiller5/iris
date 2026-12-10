@@ -13,6 +13,7 @@
 	import Skeleton from '$lib/Skeleton.svelte';
 	import { rejectionSnapshot, type RejectionSnapshot } from '$lib/rejection-inbox';
 	import markup from '$lib/workspace-ui-markup.html?raw';
+	import tablerIconSet from '@iconify-json/tabler/icons.json?url';
 
 	const workspaceAsset = (name: string) =>
 		'/workspace-ui/' + name + '?v=' + encodeURIComponent(version);
@@ -274,6 +275,11 @@
 				trash: workspace.trash.bind(workspace),
 				undoSavedChange: workspace.undoSavedChange.bind(workspace),
 				savePreference: workspace.savePreference.bind(workspace),
+				loadTablerIconSet: async () => {
+					const response = await fetch(tablerIconSet, { cache: 'force-cache' });
+					if (!response.ok) throw new Error('Could not load view icons.');
+					return response.json();
+				},
 				savedUndoShortcut,
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),

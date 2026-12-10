@@ -140,7 +140,9 @@ const tablerIcons = {
 };
 function icon(name) {
 	const body = Object.hasOwn(tablerIcons, name) ? tablerIcons[name] : undefined;
-	if (!body) return '';
+	return body ? iconMarkup(name, body) : '';
+}
+function iconMarkup(name, body) {
 	return (
 		'<svg class="ico" data-icon="' +
 		name +
@@ -148,6 +150,28 @@ function icon(name) {
 		body +
 		'</svg>'
 	);
+}
+
+let tablerIconSet;
+function loadCustomViewIcons(tabs, load) {
+	const pending = tabs.querySelectorAll('[data-tabler-icon]');
+	if (!pending.length) return;
+	tablerIconSet ??= load().catch(() => {
+		tablerIconSet = undefined;
+		return null;
+	});
+	void tablerIconSet.then((set) => {
+		if (!set) return;
+		for (const button of pending) {
+			if (!button.isConnected) continue;
+			const name = button.dataset.tablerIcon;
+			const key = Object.hasOwn(set.aliases ?? {}, name) ? set.aliases[name].parent : name;
+			if (!Object.hasOwn(set.icons, key)) continue;
+			const fallback = button.querySelector('svg');
+			fallback.insertAdjacentHTML('beforebegin', iconMarkup(name, set.icons[key].body));
+			fallback.remove();
+		}
+	});
 }
 
 const columnTypeIcons = new Map([
