@@ -917,7 +917,7 @@ function openViewTabMenu(tab) {
 		: '';
 	const rename = viewCreationError
 		? ''
-		: item('rename-view', 'Rename view', '', 'data-saved-view="' + esc(view.id) + '"');
+		: item('rename-view', 'Rename view', 'pencil', 'data-saved-view="' + esc(view.id) + '"');
 	const trash = viewCreationError
 		? ''
 		: item(

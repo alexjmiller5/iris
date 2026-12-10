@@ -159,7 +159,9 @@ try {
 	}, { timeout: 20_000 }).toEqual(tabOrder);
 	const menu = page.locator('#menu');
 	await unfilteredTab.click({ button: 'right' });
-	await menu.getByRole('button', { name: 'Rename view', exact: true }).click();
+	const renameItem = menu.getByRole('button', { name: 'Rename view', exact: true });
+	await expect(renameItem.locator('svg[data-icon="pencil"]')).toBeVisible();
+	await renameItem.click();
 	const rename = page.getByRole('dialog', { name: 'Rename view', exact: true });
 	await rename.getByRole('textbox', { name: 'Name' }).fill('Renamed');
 	await rename.getByRole('button', { name: 'Save name' }).click();
