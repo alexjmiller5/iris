@@ -80,9 +80,6 @@ const announce = (message) => {
 };
 const badge = (key, value) => {
 	const status = key === 'status';
-	const multiSelect = catalogColumns.some(
-		(column) => column.id === key && column.type === 'multi_select'
-	);
 	const candidate = options[key]?.find(([label]) => label === value)?.[1];
 	const tone = ['gray', 'blue', 'green', 'red', 'orange', 'purple', 'pink', 'yellow'].includes(
 		candidate
@@ -92,7 +89,7 @@ const badge = (key, value) => {
 	return (
 		'<span class="pill ' +
 		tone +
-		(status ? ' status' : multiSelect ? ' multi-select' : '') +
+		(status ? ' status' : '') +
 		'">' +
 		(status ? '<span class="dot"></span>' : '') +
 		'<span class="pill-label">' +

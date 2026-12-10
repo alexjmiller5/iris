@@ -10,7 +10,7 @@ const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due TEXT');
 logDDL(hub.db, `CREATE TABLE fixture_record (
-	id TEXT PRIMARY KEY NOT NULL, description TEXT,
+	id TEXT PRIMARY KEY NOT NULL, description TEXT, lane TEXT,
 	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
 	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
 	deleted_at TEXT, hub_at TEXT
@@ -27,6 +27,9 @@ hub.db.db.exec(`
 	INSERT INTO catalog_tables (id,kind,display) VALUES ('fixture_record','table','description');
 	INSERT INTO catalog_properties (id,tbl,col,label,sort,type,required)
 	VALUES ('fixture_record.description','fixture_record','description','Description',0,'text',1);
+	INSERT INTO catalog_properties (id,tbl,col,label,sort,type,options)
+	VALUES ('fixture_record.lane','fixture_record','lane','Lane',1,'select','[{"v":"Queue","color":"blue"}]');
+	INSERT INTO fixture_record (id,description,lane) VALUES ('lane-fixture','Lane fixture','Queue');
 	UPDATE widgets SET due='2026-12-10',body=replace(hex(zeroblob(48)),'00','Long text ') WHERE id='fixture-record';
 	UPDATE widgets SET due='2026-12-11', title=replace(hex(zeroblob(25)),'00','Wrapped title '),
 		body='First line of notes'||char(10)||'Second line of notes' WHERE id='second-record';
@@ -252,6 +255,12 @@ try {
 	await query.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Fixture record', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Description column' })).toBeVisible();
+	const laneBadge = page.locator('[data-record="lane-fixture"] td[data-col="lane"] .pill');
+	await expect(laneBadge).toHaveText('Queue');
+	await page.evaluate(() => { document.documentElement.dataset.appearance = 'dark'; });
+	await expect.poll(() => labelColor(laneBadge)).toBe(colorWhite);
+	await page.evaluate(() => { document.documentElement.dataset.appearance = 'light'; });
+	await expect.poll(() => labelColor(laneBadge)).not.toBe(colorWhite);
 	const toolbarNew = page.locator('#toolbar').getByRole('button', { name: 'New', exact: true });
 	await expect(toolbarNew).toBeEnabled();
 	await toolbarNew.click();
