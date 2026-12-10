@@ -413,6 +413,28 @@ td:last-child {
 	padding: 0 8px;
 	background: light-dark(#fff, #292929);
 }
+.row-action-controls {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	padding-inline: 5px;
+}
+.row-action-controls .row-action {
+	margin-inline: 0;
+}
+.copy-row-id {
+	display: grid;
+	place-items: center;
+	width: 23px;
+	height: 26px;
+	flex: none;
+	border-radius: 5px;
+	color: var(--muted);
+}
+.copy-row-id .ico {
+	width: 14px;
+	height: 14px;
+}
 .cell.row-action:hover:not(:disabled) {
 	background: light-dark(#eee, #343434);
 }
@@ -435,7 +457,21 @@ td:last-child {
 .row-handle:is(:hover, :focus-visible) {
 	opacity: 1;
 }
-td:has(.cell-input) {
+#database
+	td[data-col]:hover:has(
+		button[data-action='cell']:enabled,
+		button[data-action='toggle-property']:enabled
+	) {
+	background: var(--hover);
+	cursor: pointer;
+}
+#database
+	td[data-col]:hover
+	:is(button[data-action='cell'], button[data-action='toggle-property']):enabled {
+	background: transparent;
+	cursor: pointer;
+}
+td:has(.cell-input):not(:has(.expanding-cell-input)) {
 	outline: 2px solid light-dark(#2383e2, #76b6f0);
 	outline-offset: -2px;
 	z-index: 2;
@@ -449,9 +485,13 @@ td:has(.cell-input) {
 	padding: 0 9px;
 }
 .expanding-cell-input {
+	position: absolute;
+	inset: 0 auto auto 0;
+	z-index: 3;
 	display: block;
 	resize: none;
-	overflow: hidden;
+	overflow-y: auto;
+	box-shadow: inset 0 0 0 2px light-dark(#2383e2, #76b6f0);
 	padding-block: 5px;
 	line-height: inherit;
 	overflow-wrap: anywhere;
@@ -1399,26 +1439,6 @@ button,
 	width: 16px;
 	height: 16px;
 }
-#trash-confirmation {
-	width: min(370px, calc(100vw - 28px));
-	padding: 18px;
-	border: 1px solid light-dark(#e9e7e4, #373737);
-	border-radius: 8px;
-	box-shadow: 0 8px 28px light-dark(#0003, #00000062);
-	color: var(--text);
-	background: light-dark(#fff, #191919);
-}
-#trash-confirmation::backdrop {
-	background: light-dark(#29261b25, #00000025);
-}
-#trash-confirmation h2 {
-	font-size: 17px;
-	margin: 0 0 6px;
-}
-#trash-confirmation p {
-	color: var(--muted);
-	margin: 0;
-}
 .confirmation-actions {
 	display: flex;
 	justify-content: flex-end;
@@ -1429,12 +1449,12 @@ button,
 	padding: 4px 9px;
 	border: 1px solid light-dark(#e6e4df, #373737);
 }
-.confirmation-actions button:is([value='trash'], [value='remove']) {
+.confirmation-actions button[value='remove'] {
 	background: light-dark(#bb463d, #a23d3b);
 	border-color: light-dark(#bb463d, #905d58);
 	color: white;
 }
-.confirmation-actions button:is([value='trash'], [value='remove']):hover {
+.confirmation-actions button[value='remove']:hover {
 	background: light-dark(#a93e36, #a23d3b);
 }
 
@@ -3280,4 +3300,10 @@ button,
 }
 #column-description-repair button {
 	padding: 5px 10px;
+}
+
+.query-date-value {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
 }

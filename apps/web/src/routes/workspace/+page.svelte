@@ -290,6 +290,8 @@
 				repairColumnDescription: workspace.repairColumnDescription.bind(workspace),
 				createView: workspace.createView.bind(workspace),
 				renameView: workspace.renameView.bind(workspace),
+				previewViewFilters: workspace.previewViewFilters.bind(workspace),
+				saveViewFilters: workspace.saveViewFilters.bind(workspace),
 				deleteView: workspace.deleteView.bind(workspace),
 				loadFavorites: workspace.loadFavorites.bind(workspace),
 				saveFavorite: workspace.saveFavorite.bind(workspace),

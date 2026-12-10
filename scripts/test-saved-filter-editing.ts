@@ -1,0 +1,113 @@
+import { chromium, expect } from '@playwright/test';
+import { enrollmentHub } from './enrollment-hub';
+import { installCoreSchemas, logDDL } from './workspace-regression-hub';
+
+const origin = process.env.IRIS_TEST_ORIGIN ?? 'https://127.0.0.1:19623';
+const source = process.argv[2];
+if (!source || new URL(origin).hostname !== '127.0.0.1')
+	throw new Error('Provide a Soma checkout and use the disposable loopback workspace.');
+const hub = await enrollmentHub(source, origin);
+await installCoreSchemas(hub.db, source, ['saved-views']);
+logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due TEXT');
+logDDL(hub.db, `CREATE TABLE iris_preferences (
+	id TEXT PRIMARY KEY NOT NULL, key TEXT NOT NULL UNIQUE, scope TEXT NOT NULL, value TEXT NOT NULL,
+	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	deleted_at TEXT, hub_at TEXT
+)`);
+hub.db.db.exec(`
+	INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
+	VALUES ('widgets.due','widgets','due','Due date',5,'date');
+	UPDATE widgets SET due='2026-12-10',body=replace(hex(zeroblob(48)),'00','Long text ') WHERE id='fixture-record';
+	UPDATE widgets SET due='2026-12-11' WHERE id='second-record';
+	UPDATE widgets SET due='2026-12-10',status='Completed' WHERE id='legacy-record';
+	INSERT INTO views (id,tbl,name,definition) VALUES ('fixture-filter','widgets','Ready',
+		'{"version":2,"filters":[{"column":"status","op":"eq","value":"Dynamic"}],"wrap":["title"],"actions":[{"id":"done","label":"Done","values":{"status":"Completed"}}],"layout":[{"kind":"action","id":"done","width":88},{"kind":"column","id":"title"}]}');
+	INSERT INTO catalog_tables(id,kind,display) VALUES ('iris_preferences','table','id');
+	INSERT INTO catalog_properties(id,tbl,col,type) VALUES
+		('iris_preferences.key','iris_preferences','key','text'),
+		('iris_preferences.scope','iris_preferences','scope','text'),
+		('iris_preferences.value','iris_preferences','value','json');
+	INSERT INTO iris_preferences(id,key,scope,value) VALUES
+		('layout-fixture','iris.workspace.layout.widgets.fixture-filter','table:widgets','{"copyIdAfter":"done"}');
+`);
+const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
+try {
+	const page = await browser.newPage({ ignoreHTTPSErrors: true, timezoneId: 'UTC', permissions: ['clipboard-read', 'clipboard-write'] });
+	await page.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'));
+	await page.goto(origin + '/workspace');
+	await page.locator('#workspace-sync').click();
+	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' }).click();
+	await page.getByLabel('Hub address').fill(hub.server.url.origin);
+	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
+	const approval = page.getByRole('link', { name: 'Open approval page' });
+	await expect(approval).toBeVisible();
+	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
+	await page.getByRole('complementary', { name: 'Workspace' }).getByRole('button', { name: 'Widgets', exact: true }).click({ timeout: 45_000 });
+	const second = page.locator('[data-record="second-record"]');
+	await expect(second).toBeVisible();
+	const body = page.locator('[data-record="fixture-record"] td[data-col="body"]');
+	const cellHeight = (await body.boundingBox())!.height;
+	await body.getByRole('button', { name: 'Body for Fixture record' }).click();
+	const text = body.getByRole('textbox', { name: 'Body' });
+	await expect(text).toHaveClass(/expanding-cell-input/);
+	expect((await text.boundingBox())!.height).toBeGreaterThan(cellHeight);
+	await text.press('Escape');
+	await expect.poll(async () => (await body.boundingBox())?.height).toBe(cellHeight);
+	const row = page.locator('[data-record="fixture-record"]');
+	const copy = row.getByRole('button', { name: 'Copy row ID' });
+	const done = (await row.getByRole('button', { name: 'Done', exact: true }).boundingBox())!;
+	expect((await copy.boundingBox())!.x).toBeGreaterThanOrEqual(done.x + done.width);
+	await copy.click();
+	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('fixture-record');
+	await page.getByRole('button', { name: 'Body column', exact: true }).click();
+	await page.getByRole('button', { name: 'Wrap text', exact: true }).click();
+	const status = row.locator('td[data-col="status"]');
+	const resting = await status.evaluate((cell) => getComputedStyle(cell).backgroundColor);
+	await status.hover({ position: { x: 12, y: 62 } });
+	await expect(status).toHaveCSS('cursor', 'pointer');
+	await expect(status).not.toHaveCSS('background-color', resting);
+	await status.click({ position: { x: 12, y: 62 } });
+	await expect(page.locator('#menu .choice-picker')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.locator('#toolbar').getByRole('button', { name: 'Filter', exact: true }).click();
+	const editor = page.getByRole('dialog', { name: 'Filters', exact: true });
+	await expect(editor.getByRole('button', { name: 'Property: Status' })).toBeVisible();
+	await editor.getByRole('button', { name: 'Add filter', exact: true }).click();
+	await editor.getByRole('button', { name: 'Due date', exact: true }).click();
+	await editor.getByRole('button', { name: 'Condition: Is', exact: true }).last().click();
+	await page.getByRole('option', { name: 'On or before', exact: true }).click();
+	await editor.getByRole('button', { name: 'Date: Specific date' }).click();
+	await page.getByRole('option', { name: 'Today', exact: true }).click();
+	await editor.getByRole('button', { name: 'Save filters' }).click();
+	await expect(second).toHaveCount(0);
+	await expect(page.locator('[data-record="fixture-record"]')).toBeVisible();
+	await expect(page.locator('[data-record="legacy-record"]')).toHaveCount(0);
+	await expect.poll(() => {
+		const { definition } = hub.db.db.query("SELECT definition FROM views WHERE id='fixture-filter'").get() as { definition: string };
+		return JSON.parse(definition);
+	}, { timeout: 20_000 }).toMatchObject({
+		filters: [
+			{ column: 'status', op: 'eq', value: 'Dynamic' },
+			{ column: 'due', op: 'lte', relative: 'today' }
+		],
+		wrap: ['title']
+	});
+	await page.reload();
+	await expect(page.locator('[data-record="fixture-record"]')).toBeVisible();
+	await expect(second).toHaveCount(0);
+	await row.hover();
+	await row.getByRole('checkbox', { name: 'Select Fixture record' }).check();
+	await page.getByRole('button', { name: 'Move to trash', exact: true }).click();
+	await expect(page.getByRole('dialog', { name: 'Move rows to trash?' })).toHaveCount(0);
+	await expect(row).toHaveCount(0);
+	await page.keyboard.press('Meta+z');
+	await expect(row).toBeVisible();
+	console.log('Saved filters, text editor, cell hover, clipboard and trash with undo verified.');
+
+} finally {
+	await browser.close();
+	hub.server.stop(true);
+	hub.db.db.close();
+	hub.auth.db.close();
+}

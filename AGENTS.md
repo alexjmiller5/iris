@@ -16,8 +16,10 @@ The project title is Iris and the slug is `iris`.
   asset on demand. Table favorites use Soma's `sidebar_pins` API.
   Workspace and view preferences use the cataloged Soma `iris_preferences` table.
   Read and write them through the replica and the core write session so they
-  sync and join the same undo history as record edits. Browser key-value
-  storage is read only to import legacy preferences.
+  sync and join the same undo history as record edits. Query filters belong in
+  the saved view definition so the core applies them before pagination.
+  A layout may set `copyIdAfter` to an action ID to show Copy row ID beside it.
+  Browser key-value storage is read only to import legacy preferences.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.

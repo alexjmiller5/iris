@@ -1,5 +1,7 @@
 function layoutForCurrentView() {
+	const copyIdAfter = currentView()?.layout?.copyIdAfter;
 	return {
+		...(copyIdAfter ? { copyIdAfter } : {}),
 		widths: Object.fromEntries(columns.map((col) => [col.id, col.width])),
 		order: gridColumns(true).map((col) => col.id),
 		hidden: [...hiddenColumns],
@@ -130,7 +132,7 @@ function ruleMarkup(node, path = '') {
 	const spec = queryField(node.field);
 	const needsValue = Boolean(spec && !Object.hasOwn(emptyRules, node.op));
 	const valueAttrs = 'data-rule-control="value" ' + attr;
-	const valueControl = !needsValue
+	const absoluteControl = !needsValue
 		? ''
 		: spec.options
 			? queryPicker('Value', valueAttrs, spec.options, node.value, 'Choose value')
@@ -143,8 +145,24 @@ function ruleMarkup(node, path = '') {
 				'" value="' +
 				esc(node.value ?? '') +
 				'" ' +
-				(node.value && !validCondition(node, spec) ? 'aria-invalid="true"' : '') +
+				(node.value && !node.saved && !validCondition(node, spec) ? 'aria-invalid="true"' : '') +
 				'>';
+	const valueControl =
+		needsValue && spec.kind === 'date'
+			? '<div class="query-date-value">' +
+				queryPicker(
+					'Date',
+					'data-rule-control="relative" ' + attr,
+					{
+						specific: 'Specific date',
+						today: 'Today',
+						...(Object.hasOwn(dateComparisons, node.op) ? { now: 'Now' } : {})
+					},
+					node.relative ?? 'specific'
+				) +
+				(node.relative ? '' : absoluteControl) +
+				'</div>'
+			: absoluteControl;
 	return (
 		'<div class="query-condition"><div class="query-criteria">' +
 		queryPicker(
@@ -152,12 +170,16 @@ function ruleMarkup(node, path = '') {
 			'data-rule-control="field" ' + attr,
 			editorFieldOptions(),
 			node.field,
-			'Choose property',
+			node.saved?.label ?? 'Choose property',
 			true
 		) +
 		(spec
 			? queryPicker('Condition', 'data-rule-control="operator" ' + attr, spec.ops, node.op)
-			: '') +
+			: node.saved
+				? '<span>' +
+					esc(node.saved.op + ' ' + (node.saved.relative ?? node.saved.value ?? '')) +
+					'</span>'
+				: '') +
 		valueControl +
 		'</div>' +
 		viewEditButton('remove-rule', 'Remove condition', attr, 'close') +
@@ -213,12 +235,6 @@ function savedFilterLabels(view) {
 }
 function renderViewEditor() {
 	const query = editedQuery;
-	const saved = savedFilterLabels(currentView());
-	const savedPanel = $('#saved-view-filters');
-	savedPanel.hidden = !saved.length;
-	savedPanel.querySelector('ul').innerHTML = saved
-		.map((label) => '<li>' + esc(label) + '</li>')
-		.join('');
 	$('#view-filter-rules').innerHTML = advancedFilters
 		? ruleMarkup(query.filter)
 		: query.filter.rules.map((rule, index) => ruleMarkup(rule, String(index))).join('');
@@ -305,11 +321,25 @@ function renderViewEditor() {
 	renderViewSQL();
 }
 function renderViewSQL() {
-	const plan = buildViewPlan({ ...currentView(), queryDefinition: editedQuery });
-	$('#view-sql code').textContent = plan.sql;
-	$('#view-query-bindings').textContent = plan.params.length
-		? 'Parameters: ' + plan.params.map((value) => JSON.stringify(value)).join(', ')
-		: 'No parameters';
+	const code = $('#view-sql code');
+	const bindings = $('#view-query-bindings');
+	try {
+		const plan =
+			viewMenuSection === 'filter'
+				? backend.previewViewFilters(
+						activeTableId,
+						savedFilterDraft(editedQuery.filter),
+						currentView()?.filterCalendar
+					)
+				: viewSortPreview(editedQuery.sorts);
+		code.textContent = plan.sql;
+		bindings.textContent = plan.params.length
+			? 'Parameters: ' + plan.params.map((value) => JSON.stringify(value)).join(', ')
+			: 'No parameters';
+	} catch (error) {
+		code.textContent = error.message;
+		bindings.textContent = '';
+	}
 }
 function viewMenuButton(anchor) {
 	if (anchor.button.isConnected) return anchor.button;
@@ -355,20 +385,28 @@ function sortByColumn(field, direction) {
 	const existing = editedQuery.sorts.find((sort) => sort.field === field);
 	if (existing) existing.direction = direction;
 	else editedQuery.sorts.push({ field, direction, nulls: 'last' });
-	applyViewQuery(false);
+	applyViewQuery(false, 'sort');
 	columnButton(field)?.focus({ preventScroll: true });
 }
 function openViewOptions(section, button, field) {
 	closeMenu();
 	editedQuery = structuredClone(getViewQuery(currentView()));
 	const { filter } = editedQuery;
+	const earlier = currentView()?.queryDefinition?.filter;
+	const hasEarlier = section === 'filter' && Boolean(earlier?.rules?.length);
+	if (hasEarlier) {
+		const legacy = structuredClone(earlier);
+		filter.rules.push(...(legacy.join === 'or' ? [legacy] : legacy.rules));
+	}
+	$('#view-filter-import-note').hidden = !hasEarlier;
+	$('#view-filter-error').hidden = true;
+	$('[data-view-edit="save-filters"]').disabled = Boolean(viewCreationError);
 	let fieldIndex = -1;
 	if (field) {
 		fieldIndex = filter.rules.findIndex((rule) => rule.field === field);
 		if (fieldIndex === -1) {
 			fieldIndex = filter.rules.length;
 			filter.rules.push(condition(field, Object.keys(queryField(field).ops)[0]));
-			applyViewQuery(false);
 		}
 	}
 	advancedFilters = filter.join === 'or' || filter.rules.some((rule) => Array.isArray(rule.rules));
@@ -415,19 +453,46 @@ function addressRule(path) {
 	}
 	return { node, parent, index };
 }
-function applyViewQuery(rebuild) {
-	const view = currentView();
-	view.queryDefinition = editedQuery;
-	delete view.filter;
-	delete view.sort;
-	delete view.typedFilter;
-	delete view.sortOrder;
-	writePreference(viewQueryPreference(activeTableId, view), editedQuery, activeTableId);
-	clearSelection();
-	toolbar();
-	database();
+function applyViewQuery(rebuild, section = viewMenuSection) {
+	if (section === 'sort') {
+		const view = currentView();
+		view.queryDefinition = { ...view.queryDefinition, sorts: editedQuery.sorts };
+		writePreference(viewQueryPreference(activeTableId, view), view.queryDefinition, activeTableId);
+		clearSelection();
+		toolbar();
+		database();
+	}
 	if (rebuild) renderViewEditor();
 	else if ($('#view-options').open) renderViewSQL();
+}
+async function saveFilters(button) {
+	const view = currentView();
+	const table = activeTableId;
+	const error = $('#view-filter-error');
+	error.hidden = true;
+	button.disabled = true;
+	pendingWrites++;
+	let id;
+	try {
+		const draft = savedFilterDraft(editedQuery.filter);
+		id = await backend.saveViewFilters(table, view?.id, view?.revision, draft);
+		if (view.queryDefinition?.filter) {
+			const preference = { sorts: view.queryDefinition.sorts ?? [] };
+			await writePreference(viewQueryPreference(table, view), preference, table);
+		}
+	} catch (failure) {
+		error.textContent = failure?.violations?.[0]?.message || failure?.message || String(failure);
+		error.hidden = false;
+	} finally {
+		pendingWrites--;
+		button.disabled = false;
+	}
+	if (!id) return;
+	$('#view-options').close();
+	clearSelection();
+	deferredRefresh = false;
+	await openLocalTable(table, id, { refresh: true });
+	announce('Filters saved to Soma');
 }
 function closeSortProperties(returnFocus = false) {
 	const picker = $('#sort-property-picker');
@@ -521,13 +586,18 @@ function installViewOptions() {
 		const { ruleControl, sortControl, path, index } = field.dataset;
 		if (ruleControl) {
 			const { node } = addressRule(path);
+			delete node.saved;
 			if (ruleControl === 'field') {
 				node.field = value;
 				node.op = Object.keys(queryField(value)?.ops ?? {})[0] ?? '';
 				node.value = '';
+				delete node.relative;
 			} else if (ruleControl === 'operator') {
 				node.op = value;
 				node.value = '';
+				if (node.relative === 'now' && !Object.hasOwn(dateComparisons, value)) delete node.relative;
+			} else if (ruleControl === 'relative') {
+				node.relative = value === 'specific' ? undefined : value;
 			} else if (ruleControl === 'join') node.join = value;
 			else {
 				node.value = value;
@@ -665,6 +735,10 @@ function installViewOptions() {
 		const button = event.target.closest('[data-view-edit]');
 		if (!button) return;
 		const action = button.dataset.viewEdit;
+		if (action === 'save-filters') {
+			void saveFilters(button);
+			return;
+		}
 		if (action === 'choose-sort') {
 			toggleSortProperties(button);
 			return;

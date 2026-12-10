@@ -86,7 +86,7 @@ try {
 	await expect(filterTool).toHaveClass(/\bon\b/);
 	await page.locator('#filterbar').getByRole('button', { name: 'Status: Dynamic', exact: true }).click();
 	const filters = page.getByRole('dialog', { name: 'Filters', exact: true });
-	await expect(filters.getByText('Status: Dynamic', { exact: true })).toBeVisible();
+	await expect(filters.getByRole('button', { name: 'Property: Status' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(row).toContainText('Fixture record', { timeout: 45_000 });
 

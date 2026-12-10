@@ -354,7 +354,6 @@ try {
 	await fixture.hover();
 	await fixture.getByRole('checkbox', { name: 'Select Fixture record' }).check();
 	await page.keyboard.press('Delete');
-	await page.locator('#trash-confirmation [value=trash]').click();
 	await expect(fixture).toHaveCount(0);
 	await page.keyboard.press('Meta+z');
 	await expect(fixture).toBeVisible();

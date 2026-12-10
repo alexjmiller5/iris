@@ -1,8 +1,10 @@
 import {
 	allowed,
 	calendarPolicy,
+	compileView,
 	displayName,
 	validEditTimestamp,
+	type CalendarPolicy,
 	type Filter,
 	type FilterGroup,
 	type Property,
@@ -29,6 +31,7 @@ import type { HubConnection } from './device-enrollment';
 
 type Column = {
 	id: string;
+	source?: string;
 	label: string;
 	type: string;
 	width: number;
@@ -45,12 +48,14 @@ type ActionColumn = {
 	width: number;
 	index: number;
 };
-type LabeledFilter = Filter & { label: string };
+type LabeledFilter = Filter & { label: string; field?: string };
+type SavedFilters = { filters: Filter[]; groups: FilterGroup[] };
 type CutoutView = {
 	id?: string;
 	name: string;
 	type: string;
 	revision?: string;
+	filterCalendar?: CalendarPolicy;
 	savedFilters?: LabeledFilter[];
 	savedFilterGroups?: Array<{ match: FilterGroup['match']; filters: LabeledFilter[] }>;
 	actionColumns?: ActionColumn[];
@@ -124,6 +129,7 @@ function entries(properties: Property[], display: string | undefined, writable: 
 	const title: Entry = {
 		column: {
 			id: 'name',
+			source: displayProperty?.col,
 			label: displayProperty?.label || 'Name',
 			type: 'text',
 			width: 277,
@@ -147,6 +153,7 @@ function entries(properties: Property[], display: string | undefined, writable: 
 					property,
 					column: {
 						id: property.col === 'name' ? 'property:name' : property.col,
+						source: property.col,
 						label: property.label || property.col,
 						type,
 						width: 145,
@@ -228,12 +235,11 @@ export class CutoutWorkspace {
 						() => new Map<string, { name: string; id: string }>()
 					)
 				: new Map<string, { name: string; id: string }>();
-		const columnLabels = new Map(
-			columns.map(({ property, column }) => [property?.col, column.label])
-		);
+		const filterColumns = new Map(columns.map(({ property, column }) => [property?.col, column]));
 		const labelFilter = (filter: Filter): LabeledFilter => ({
 			...filter,
-			label: columnLabels.get(filter.column) ?? filter.column
+			label: filterColumns.get(filter.column)?.label ?? filter.column,
+			field: filterColumns.get(filter.column)?.id
 		});
 		const views: CutoutView[] = usable.map((item) => {
 			const presentation = item.definition?.presentation;
@@ -249,6 +255,7 @@ export class CutoutWorkspace {
 			return {
 				id: item.id,
 				revision: revision ?? undefined,
+				filterCalendar: definition ? (calendarPolicy(definition) ?? undefined) : undefined,
 				savedFilters: definition?.filters?.map(labelFilter),
 				savedFilterGroups: definition?.groups?.map(({ match, filters }) => ({
 					match,
@@ -477,6 +484,48 @@ export class CutoutWorkspace {
 				id: previous.id,
 				expectedUpdatedAt: previous.updated_at
 			});
+		});
+	}
+
+	previewViewFilters(table: string, filters: SavedFilters, policy?: CalendarPolicy) {
+		const properties = (this.columnsByTable.get(table) ?? []).flatMap(({ property }) =>
+			property ? [property] : []
+		);
+		return compileView(
+			{
+				table,
+				...filters,
+				calendar: calendarContext(policy?.timeZone, undefined, policy?.dayStartMinutes)
+			},
+			properties
+		);
+	}
+
+	saveViewFilters(
+		table: string,
+		viewId: string | undefined,
+		revision: string | undefined,
+		draft: SavedFilters
+	) {
+		return this.queue(async () => {
+			const { views } = await this.database.request('listViews', { table });
+			const current = views.find(({ id }) => id === viewId);
+			if (viewId && (!current?.definition || !revision))
+				throw new Error('Refresh the view before editing its filters.');
+			if (!viewId && views.length) throw new Error('Open a saved view before editing its filters.');
+			const definition: SavedViewDefinition = {
+				...current?.definition,
+				version: 2,
+				filters: draft.filters,
+				groups: draft.groups
+			};
+			const saved = await this.database.request('saveView', {
+				table,
+				name: current?.name ?? 'All pages',
+				definition,
+				...(current ? { id: current.id, expectedUpdatedAt: revision } : {})
+			});
+			return saved.id;
 		});
 	}
 

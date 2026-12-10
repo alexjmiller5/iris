@@ -40,7 +40,8 @@ try {
 	const restingColor = await statusCell.evaluate((td) => getComputedStyle(td).backgroundColor);
 	await statusCell.hover({ position: { x: 12, y: 65 } });
 	await expect(row.locator('.selection-mark')).toHaveCSS('opacity', '1');
-	await expect(statusCell).toHaveCSS('background-color', restingColor);
+	await expect(statusCell).not.toHaveCSS('background-color', restingColor);
+	await expect(statusCell).toHaveCSS('cursor', 'pointer');
 	await statusCell.click({ position: { x: 12, y: 65 } });
 	await expect(page.locator('#menu .choice-picker')).toBeVisible();
 	await page.keyboard.press('Escape');

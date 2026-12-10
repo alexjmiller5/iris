@@ -288,9 +288,9 @@ function toolbar() {
 						'" data-view-id="' +
 						esc(viewIdentity(view)) +
 						'" aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"' +
-					(view.icon && /^[a-z0-9-]+$/.test(view.icon) && !icon(view.icon)
-						? ' data-tabler-icon="' + view.icon + '"'
-						: '')
+						(view.icon && /^[a-z0-9-]+$/.test(view.icon) && !icon(view.icon)
+							? ' data-tabler-icon="' + view.icon + '"'
+							: '')
 				)
 			)
 			.join('') +
@@ -335,11 +335,9 @@ function toolbar() {
 	const tabs = $('#toolbar .tabs');
 	tabs.scrollLeft = scrollLeft;
 	loadCustomViewIcons(tabs, backend.loadTablerIconSet);
-	const plan = buildViewPlan(currentView());
 	const definition = getViewQuery(currentView());
 	const savedFilters = savedFilterLabels(currentView());
-	const hasViewFilters = Boolean(compileFilter(definition.filter));
-	const hasFilters = savedFilters.length > 0 || hasViewFilters;
+	const hasFilters = savedFilters.length > 0;
 	const sorts = definition.sorts
 		.filter((sort) => compileSort(sort))
 		.map((sort) => queryField(sort.field).col.label);
@@ -361,12 +359,9 @@ function toolbar() {
 		);
 	$('#filterbar').innerHTML =
 		savedFilters.map((label) => viewChip('filter', label)).join('') +
-		(hasViewFilters
-			? viewChip('filter', savedFilters.length ? 'Additional filters' : 'Filters')
-			: '') +
 		(sorts.length ? viewChip('sort', sorts.length === 1 ? sorts[0] : sorts.length + ' sorts') : '');
 	$('#toolbar [data-action=filter]')?.classList.toggle('on', hasFilters);
-	$('#toolbar [data-action=sort]')?.classList.toggle('on', Boolean(plan.sorts.length));
+	$('#toolbar [data-action=sort]')?.classList.toggle('on', Boolean(sorts.length));
 }
 function visibleRows() {
 	const view = currentView();
@@ -379,14 +374,24 @@ function visibleRows() {
 }
 function cell(col, row, inPeek = false) {
 	if (['document', 'attachment'].includes(col.type)) return resourceCell(col, row);
-	if (col.actionId)
-		return action(
+	if (col.actionId) {
+		const rowData = 'data-row="' + esc(row.id) + '"';
+		const run = action(
 			'row-action',
 			col.label,
 			esc(col.label),
 			'cell row-action',
-			'data-row="' + esc(row.id) + '" data-row-action="' + esc(col.actionId) + '"'
+			rowData + ' data-row-action="' + esc(col.actionId) + '"'
 		);
+		if (currentView()?.layout?.copyIdAfter !== col.actionId) return run;
+		return (
+			'<div class="row-action-controls">' +
+			run +
+			action('copy-row-id', 'Copy row ID', icon('copy'), 'copy-row-id', rowData) +
+			'</div>'
+		);
+	}
+
 	if (
 		col.readOnly ||
 		!writable ||
@@ -1304,14 +1309,9 @@ function editCell(button, row, col) {
 		return;
 	}
 	const multiline = fromPeek && col.type === 'markdown';
-	const titleText = col.id === 'name' ? button.querySelector('.cell-text') : null;
-	const titleClipped =
-		titleText &&
-		(titleText.scrollWidth > titleText.clientWidth ||
-			titleText.scrollHeight > titleText.clientHeight);
 	const expanding =
-		!fromPeek &&
-		(titleClipped || (wrappedColumns.has(col.id) && !['int', 'number'].includes(col.type)));
+		!fromPeek && ['text', 'markdown', 'url', 'email', 'phone', 'json'].includes(col.type);
+
 	const input = document.createElement(multiline || expanding ? 'textarea' : 'input');
 	input.className = multiline
 		? 'cell-input markdown-input'
@@ -1327,11 +1327,16 @@ function editCell(button, row, col) {
 			? JSON.stringify(row[col.id])
 			: (row[col.id] ?? '');
 	input.setAttribute('aria-label', col.label);
-	const originalHeight = expanding ? button.getBoundingClientRect().height : 0;
+	const gridCell = expanding ? button.closest('td') : null;
+	const previousCellHeight = gridCell?.style.height;
+	const originalHeight = gridCell?.getBoundingClientRect().height ?? 0;
+	if (gridCell) gridCell.style.height = originalHeight + 'px';
 	button.replaceWith(input);
 	function sizeEditor() {
 		input.style.height = 'auto';
-		input.style.height = Math.max(originalHeight, input.scrollHeight, 34) + 'px';
+		const available = Math.max(34, innerHeight - input.getBoundingClientRect().top - 8);
+		input.style.height =
+			Math.max(originalHeight, Math.min(available, Math.max(input.scrollHeight, 34))) + 'px';
 	}
 	if (expanding) sizeEditor();
 	input.focus();
@@ -1367,6 +1372,7 @@ function editCell(button, row, col) {
 		wrapper.innerHTML = cell(col, row, fromPeek);
 		const replacement = wrapper.firstElementChild;
 		const toggle = input.nextElementSibling;
+		if (gridCell) gridCell.style.height = previousCellHeight;
 		input.replaceWith(replacement);
 		hideCellNotice();
 		inlineEdit = null;
@@ -1441,23 +1447,6 @@ async function trashRows(targets) {
 		flushDeferredRefresh();
 	}
 }
-function confirmTrashSelection() {
-	const count = selectedVisibleRows().length;
-	if (!count || !writable) return;
-	$('#trash-detail').textContent =
-		count === 1 ? 'Move the selected row to trash?' : 'Move ' + count + ' selected rows to trash?';
-	$('#trash-confirmation').showModal();
-}
-const trashDialog = $('#trash-confirmation');
-trashDialog.addEventListener('keydown', (event) => {
-	if (event.key === 'Enter' && !event.repeat) {
-		event.preventDefault();
-		trashDialog.close(document.activeElement.value === 'cancel' ? 'cancel' : 'trash');
-	}
-});
-trashDialog.addEventListener('close', () => {
-	if (trashDialog.returnValue === 'trash') void trashRows(selectedVisibleRows());
-});
 function toggleSearch(open) {
 	searchOpen = open;
 	const input = $('#query');
@@ -1691,7 +1680,7 @@ document.addEventListener('click', (event) => {
 			break;
 		}
 		case 'bulk-trash':
-			confirmTrashSelection();
+			void trashRows(selectedVisibleRows());
 			break;
 		case 'new':
 			openInlineRecord(button);
@@ -1701,6 +1690,13 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'discard-new':
 			if (newRecord) closePeek();
+			break;
+		case 'copy-row-id':
+			if (page)
+				void navigator.clipboard
+					.writeText(page.id)
+					.then(() => announce('Row ID copied'))
+					.catch(() => showWriteError('Could not copy the row ID.'));
 			break;
 		case 'row-action':
 			void runGridAction(button, page);
@@ -1965,8 +1961,7 @@ document.addEventListener('keydown', (event) => {
 		selectedVisibleRows().length
 	) {
 		event.preventDefault();
-		if (command) void trashRows(selectedVisibleRows());
-		else confirmTrashSelection();
+		void trashRows(selectedVisibleRows());
 		return;
 	}
 	if (event.key === 'Tab' && peekId !== null && recordMode !== 'side') {

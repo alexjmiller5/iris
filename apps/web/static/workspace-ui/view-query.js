@@ -22,7 +22,7 @@ function queryField(id) {
 		return {
 			col,
 			kind: 'list',
-			ops: { contains: 'Contains', lacks: 'Does not contain', ...emptyRules },
+			ops: { contains: 'Contains', ...emptyRules },
 			options: choices
 		};
 	}
@@ -46,19 +46,84 @@ function queryField(id) {
 		ops: {
 			...matchOperators,
 			contains: 'Contains',
-			lacks: 'Does not contain',
-			starts: 'Starts with',
 			...emptyRules
 		}
 	};
 }
 function getViewQuery(view) {
-	if (view?.queryDefinition) return view.queryDefinition;
-	return { filter: group(), sorts: [] };
+	const editable = (saved) => ({
+		field: saved.field ?? saved.column,
+		op: saved.op === 'not_empty' ? 'present' : saved.op,
+		value: saved.value ?? '',
+		relative: saved.relative,
+		saved
+	});
+	return {
+		filter: group('and', [
+			...(view?.savedFilters ?? []).map(editable),
+			...(view?.savedFilterGroups ?? []).map(({ match, filters }) =>
+				group(match === 'any' ? 'or' : 'and', filters.map(editable))
+			)
+		]),
+		sorts: view?.queryDefinition?.sorts ?? []
+	};
+}
+function savedFilterDraft(root) {
+	function clauses(node) {
+		if (Array.isArray(node.rules)) {
+			const children = node.rules.map(clauses).filter((child) => child.length);
+			if (node.join !== 'or') return children.flat();
+			return children
+				.reduce(
+					(left, right) => {
+						if (left.length * right.length > 16) throw new Error('Use fewer nested filter groups.');
+						return left.flatMap((a) => right.map((b) => [...a, ...b]));
+					},
+					[[]]
+				)
+				.filter((clause) => clause.length);
+		}
+		if (node.saved) {
+			const { field, label, ...filter } = node.saved;
+			return [[filter]];
+		}
+		const spec = queryField(node.field);
+		if (!spec?.col.source || !validCondition(node, spec))
+			throw new Error('Complete each filter condition or remove it before saving.');
+		const filter = { column: spec.col.source, op: node.op === 'present' ? 'not_empty' : node.op };
+		if (node.relative) filter.relative = node.relative;
+		else if (!Object.hasOwn(emptyRules, node.op)) {
+			const value = String(node.value).trim();
+			filter.value =
+				spec.kind === 'number'
+					? Number(value)
+					: spec.kind === 'boolean'
+						? Number(value === 'true')
+						: value;
+		}
+		return [[filter]];
+	}
+	const unique = (items) => [
+		...new Map(items.map((item) => [JSON.stringify(item), item])).values()
+	];
+	const normalized = unique(clauses(root).map(unique));
+	const filters = normalized.filter((items) => items.length === 1).map(([item]) => item);
+	const groups = normalized
+		.filter((items) => items.length > 1)
+		.map((items) => ({ match: 'any', filters: items }));
+	if (groups.length > 16 || normalized.flat().length > 128)
+		throw new Error('This view has too many filter conditions.');
+	return { filters, groups };
 }
 function validCondition(node, spec) {
 	if (!spec || !Object.hasOwn(spec.ops, node.op)) return false;
 	if (Object.hasOwn(emptyRules, node.op)) return true;
+	if (node.relative)
+		return (
+			spec.kind === 'date' &&
+			(node.relative === 'today' ||
+				(node.relative === 'now' && Object.hasOwn(dateComparisons, node.op)))
+		);
 	const value = String(node.value ?? '').trim();
 	if (!value) return false;
 	if (spec.options) return Object.hasOwn(spec.options, value);
@@ -74,7 +139,6 @@ function validCondition(node, spec) {
 const foldASCII = (value) => String(value).replace(/[A-Z]/g, (char) => char.toLowerCase());
 const isEmpty = (value) => value == null || value === '' || (Array.isArray(value) && !value.length);
 const quoteSQL = (value) => '"' + value.replace(/"/g, '""') + '"';
-const sqlCompare = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' };
 
 function propertyValue(row, spec, forSort = false) {
 	const value = row[spec.col.id];
@@ -114,95 +178,6 @@ function columnSQL(spec, forSort = false) {
 			: date;
 	}
 	return col;
-}
-function compileCondition(node) {
-	const spec = queryField(node.field);
-	if (!validCondition(node, spec)) return null;
-	const col = columnSQL(spec),
-		op = node.op;
-	const list = spec.kind === 'list' || spec.kind === 'files';
-	const empty = list
-		? 'json_array_length(' + col + ') = 0'
-		: '(' + col + ' IS NULL OR ' + col + " = '')";
-	if (op === 'empty' || op === 'present')
-		return {
-			sql: op === 'present' ? 'NOT (' + empty + ')' : empty,
-			params: [],
-			matches: (row) => isEmpty(propertyValue(row, spec)) === (op === 'empty')
-		};
-	const input = String(node.value).trim();
-	if (spec.kind === 'list')
-		return {
-			sql:
-				(op === 'lacks' ? 'NOT ' : '') +
-				'EXISTS (SELECT 1 FROM json_each(' +
-				col +
-				') WHERE value = ?)',
-			params: [input],
-			matches: (row) => propertyValue(row, spec).includes(input) === (op !== 'lacks')
-		};
-	if (op === 'contains' || op === 'starts' || op === 'lacks') {
-		const position = 'instr(lower(' + col + '), lower(?))';
-		return {
-			sql:
-				'(NOT ' +
-				empty +
-				' AND ' +
-				position +
-				(op === 'starts' ? ' = 1' : op === 'lacks' ? ' = 0' : ' > 0') +
-				')',
-			params: [input],
-			matches: (row) => {
-				const value = propertyValue(row, spec);
-				if (isEmpty(value)) return false;
-				const found = foldASCII(value).indexOf(foldASCII(input));
-				return op === 'starts' ? found === 0 : op === 'lacks' ? found < 0 : found >= 0;
-			}
-		};
-	}
-	const param =
-		spec.kind === 'number'
-			? Number(input)
-			: spec.kind === 'boolean'
-				? input === 'true'
-					? 1
-					: 0
-				: input;
-	const nocase = spec.kind === 'text' ? ' COLLATE NOCASE' : '';
-	return {
-		sql: '(NOT ' + empty + ' AND ' + col + nocase + ' ' + sqlCompare[op] + ' ?)',
-		params: [param],
-		matches: (row) => {
-			const value = propertyValue(row, spec);
-			if (isEmpty(value)) return false;
-			const left =
-				spec.kind === 'text' ? foldASCII(value) : spec.kind === 'boolean' ? Number(value) : value;
-			const right = spec.kind === 'text' ? foldASCII(param) : param;
-			if (op === 'eq') return left === right;
-			if (op === 'ne') return left !== right;
-			if (op === 'gt') return left > right;
-			if (op === 'gte') return left >= right;
-			if (op === 'lt') return left < right;
-			return left <= right;
-		}
-	};
-}
-function compileFilter(node) {
-	if (!Array.isArray(node.rules)) return compileCondition(node);
-	const children = node.rules.map(compileFilter).filter(Boolean);
-	if (!children.length) return null;
-	const any = node.join === 'or';
-	return {
-		sql:
-			children.length === 1
-				? children[0].sql
-				: '(' + children.map((child) => child.sql).join(any ? ' OR ' : ' AND ') + ')',
-		params: children.flatMap((child) => child.params),
-		matches: (row) =>
-			any
-				? children.some((child) => child.matches(row))
-				: children.every((child) => child.matches(row))
-	};
 }
 function compareText(left, right) {
 	const a = foldASCII(left),
@@ -257,25 +232,19 @@ function compileSort(sort) {
 		}
 	};
 }
-function buildViewPlan(view) {
-	const definition = getViewQuery(view);
-	const roots = [definition.filter];
-	if (view?.status) roots.unshift(condition('status', 'eq', view.status));
-	const where = compileFilter(group('and', roots));
-	const sorts = definition.sorts.map(compileSort).filter(Boolean);
-	const sql =
-		'SELECT *\nFROM ' +
-		quoteSQL(activeTableId ?? '') +
-		(where ? '\nWHERE ' + where.sql : '') +
-		(sorts.length
-			? '\nORDER BY ' + sorts.map((sort) => sort.sql).join(',\n         ') + ',\n         "id" ASC'
-			: '') +
-		';';
+function viewSortPreview(sorts) {
+	const compiled = sorts.map(compileSort).filter(Boolean);
 	return {
-		where,
-		sorts,
-		sql,
-		params: [...(where?.params ?? []), ...sorts.flatMap((sort) => sort.params)]
+		sql:
+			'SELECT *\nFROM ' +
+			quoteSQL(activeTableId ?? '') +
+			(compiled.length
+				? '\nORDER BY ' +
+					compiled.map((sort) => sort.sql).join(',\n         ') +
+					',\n         "id" ASC'
+				: '') +
+			';',
+		params: compiled.flatMap((sort) => sort.params)
 	};
 }
 function manualViewRows(data, view) {
@@ -284,10 +253,9 @@ function manualViewRows(data, view) {
 	return [...data].sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
 }
 function configuredRows(data, view) {
-	const { where, sorts } = buildViewPlan(view);
-	const result = where ? data.filter(where.matches) : data;
-	if (!sorts.length) return manualViewRows(result, view);
-	return result.sort((a, b) => {
+	const sorts = getViewQuery(view).sorts.map(compileSort).filter(Boolean);
+	if (!sorts.length) return manualViewRows(data, view);
+	return [...data].sort((a, b) => {
 		for (const sort of sorts) {
 			const order = sort.compare(a, b);
 			if (order) return order;

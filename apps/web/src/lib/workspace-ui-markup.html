@@ -235,10 +235,9 @@
 		</header>
 		<form id="view-options-fields">
 			<section id="view-filter-panel">
-				<div id="saved-view-filters" class="query-group-nested" hidden>
-					<span class="query-muted">Saved in Soma</span>
-					<ul></ul>
-				</div>
+				<p id="view-filter-import-note" class="query-muted" hidden>
+					Earlier Iris filters are included as drafts. Save to apply them to this view.
+				</p>
 				<div id="view-filter-rules"></div>
 				<div id="view-filter-add"></div>
 				<div class="query-property-picker">
@@ -253,6 +252,10 @@
 					<div id="view-filter-properties" class="query-property-results"></div>
 				</div>
 				<div id="view-filter-mode"></div>
+				<p id="view-filter-error" class="query-muted" role="alert" hidden></p>
+				<button type="button" class="add-property-submit" data-view-edit="save-filters">
+					Save filters
+				</button>
 			</section>
 			<section id="view-sort-panel" hidden>
 				<div id="view-sort-rules"></div>
@@ -281,15 +284,5 @@
 		<div id="query-picker" popover="manual" role="listbox"></div>
 	</dialog>
 	<div id="menu" role="dialog" hidden></div>
-	<dialog id="trash-confirmation" aria-labelledby="trash-title">
-		<form method="dialog">
-			<h2 id="trash-title">Move rows to trash?</h2>
-			<p id="trash-detail"></p>
-			<div class="confirmation-actions">
-				<button type="submit" value="cancel">Cancel</button
-				><button type="submit" value="trash" autofocus>Move to trash</button>
-			</div>
-		</form>
-	</dialog>
 	<div id="live" role="status" class="sr-only"></div>
 </div>
