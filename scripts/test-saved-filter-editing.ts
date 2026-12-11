@@ -10,7 +10,7 @@ const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due TEXT');
 logDDL(hub.db, `CREATE TABLE fixture_record (
-	id TEXT PRIMARY KEY NOT NULL, description TEXT, lane TEXT,
+	id TEXT PRIMARY KEY NOT NULL, description TEXT, lane TEXT, status TEXT,
 	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
 	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
 	deleted_at TEXT, hub_at TEXT
@@ -29,7 +29,9 @@ hub.db.db.exec(`
 	VALUES ('fixture_record.description','fixture_record','description','Description',0,'text',1);
 	INSERT INTO catalog_properties (id,tbl,col,label,sort,type,options)
 	VALUES ('fixture_record.lane','fixture_record','lane','Lane',1,'select','[{"v":"Queue","color":"blue"}]');
-	INSERT INTO fixture_record (id,description,lane) VALUES ('lane-fixture','Lane fixture','Queue');
+	INSERT INTO catalog_properties (id,tbl,col,label,sort,type,options,required,default_value)
+	VALUES ('fixture_record.status','fixture_record','status','Status',2,'select','[{"v":"To Do"}]',1,'To Do');
+	INSERT INTO fixture_record (id,description,lane,status) VALUES ('lane-fixture','Lane fixture','Queue','To Do');
 	UPDATE widgets SET due='2026-12-10',body=replace(hex(zeroblob(48)),'00','Long text ') WHERE id='fixture-record';
 	UPDATE widgets SET due='2026-12-11', title=replace(hex(zeroblob(25)),'00','Wrapped title '),
 		body='First line of notes'||char(10)||'Second line of notes' WHERE id='second-record';
@@ -131,7 +133,7 @@ try {
 	await funnel.click();
 	const editor = page.getByRole('dialog', { name: 'Filters', exact: true });
 	await expect(editor.getByRole('button', { name: 'Property: Status' })).toBeVisible();
-	await expect(page.locator('#filterbar')).toBeHidden();
+	await expect(page.locator('#filterbar')).toBeVisible();
 	await editor.getByRole('button', { name: 'Add filter', exact: true }).click();
 	await editor.getByRole('button', { name: 'Due date', exact: true }).click();
 	await expect(second).toBeVisible();
@@ -161,10 +163,6 @@ try {
 	});
 	await expect(editor).toBeVisible();
 	await editor.getByRole('button', { name: 'Close view menu' }).click();
-	await funnel.click();
-	await expect(editor).toBeVisible();
-	await expect(page.locator('#filterbar')).toBeVisible();
-	await editor.getByRole('button', { name: 'Close view menu' }).click();
 	const filterPills = page.locator('#filterbar [data-action="filter"]');
 	const sortPill = page.locator('#filterbar [data-action="sort"]');
 	await expect(filterPills).toHaveCount(2);
@@ -185,6 +183,10 @@ try {
 	await expect.poll(async () => (await doneHeader.boundingBox())!.width).toBe(resizedDoneWidth);
 	await expect(filterPills.first()).toBeHidden();
 	await expect(sortPill).toBeHidden();
+	await funnel.click();
+	await expect(editor).toBeHidden();
+	await expect(filterPills.first()).toBeVisible();
+	await expect(sortPill).toBeVisible();
 	await funnel.click();
 	await expect(editor).toBeVisible();
 	await expect(filterPills.first()).toBeVisible();
@@ -269,6 +271,10 @@ try {
 	await query.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Fixture record', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Description column' })).toBeVisible();
+	await funnel.click();
+	await expect(editor).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(editor).toBeHidden();
 	const laneBadge = page.locator('[data-record="lane-fixture"] td[data-col="lane"] .pill');
 	await expect(laneBadge).toHaveText('Queue');
 	await page.evaluate(() => { document.documentElement.dataset.appearance = 'dark'; });
@@ -281,13 +287,13 @@ try {
 	const draft = page.locator('#peek .record-title');
 	await draft.fill('Created from the toolbar');
 	await draft.press('Enter');
-	await expect.poll(() => hub.db.db.query("SELECT description FROM fixture_record WHERE description='Created from the toolbar'").get()).toMatchObject({ description: 'Created from the toolbar' });
+	await expect.poll(() => hub.db.db.query("SELECT status FROM fixture_record WHERE description='Created from the toolbar'").get()).toMatchObject({ status: 'To Do' });
 	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: 'New page', exact: true }).click();
 	const inline = page.getByRole('textbox', { name: 'New page title', exact: true });
 	await inline.fill('Created inline');
 	await inline.press('Enter');
-	await expect.poll(() => hub.db.db.query("SELECT description FROM fixture_record WHERE description='Created inline'").get()).toMatchObject({ description: 'Created inline' });
+	await expect.poll(() => hub.db.db.query("SELECT status FROM fixture_record WHERE description='Created inline'").get()).toMatchObject({ status: 'To Do' });
 	console.log('Workspace search, record creation, filter edits, clipboard, and table interactions verified.');
 
 } finally {

@@ -1941,6 +1941,11 @@ document.addEventListener('click', (event) => {
 			$('#toolbar [data-action=filter]')?.focus({ preventScroll: true });
 			break;
 		case 'filter':
+			if (button.closest('#toolbar') && $('#filterbar').hidden) {
+				closeMenu();
+				setQueryPillsCollapsed(false);
+				if (!$('#filterbar').hidden) break;
+			}
 			openViewOptions('filter', button);
 			break;
 		case 'sort':
