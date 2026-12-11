@@ -394,15 +394,6 @@ function toolbar() {
 		) +
 		'</div><div class="tools">' +
 		glyph('filter', 'Filter', 'filter', 'tool') +
-		(hasFilters
-			? action(
-					'toggle-filter-pills',
-					'',
-					'',
-					'tool filter-pills-toggle',
-					'aria-controls="filter-pills"'
-				)
-			: '') +
 		glyph('sort', 'Sort', 'sort', 'tool') +
 		'<div class="table-search' +
 		(searchOpen ? ' open-search' : '') +
@@ -454,27 +445,32 @@ function toolbar() {
 				'"'
 		);
 	$('#filterbar').innerHTML =
-		'<div id="filter-pills">' +
-		savedFilters.map((label) => viewChip('filter', label)).join('') +
-		'</div>' +
-		(sorts.length ? viewChip('sort', sorts.length === 1 ? sorts[0] : sorts.length + ' sorts') : '');
+		hasFilters || sorts.length
+			? savedFilters.map((label) => viewChip('filter', label)).join('') +
+				(sorts.length
+					? viewChip('sort', sorts.length === 1 ? sorts[0] : sorts.length + ' sorts')
+					: '') +
+				action(
+					'collapse-query-pills',
+					'Hide filter and sort pills',
+					icon('up'),
+					'query-pills-collapse'
+				)
+			: '';
 	$('#toolbar [data-action=filter]')?.classList.toggle('on', hasFilters);
 	$('#toolbar [data-action=sort]')?.classList.toggle('on', Boolean(sorts.length));
-	updateFilterPills();
+	updateQueryPills();
 }
-function updateFilterPills() {
+function updateQueryPills() {
 	const bar = $('#filterbar');
-	const pills = $('#filter-pills');
-	const toggle = $('#toolbar [data-action=toggle-filter-pills]');
-	const expanded = !currentView()?.layout?.filterPillsHidden;
-	pills.hidden = !toggle || !expanded;
-	bar.hidden = pills.hidden && !bar.querySelector('[data-action=sort]');
-	if (!toggle) return;
-	const label = expanded ? 'Hide filter pills' : 'Show filter pills';
-	toggle.setAttribute('aria-label', label);
-	toggle.setAttribute('aria-expanded', String(expanded));
-	toggle.title = label;
-	toggle.innerHTML = icon(expanded ? 'up' : 'down');
+	bar.hidden = !bar.childElementCount || Boolean(currentView()?.layout?.filterPillsHidden);
+}
+function setQueryPillsCollapsed(collapsed) {
+	const view = currentView();
+	if (!view || Boolean(view.layout?.filterPillsHidden) === collapsed) return;
+	view.layout = { ...view.layout, filterPillsHidden: collapsed };
+	rememberWorkspaceChange();
+	updateQueryPills();
 }
 function visibleRows() {
 	const view = currentView();
@@ -1940,13 +1936,10 @@ document.addEventListener('click', (event) => {
 			if (moreRows && currentView()?.type !== 'table')
 				void openLocalTable(activeTableId, currentView()?.id ?? current, { append: true });
 			break;
-		case 'toggle-filter-pills': {
-			const view = currentView();
-			view.layout = { ...view.layout, filterPillsHidden: !view.layout?.filterPillsHidden };
-			rememberWorkspaceChange();
-			updateFilterPills();
+		case 'collapse-query-pills':
+			setQueryPillsCollapsed(true);
+			$('#toolbar [data-action=filter]')?.focus({ preventScroll: true });
 			break;
-		}
 		case 'filter':
 			openViewOptions('filter', button);
 			break;

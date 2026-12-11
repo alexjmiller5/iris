@@ -292,16 +292,21 @@ svg {
 	align-items: center;
 	padding: 8px 0;
 }
-#filter-pills {
-	display: flex;
-	gap: inherit;
-	min-width: 0;
+.query-pills-collapse {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 26px;
+	height: 24px;
+	padding: 0;
+	border-radius: 32px;
+	color: var(--muted);
+	background: var(--hover);
 }
-#toolbar .filter-pills-toggle {
-	width: 20px;
-	margin-left: -4px;
+.query-pills-collapse:hover {
+	color: var(--text);
 }
-.filter-pills-toggle .ico {
+.query-pills-collapse .ico {
 	width: 13px;
 	height: 13px;
 }

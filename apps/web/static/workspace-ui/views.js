@@ -420,6 +420,8 @@ function sortByColumn(field, direction) {
 }
 function openViewOptions(section, button, field) {
 	if (queryEditor?.saving) return;
+	if (section === 'filter' && button?.closest('#toolbar'))
+		setQueryPillsCollapsed(!$('#filterbar').hidden);
 	closeMenu();
 	const view = currentView();
 	editedQuery = structuredClone(getViewQuery(view));
