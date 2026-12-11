@@ -307,7 +307,7 @@
 					signal: AbortSignal
 				) => {
 					const { mountResourceMarkdown } = await import('$lib/resource-markdown-editor');
-					if (!signal.aborted) return mountResourceMarkdown(target, props);
+					if (!signal.aborted) return mountResourceMarkdown(target, props, connection);
 				},
 				saveDocument: workspace.saveDocument.bind(workspace),
 				saveMarkdownResource: workspace.saveMarkdownResource.bind(workspace),
