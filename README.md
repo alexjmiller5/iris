@@ -75,7 +75,7 @@ nix flake check
 
 ## Document and file properties
 
-**Markdown document** links independently editable Markdown pages. **Files** links
+**Note Files** links independently editable Markdown documents. **Files** links
 retained binary uploads. Each cell can reference several items, and an item can
 be linked from more than one record. Removing a link leaves the underlying item
 available for other records.
