@@ -8,9 +8,11 @@ import { mountResourceMarkdown } from './resource-markdown-editor';
 
 describe('linked Markdown editor', () => {
 	it('opens retained attachments using the active workspace connection', async () => {
-		const request = vi.fn<typeof fetch>().mockResolvedValue(
-			new Response('document attachment', { headers: { 'Content-Type': 'text/plain' } })
-		);
+		const request = vi
+			.fn<typeof fetch>()
+			.mockResolvedValue(
+				new Response('document attachment', { headers: { 'Content-Type': 'text/plain' } })
+			);
 		vi.stubGlobal('fetch', request);
 		try {
 			mountResourceMarkdown(

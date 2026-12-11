@@ -10,7 +10,10 @@ export function mountResourceMarkdown(
 ) {
 	const editor = mount(MarkdownEditor, {
 		target,
-		props: { ...props, resolveFile: connection ? createRetainedFileResolver(connection) : undefined }
+		props: {
+			...props,
+			resolveFile: connection ? createRetainedFileResolver(connection) : undefined
+		}
 	});
 	return () => void unmount(editor);
 }
