@@ -63,6 +63,7 @@ cd apps/web && bunx wrangler dev --local --local-protocol https --port 19621
 
 ```sh
 IRIS_CHROME=/path/to/chrome bun scripts/test-persistent-session.ts /path/to/soma
+IRIS_CHROME=/path/to/chrome bun scripts/test-offline-access.ts
 ```
 
 The `just` recipes also run desktop checks on macOS. Building and testing the

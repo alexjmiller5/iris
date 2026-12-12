@@ -19,9 +19,11 @@ worker.addEventListener('install', (event) => {
 		(async () => {
 			const cache = await caches.open(cacheName);
 			try {
+				// Access protects even the static app files. Cache only the canonical
+				// shell and build assets, using the browser's existing Access session.
 				const shell = await fetch(workspace, {
 					cache: 'reload',
-					credentials: 'omit',
+					credentials: 'same-origin',
 					redirect: 'error'
 				});
 				if (!shell.ok || shell.headers.get('X-Iris-App-Version') !== version)
@@ -31,7 +33,7 @@ worker.addEventListener('install', (event) => {
 						(url) =>
 							new Request(new URL(url, worker.location.origin), {
 								cache: 'reload',
-								credentials: 'omit',
+								credentials: 'same-origin',
 								redirect: 'error'
 							})
 					)
