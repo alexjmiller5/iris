@@ -1775,23 +1775,56 @@ function menuFor(kind, button) {
 					)
 					.join('') +
 				'</div><div class="divider"></div>' +
-				menuLabel('Property visibility') +
-				columns
-					.filter((item) => item.id !== 'name' && !item.secondary)
-					.map((prop) =>
-						item(
-							'toggle-column',
-							esc(prop.label) +
-								(!hiddenColumns.has(prop.id)
-									? '<span class="tick">' + icon('check') + '</span>'
-									: ''),
-							prop.icon === 'Aa' ? null : prop.icon,
-							'data-field="' + esc(prop.id) + '"'
-						)
-					)
-					.join('') +
-				''
+				action(
+					'property-visibility',
+					'Property visibility',
+					icon('eye') + 'Property visibility<span class="tick">' + icon('right') + '</span>',
+					'option'
+				)
 			);
+		case 'property-visibility': {
+			const properties = columns.filter((prop) => prop.id !== 'name' && !prop.secondary);
+			return (
+				action(
+					'back-view-settings',
+					'Back to view settings',
+					icon('left') + 'Property visibility',
+					'option'
+				) +
+				[false, true]
+					.map((hidden) => {
+						const label = hidden ? 'Hidden in this view' : 'Shown in this view';
+						const group = properties.filter((prop) => hiddenColumns.has(prop.id) === hidden);
+						return (
+							'<div role="group" aria-label="' +
+							label +
+							'">' +
+							menuLabel(label) +
+							(group.length
+								? group
+										.map((prop) =>
+											action(
+												'toggle-column',
+												(hidden ? 'Show ' : 'Hide ') + prop.label,
+												(prop.icon ? icon(prop.icon === 'Aa' ? 'letter-case' : prop.icon) : '') +
+													'<span class="visibility-label">' +
+													esc(prop.label) +
+													'</span>' +
+													'<span class="tick">' +
+													icon(hidden ? 'eye-off' : 'eye') +
+													'</span>',
+												'option',
+												'data-field="' + esc(prop.id) + '"'
+											)
+										)
+										.join('')
+								: '<div class="menu-label">None</div>') +
+							'</div>'
+						);
+					})
+					.join('')
+			);
+		}
 		case 'peek-menu':
 			return row === newRecord
 				? item('discard-new', 'Discard new page', 'close')
@@ -2016,15 +2049,24 @@ document.addEventListener('click', (event) => {
 			writePreference('iris.workspace.record-layout', recordOpeningMode);
 			$('#toolbar [data-action=settings]').focus({ preventScroll: true });
 			break;
-		case 'settings': {
+		case 'settings':
+		case 'property-visibility':
+		case 'back-view-settings': {
 			const menu = $('#menu');
-			if (!menu.hidden && menu.dataset.settings === 'true') {
+			if (type === 'settings' && !menu.hidden && menu.dataset.settings === 'true') {
 				closeMenu();
 				break;
 			}
-			showMenu(button, menuFor('settings', button));
+			const settings = $('#toolbar [data-action="settings"]');
+			const visibility = type === 'property-visibility';
+			const focus = visibility ? 'back-view-settings' : 'property-visibility';
+			showMenu(
+				settings,
+				menuFor(visibility ? type : 'settings', button),
+				type === 'settings' ? undefined : '[data-action="' + focus + '"]'
+			);
 			menu.dataset.settings = 'true';
-			button.setAttribute('aria-expanded', 'true');
+			settings.setAttribute('aria-expanded', 'true');
 			break;
 		}
 		case 'global-search':
@@ -2094,10 +2136,15 @@ document.addEventListener('click', (event) => {
 		case 'hide-column':
 			changeColumnVisibility(col.id);
 			break;
-		case 'toggle-column':
+		case 'toggle-column': {
 			changeColumnVisibility(col.id);
-			$('#menu').innerHTML = menuFor('settings', button);
+			const menu = $('#menu');
+			menu.innerHTML = menuFor('property-visibility', button);
+			menu
+				.querySelector('[data-action="toggle-column"][data-field="' + CSS.escape(col.id) + '"]')
+				?.focus();
 			break;
+		}
 		case 'delete':
 			if (page) void trashRows([page]);
 			break;

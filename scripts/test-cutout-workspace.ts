@@ -30,7 +30,8 @@ hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
 	UPDATE widgets SET scheduled_on='2027-02-03' WHERE id='fixture-record';
 	UPDATE widgets SET scheduled_on='Undated' WHERE id='legacy-record';`);
 hub.db.db.exec(`UPDATE catalog_properties
-	SET options_sql = 'SELECT ''Dynamic'' AS value UNION ALL SELECT ''Completed'''
+	SET required = 1, default_value = 'To Do',
+	options_sql = 'SELECT ''Dynamic'' AS value UNION ALL SELECT ''Completed'' UNION ALL SELECT ''To Do'''
 	WHERE id = 'widgets.status'`);
 hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').run(
 	'fixture-view', 'Ready', 'widgets', JSON.stringify({
@@ -103,6 +104,7 @@ try {
 	await expect(row.locator('td[data-col="scheduled_on"]')).toHaveText('Feb 3, 2027');
 	await expect(page.locator('[data-record="legacy-record"] td[data-col="scheduled_on"]')).toHaveText('Undated');
 	const legacy = page.locator('[data-record="legacy-record"]');
+	await legacy.locator('td[data-col="name"]').hover();
 	await legacy.getByRole('button', { name: 'Open ' + longTitle, exact: true }).click();
 	const peek = page.getByRole('dialog', { name: 'Record page' });
 	const assertReadable = async () => {
@@ -210,14 +212,19 @@ try {
 		return icon.right < text.left && icon.top < text.bottom && icon.bottom > text.top;
 	})).toBe(true);
 	await hide.click();
-	await expect(quantityHeader).toHaveCount(0);
+	await expect(quantityHeader, 'Quantity hides immediately').toHaveCount(0);
 	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').hidden, { timeout: 20_000 }).toContain('quantity');
 	await page.getByRole('tab', { name: 'Renamed', exact: true }).click();
 	await expect(quantityHeader).toBeVisible();
 	await page.getByRole('tab', { name: 'Ready', exact: true }).click();
-	await expect(quantityHeader).toHaveCount(0);
+	await expect(quantityHeader, 'Quantity stays hidden on returning to Ready').toHaveCount(0);
 	await page.getByRole('button', { name: 'View settings', exact: true }).click();
-	await menu.getByRole('button', { name: 'Quantity', exact: true }).click();
+	await menu.getByRole('button', { name: 'Property visibility', exact: true }).click();
+	const hiddenProperties = menu.getByRole('group', { name: 'Hidden in this view', exact: true });
+	await hiddenProperties.getByRole('button', { name: 'Show Quantity', exact: true }).click();
+	await expect(menu.getByRole('group', { name: 'Shown in this view', exact: true })
+		.getByRole('button', { name: 'Hide Quantity', exact: true })).toBeFocused();
+	console.log('Property visibility restored Quantity in the Ready view with keyboard focus retained.');
 	await expect(quantityHeader).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
@@ -264,9 +271,10 @@ try {
 	await expect.poll(titleOnHub, { timeout: 20_000 }).toBe('Edited in the connected cutout');
 	await quantityHeader.click();
 	await hide.click();
+	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').hidden, { timeout: 20_000 }).toContain('quantity');
 	await page.reload();
 	await expect(row).toContainText('Edited in the connected cutout', { timeout: 20_000 });
-	await expect(quantityHeader).toHaveCount(0);
+	await expect(quantityHeader, 'Quantity is hidden on reload').toHaveCount(0);
 	await page.getByRole('button', { name: 'Reconnect to Soma', exact: true }).click();
 	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Reconnect' }).click();
 	await expect(page.getByLabel('Hub address')).toHaveValue(hub.server.url.origin);
@@ -281,6 +289,19 @@ try {
 	await input.fill('Edited after browser reconnection');
 	await input.press('Enter');
 	await expect.poll(titleOnHub, { timeout: 20_000 }).toBe('Edited after browser reconnection');
+	await page.getByRole('tab', { name: 'Renamed', exact: true }).click();
+	const statusHeader = page.getByRole('button', { name: 'Status column', exact: true });
+	await statusHeader.click();
+	await hide.click();
+	await expect(statusHeader).toHaveCount(0);
+	await page.getByRole('button', { name: 'New page', exact: true }).click();
+	const draft = page.getByRole('textbox', { name: 'New page title', exact: true });
+	await draft.fill('Created with hidden status');
+	await draft.press('Enter');
+	await expect.poll(() => (hub.db.db.query(
+		"SELECT status FROM widgets WHERE title = 'Created with hidden status'"
+	).get() as { status: string } | null)?.status, { timeout: 20_000 }).toBe('To Do');
+
 	expect(errors).toEqual([]);
 	console.log('Iris cutout opened at the normal route, enrolled against Soma, edited offline, synced on reconnect and reopened its replica.');
 } finally {

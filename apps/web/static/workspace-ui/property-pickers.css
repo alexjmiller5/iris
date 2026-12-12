@@ -27,6 +27,12 @@
 	max-height: min(120px, 20vh);
 	overflow: auto;
 }
+#menu .visibility-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 .menu-label {
 	font-size: 12px;
 	font-weight: 600;
