@@ -1,8 +1,9 @@
 function layoutForCurrentView() {
-	const view = currentView();
+	const layout = currentView()?.layout;
 	const allColumns = gridColumns(true);
 	return {
-		...(view?.layout?.filterPillsHidden ? { filterPillsHidden: true } : {}),
+		...(layout?.filterPillsHidden ? { filterPillsHidden: true } : {}),
+		...(Array.isArray(layout?.recordHidden) ? { recordHidden: layout.recordHidden } : {}),
 		widths: Object.fromEntries(allColumns.map((col) => [col.id, col.width])),
 		order: allColumns.map((col) => col.id),
 		hidden: [...hiddenColumns],

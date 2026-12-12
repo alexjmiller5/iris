@@ -51,6 +51,10 @@ hub.db.db.query("UPDATE catalog_properties SET description=? WHERE id='widgets.q
 hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').run(
 	'fixture-other-view', 'Unfiltered', 'widgets', JSON.stringify({ version: 2 })
 );
+hub.db.db.query(
+	'INSERT INTO iris_preferences(id,key,scope,value) VALUES (?,?,?,?)'
+).run('fixture-record-layout', 'iris.workspace.layout.widgets.fixture-other-view', 'table:widgets',
+	JSON.stringify({ recordHidden: ['quantity'] }));
 const longTitle = 'fixture_' + '0123456789abcdef'.repeat(8);
 const longLabel = 'external_provider_account_reference_identifier';
 hub.db.db.query("UPDATE widgets SET title=? WHERE id='legacy-record'").run(longTitle);
@@ -107,6 +111,7 @@ try {
 	await legacy.locator('td[data-col="name"]').hover();
 	await legacy.getByRole('button', { name: 'Open ' + longTitle, exact: true }).click();
 	const peek = page.getByRole('dialog', { name: 'Record page' });
+	await expect(peek.locator('[data-sync-field="quantity"]')).toBeVisible();
 	const assertReadable = async () => {
 		const label = peek.getByText(longLabel, { exact: true });
 		const value = peek.getByRole('button', { name: longLabel + ' for ' + longTitle });
@@ -302,6 +307,12 @@ try {
 		"SELECT status FROM widgets WHERE title = 'Created with hidden status'"
 	).get() as { status: string } | null)?.status, { timeout: 20_000 }).toBe('To Do');
 
+	const created = page.getByRole('button', { name: 'Open Created with hidden status', exact: true });
+	await created.locator('..').hover();
+	await created.click();
+	await expect(peek.locator('[data-sync-field="quantity"]')).toHaveCount(0);
+	await expect(peek.locator('[data-sync-field="scheduled_on"]')).toBeVisible();
+	await expect(quantityHeader).toBeVisible();
 	expect(errors).toEqual([]);
 	console.log('Iris cutout opened at the normal route, enrolled against Soma, edited offline, synced on reconnect and reopened its replica.');
 } finally {

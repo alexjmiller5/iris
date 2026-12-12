@@ -1091,6 +1091,7 @@ function peek(shouldFocus = false) {
 		'</div>';
 	const editable = writable && !columns.find((col) => col.id === 'name')?.readOnly;
 	const title = esc(row.name ?? '');
+	const recordHidden = currentView()?.layout?.recordHidden;
 	paper.innerHTML =
 		'<div class="record-heading" data-title="' +
 		title +
@@ -1102,7 +1103,7 @@ function peek(shouldFocus = false) {
 		'<p id="record-error" class="catalog-error" role="alert" hidden></p>' +
 		'<div class="properties">' +
 		columns
-			.filter((col) => col.id !== 'name')
+			.filter((col) => col.id !== 'name' && !recordHidden?.includes(col.id))
 			.map(
 				(col) =>
 					'<span class="record-property-label" data-sync-field="' +
