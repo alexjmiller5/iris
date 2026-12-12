@@ -665,6 +665,9 @@ td:has(.cell-input):not(:has(.expanding-cell-input)) {
 	overflow: hidden;
 	background: transparent;
 }
+#peek .record-title:focus-visible:not([aria-invalid='true']) {
+	outline: none;
+}
 #peek .properties {
 	display: grid;
 	grid-template-columns: minmax(0, min(35%, 190px)) minmax(0, 1fr);
@@ -3247,6 +3250,11 @@ button,
 	border: 0;
 	border-top: 1px solid var(--line);
 	border-radius: 0;
+}
+#resource-form [name='title']:focus-visible,
+#resource-editor :is(textarea, .ProseMirror):focus-visible {
+	outline: none;
+	box-shadow: none;
 }
 #resource-editor .ProseMirror {
 	min-height: 15rem;

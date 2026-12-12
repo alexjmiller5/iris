@@ -165,7 +165,8 @@ async function openResource(anchor, row, column, id) {
 	form.elements.title.closest('label').hidden = !documentMode;
 	downloadButton.hidden = true;
 	$('#resource-upload').hidden = documentMode || Boolean(id);
-	$('#resource-picker').hidden = Boolean(id) || !editable;
+	const canLinkExisting = !documentMode && !id && editable;
+	$('#resource-picker').hidden = !canLinkExisting;
 	$('#resource-results').replaceChildren();
 	heading.textContent = documentMode
 		? id
@@ -176,7 +177,7 @@ async function openResource(anchor, row, column, id) {
 			: 'Add a file';
 	form.elements.title.readOnly = !editable;
 	form.elements.title.oninput = edit;
-	remove.hidden = !id || !editable;
+	remove.hidden = documentMode || !id || !editable;
 	save.hidden = documentMode && (Boolean(id) || !editable);
 	save.textContent = documentMode ? 'Create document' : id ? 'Download' : 'Upload file';
 	const placeholder = $('#resource-loading');
@@ -291,7 +292,7 @@ async function openResource(anchor, row, column, id) {
 			}
 		}, documentMode || !id);
 	};
-	if (!id && editable) {
+	if (canLinkExisting) {
 		const search = async () => {
 			const version = ++requestVersion;
 			try {

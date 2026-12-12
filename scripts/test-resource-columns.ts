@@ -113,6 +113,14 @@ try {
 	for (const title of ['First document', 'Second document']) {
 		await addDoc.click();
 		await expect(body).toHaveAttribute('contenteditable', 'true');
+		await expect(dialog.getByRole('searchbox', { name: 'Link existing' })).toHaveCount(0);
+		const titleInput = dialog.getByRole('textbox', { name: 'Title' });
+		await titleInput.focus();
+		await expect(titleInput).toHaveCSS('outline-style', 'none');
+		await body.click();
+		await page.keyboard.type('Draft');
+		await expect(body).toHaveCSS('outline-style', 'none');
+		await expect(body).toHaveCSS('box-shadow', 'none');
 		const bounds = (await dialog.boundingBox())!;
 		const viewport = page.viewportSize()!;
 		expect(Math.abs(bounds.x * 2 + bounds.width - viewport.width)).toBeLessThanOrEqual(2);
@@ -127,6 +135,7 @@ try {
 	}
 	await page.getByRole('button', { name: 'First document', exact: true }).click();
 	await expect(body.getByRole('heading', { level: 1, name: 'First document' })).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Remove link' })).toHaveCount(0);
 	const title = dialog.getByRole('textbox', { name: 'Title', exact: true });
 	await title.fill('');
 	await expect(dialog.getByRole('alert')).toHaveText('Enter a document title.');
@@ -141,6 +150,7 @@ try {
 	await expect(body.getByRole('heading', { level: 1, name: 'Revised document' })).toBeVisible();
 	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: 'Add to Files' }).click();
+	await expect(dialog.getByRole('searchbox', { name: 'Link existing' })).toBeVisible();
 	await page.locator('#resource-form input[type=file]').setInputFiles({
 		name: 'sample.txt',
 		mimeType: 'text/plain',

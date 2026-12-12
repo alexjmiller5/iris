@@ -880,7 +880,9 @@ export class CutoutWorkspace {
 			view: { table, filters: [{ column: retryField, op: 'eq', value: retryKey }], limit: 1 }
 		});
 		if (prior && Object.entries(patch).some(([field, value]) => prior[field] !== value))
-			throw new Error('This item already exists with different content. Link it from the picker.');
+			throw new Error(
+				'This draft already exists with different content. Close and reopen the editor.'
+			);
 		const record =
 			prior ??
 			(await this.database.request('write', {
@@ -933,19 +935,25 @@ export class CutoutWorkspace {
 				});
 				return { id: String(saved.id), revision: String(saved.updated_at) };
 			}
-			const id = await this.createResource(target, 'draft_key', draft, patch);
+			const draftKey = JSON.stringify([table, row, member.field, draft]);
+			const id = await this.createResource(target, 'draft_key', draftKey, patch);
 			await this.setMembership(table, row, column, id, true);
 			return { id };
 		});
 	}
 
 	resourceMembership(table: string, row: string, column: string, id: string, link: boolean) {
-		return this.queue(() => this.setMembership(table, row, column, id, link));
+		return this.queue(() => {
+			if (this.resourceMember(table, row, column).kind === 'document')
+				throw new Error('Manage notes from the row they belong to.');
+			return this.setMembership(table, row, column, id, link);
+		});
 	}
 
 	async availableResources(table: string, row: string, column: string, search: string) {
 		const member = this.resourceMember(table, row, column);
-		const target = resourceTables[member.kind];
+		if (member.kind !== 'attachment') return [];
+		const target = resourceTables.attachment;
 		const term = search.trim();
 		const records = await this.database.request('rows', {
 			view: {
@@ -1054,6 +1062,8 @@ export class CutoutWorkspace {
 			if (id === 'id') continue;
 			const entry = columns.find(({ column }) => column.id === id);
 			if (!entry?.property || entry.column.readOnly) throw new Error('This property is read-only.');
+			if (resourceType(entry.property) === 'document')
+				throw new Error('Edit Note Files from their editor.');
 			patch[entry.property.col] = value;
 		}
 		const id = values.id;

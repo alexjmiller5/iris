@@ -1,4 +1,5 @@
 import type { Property, Row } from 'iris-core/client';
+import { resourceType } from './workspace-resources';
 export type CellKey = { rowId: string; column: string };
 export type CellDraft = { cell: CellKey; baseline: Row; raw: string };
 export type CellState = {
@@ -28,7 +29,12 @@ export function duplicateFields(properties: Property[], row: Row): Row {
 	return Object.fromEntries(
 		properties
 			.filter(
-				(p) => !managed.has(p.col) && !p.derived_by && !p.deprecated && Object.hasOwn(row, p.col)
+				(p) =>
+					!managed.has(p.col) &&
+					!p.derived_by &&
+					!p.deprecated &&
+					resourceType(p) !== 'document' &&
+					Object.hasOwn(row, p.col)
 			)
 			.map((p) => [p.col, row[p.col]])
 	);

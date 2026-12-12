@@ -60,11 +60,13 @@ test('duplicate copies ordinary fields including set-once fields, without identi
 				{ col: 'qty' },
 				{ col: 'code', immutable: true },
 				{ col: 'derived', derived_by: 'x' },
-				{ col: 'old', deprecated: true }
+				{ col: 'old', deprecated: true },
+				{ col: 'notes', type: 'multi_ref', ref_table: 'documents' },
+				{ col: 'related', type: 'multi_ref', ref_table: 'widgets' }
 			],
-			{ ...row, code: 'code', derived: 'generated', old: 'old' }
+			{ ...row, code: 'code', derived: 'generated', old: 'old', notes: ['doc'], related: ['other'] }
 		)
-	).toEqual({ qty: '42', code: 'code' });
+	).toEqual({ qty: '42', code: 'code', related: '["other"]' });
 	expect(rawValue(false)).toBe('false');
 	expect(rawValue(['retired', 'new'])).toBe('["retired","new"]');
 });
