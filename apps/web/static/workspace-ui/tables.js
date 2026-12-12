@@ -223,7 +223,13 @@ function writingOrEditing(allowQueryDialog = false) {
 		pendingWrites > 0 ||
 		preferenceWrites > 0 ||
 		Boolean(
-			inlineEdit || finishInlineRecord || recordTitleDraft || newRecord || stripPointer || resizing
+			inlineEdit ||
+			finishInlineRecord ||
+			recordTitleDraft ||
+			newRecord ||
+			stripPointer ||
+			resizing ||
+			calendarDrag
 		) ||
 		document.activeElement?.matches('.record-title:not([readonly])') ||
 		!$('#menu').hidden ||

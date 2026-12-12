@@ -1303,6 +1303,17 @@ button,
 .month-entry:hover {
 	background: light-dark(#d9e9df, #293d32);
 }
+.month-entry[draggable='true'] {
+	cursor: grab;
+}
+.month-entry.calendar-dragging {
+	opacity: 0.5;
+	cursor: grabbing;
+}
+.month-date.calendar-drop-target {
+	background: light-dark(#eff7ff, #1c3043);
+	box-shadow: inset 0 0 0 1px light-dark(#4088c9, #75b5ed);
+}
 .gallery {
 	--gallery-gap: 8px;
 	--gallery-min-width: 176px;

@@ -557,10 +557,22 @@ async function changeView(name, fromOverflow = false) {
 		target?.focus({ preventScroll: true });
 	}
 }
+function calendarColumns() {
+	const view = currentView();
+	return {
+		start:
+			columns.find((column) => column.id === view?.dateField) ?? columns.find(isCalendarProperty),
+		end: columns.find((column) => column.id === view?.endDateField)
+	};
+}
+function canDragCalendarRow(row, start, end) {
+	return writable && start && !start.readOnly && !(end?.readOnly && row[end.id]);
+}
 function calendar(data) {
 	const first = new Date(showMonth.getFullYear(), showMonth.getMonth(), 1 - showMonth.getDay());
-	const field = currentView()?.dateField ?? columns.find(isCalendarProperty)?.id;
-	const endField = currentView()?.endDateField;
+	const { start: startColumn, end: endColumn } = calendarColumns();
+	const field = startColumn?.id;
+	const endField = endColumn?.id;
 	const spans = field
 		? data.flatMap((row) => {
 				const start = datePickerValue(row[field]).due;
@@ -602,7 +614,10 @@ function calendar(data) {
 							'Open ' + (row.name || 'Untitled'),
 							esc(row.name || 'Untitled'),
 							'month-entry',
-							'data-row="' + esc(row.id) + '"'
+							'data-row="' +
+								esc(row.id) +
+								'"' +
+								(canDragCalendarRow(row, startColumn, endColumn) ? ' draggable="true"' : '')
 						)
 					)
 					.join('') +
@@ -612,6 +627,76 @@ function calendar(data) {
 		'</div>'
 	);
 }
+let calendarDrag = null;
+function calendarDropTarget(event) {
+	const day = event.target.closest('.month-date');
+	return day?.closest('.month-grid') === calendarDrag?.grid ? day : null;
+}
+function clearCalendarDrag() {
+	if (!calendarDrag) return;
+	calendarDrag.card.classList.remove('calendar-dragging');
+	calendarDrag.target?.classList.remove('calendar-drop-target');
+	calendarDrag = null;
+}
+$('#database').addEventListener('dragstart', (event) => {
+	const card = event.target.closest('.month-entry[draggable="true"]');
+	if (!card) return;
+	const row = findRecord(card.dataset.row);
+	const { start, end } = calendarColumns();
+	if (!row || !event.dataTransfer || writingOrEditing() || !canDragCalendarRow(row, start, end)) {
+		event.preventDefault();
+		return;
+	}
+	const day = card.closest('.month-date').dataset.calendarDate;
+	calendarDrag = { card, grid: card.closest('.month-grid'), row, day, start, end, target: null };
+	event.dataTransfer.effectAllowed = 'move';
+	event.dataTransfer.setData('application/x-iris-calendar', 'move');
+	card.classList.add('calendar-dragging');
+});
+$('#database').addEventListener('dragover', (event) => {
+	if (!calendarDrag) return;
+	const target = calendarDropTarget(event);
+	if (calendarDrag.target !== target) {
+		calendarDrag.target?.classList.remove('calendar-drop-target');
+		calendarDrag.target = null;
+	}
+	if (!target || target.dataset.calendarDate === calendarDrag.day) return;
+	event.preventDefault();
+	event.dataTransfer.dropEffect = 'move';
+	target.classList.add('calendar-drop-target');
+	calendarDrag.target = target;
+});
+$('#database').addEventListener('dragleave', (event) => {
+	const target = calendarDrag?.target;
+	if (target?.contains(event.target) && !target.contains(event.relatedTarget)) {
+		target.classList.remove('calendar-drop-target');
+		calendarDrag.target = null;
+	}
+});
+$('#database').addEventListener('drop', async (event) => {
+	const target = calendarDropTarget(event);
+	if (!calendarDrag || !target) return;
+	event.preventDefault();
+	const { row, day, start, end } = calendarDrag;
+	const date = target.dataset.calendarDate;
+	clearCalendarDrag();
+	const days = (Date.parse(date) - Date.parse(day)) / 86_400_000;
+	if (!days) {
+		flushDeferredRefresh();
+		return;
+	}
+	const values = { [start.id]: shiftCalendarValue(row[start.id], days) };
+	if (end && row[end.id]) values[end.id] = shiftCalendarValue(row[end.id], days);
+	if (await writeValues(row, values, false))
+		announce(
+			'Rescheduled to ' + calendarDay.format(localDate(datePickerValue(values[start.id]).due)) + '.'
+		);
+});
+document.addEventListener('dragend', () => {
+	if (!calendarDrag) return;
+	clearCalendarDrag();
+	flushDeferredRefresh();
+});
 function gallery(data) {
 	return (
 		'<div class="gallery">' +

@@ -26,6 +26,18 @@ function datePickerValue(value) {
 	const minute = String(local.getMinutes()).padStart(2, '0');
 	return { due: dateKey(local), dueTime: hour + ':' + minute };
 }
+function shiftCalendarValue(value, days) {
+	if (typeof value !== 'string' || !datePickerValue(value).due) return value;
+	if (/[zZ]$|[+-]\d{2}:\d{2}$/.test(value)) {
+		const local = new Date(value);
+		local.setDate(local.getDate() + days);
+		return local.toISOString();
+	}
+	const shifted = localDate(value.slice(0, 10));
+	if (!Number.isFinite(+shifted)) return value;
+	shifted.setDate(shifted.getDate() + days);
+	return dateKey(shifted) + value.slice(10);
+}
 function serializeDatePickerValue(column, initial, day, time) {
 	if (!day || !time) return day || null;
 	const local = day + 'T' + time;
