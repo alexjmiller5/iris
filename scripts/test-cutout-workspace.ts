@@ -22,8 +22,11 @@ hub.db.db.exec(`
 		('iris_preferences.value','iris_preferences','value','json');
 `);
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN scheduled_on TEXT');
+logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN retired_source TEXT');
 hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
-	VALUES ('widgets.scheduled_on','widgets','scheduled_on','Scheduled on',5,'date');
+	VALUES ('widgets.scheduled_on','widgets','scheduled_on','Scheduled on',5,'date'),
+	('widgets.retired_source','widgets','retired_source','Retired source',6,'text');
+	UPDATE catalog_properties SET deprecated=1 WHERE id='widgets.retired_source';
 	UPDATE widgets SET scheduled_on='2027-02-03' WHERE id='fixture-record';
 	UPDATE widgets SET scheduled_on='Undated' WHERE id='legacy-record';`);
 hub.db.db.exec(`UPDATE catalog_properties
@@ -32,7 +35,11 @@ hub.db.db.exec(`UPDATE catalog_properties
 hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').run(
 	'fixture-view', 'Ready', 'widgets', JSON.stringify({
 		version: 2,
-		filters: [{ column: 'status', op: 'eq', value: 'Dynamic' }],
+		filters: [
+			{ column: 'status', op: 'eq', value: 'Dynamic' },
+			{ column: 'retired_source', op: 'not_empty' }
+		],
+		groups: [{ match: 'all', filters: [{ column: 'removed_source', op: 'not_empty' }] }],
 		actions: [{ id: 'complete', label: 'Done!', values: { status: 'Completed' } }],
 		layout: [{ kind: 'action', id: 'complete' }, { kind: 'column', id: 'title' }]
 	})
@@ -87,8 +94,11 @@ try {
 	await page.locator('#filterbar').getByRole('button', { name: 'Status: Dynamic', exact: true }).click();
 	const filters = page.getByRole('dialog', { name: 'Filters', exact: true });
 	await expect(filters.getByRole('button', { name: 'Property: Status' })).toBeVisible();
+	await expect(page.locator('#filterbar')).not.toContainText(/retired_source|removed_source|Retired source/);
+	await expect(filters).not.toContainText(/retired_source|removed_source|Retired source/);
 	await page.keyboard.press('Escape');
 	await expect(row).toContainText('Fixture record', { timeout: 45_000 });
+	console.log('Saved filters omit dropped and deprecated properties and apply the remaining rule.');
 
 	await expect(row.locator('td[data-col="scheduled_on"]')).toHaveText('Feb 3, 2027');
 	await expect(page.locator('[data-record="legacy-record"] td[data-col="scheduled_on"]')).toHaveText('Undated');

@@ -96,8 +96,13 @@ function savedSortDraft(sorts) {
 	}
 	return { sort, sortNulls };
 }
-function savedFilterDraft(root) {
+function hiddenFilter(node) {
+	if (Array.isArray(node.rules)) return node.rules.length > 0 && node.rules.every(hiddenFilter);
+	return node.saved?.deprecated === true;
+}
+function savedFilterDraft(root, includeDeprecated = true) {
 	function clauses(node) {
+		if (!includeDeprecated && hiddenFilter(node)) return [];
 		if (Array.isArray(node.rules)) {
 			const children = node.rules.map(clauses).filter((child) => child.length);
 			if (node.join !== 'or') return children.flat();
@@ -112,7 +117,7 @@ function savedFilterDraft(root) {
 				.filter((clause) => clause.length);
 		}
 		if (node.saved) {
-			const { field, label, ...filter } = node.saved;
+			const { field, label, deprecated, ...filter } = node.saved;
 			return [[filter]];
 		}
 		const spec = queryField(node.field);

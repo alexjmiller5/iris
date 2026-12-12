@@ -114,6 +114,7 @@ function queryPicker(label, attrs, choices, selected, placeholder = '', fieldIco
 	);
 }
 function ruleMarkup(node, path = '') {
+	if (path && hiddenFilter(node)) return '';
 	const attr = 'data-path="' + path + '"';
 	if (Array.isArray(node.rules)) {
 		return (
@@ -240,21 +241,25 @@ function savedFilterLabels(view) {
 		return label + ' ' + operator.toLowerCase() + ' ' + target;
 	};
 	return [
-		...(view?.savedFilters ?? []).map(describe),
+		...(view?.savedFilters ?? []).filter((filter) => !filter.deprecated).map(describe),
 		...(view?.savedFilterGroups ?? []).map(({ filters, match }) =>
-			filters.map(describe).join(match === 'any' ? ' or ' : ' and ')
+			filters
+				.filter((filter) => !filter.deprecated)
+				.map(describe)
+				.join(match === 'any' ? ' or ' : ' and ')
 		)
 	].filter(Boolean);
 }
 function renderViewEditor() {
 	const query = editedQuery;
+	const hasFilters = query.filter.rules.some((rule) => !hiddenFilter(rule));
 	$('#view-filter-rules').innerHTML = advancedFilters
 		? ruleMarkup(query.filter)
 		: query.filter.rules.map((rule, index) => ruleMarkup(rule, String(index))).join('');
 	$('#view-filter-mode').innerHTML = advancedFilters
 		? ''
 		: viewEditButton('advanced-filter', 'Advanced filter', '', 'filter');
-	const filterOpen = !advancedFilters && (showFilterProperties || !query.filter.rules.length);
+	const filterOpen = !advancedFilters && (showFilterProperties || !hasFilters);
 	$('#view-filter-panel .query-property-picker').hidden = !filterOpen;
 	const sortPicker = $('#sort-property-picker');
 	if (!query.sorts.length) {
@@ -262,7 +267,7 @@ function renderViewEditor() {
 		sortPicker.removeAttribute('popover');
 	} else sortPicker.setAttribute('popover', 'manual');
 	$('#view-filter-add').innerHTML =
-		!advancedFilters && query.filter.rules.length
+		!advancedFilters && hasFilters
 			? viewEditButton('choose-filter', 'Add filter', 'aria-expanded="' + filterOpen + '"', 'plus')
 			: '';
 	$('#view-sort-add').innerHTML = query.sorts.length
@@ -339,7 +344,7 @@ function renderViewSQL() {
 			viewMenuSection === 'filter'
 				? backend.previewViewFilters(
 						activeTableId,
-						savedFilterDraft(editedQuery.filter),
+						savedFilterDraft(editedQuery.filter, false),
 						currentView()?.filterCalendar
 					)
 				: viewSortPreview(editedQuery.sorts);
@@ -387,7 +392,9 @@ function sizeViewMenu() {
 	dialog.classList.toggle('advanced-query', viewMenuSection === 'filter' && advancedFilters);
 	dialog.classList.toggle(
 		'compact-query',
-		viewMenuSection === 'filter' && !advancedFilters && !editedQuery.filter.rules.length
+		viewMenuSection === 'filter' &&
+			!advancedFilters &&
+			!editedQuery.filter.rules.some((rule) => !hiddenFilter(rule))
 	);
 	positionViewMenu();
 }
@@ -437,13 +444,15 @@ function openViewOptions(section, button, field) {
 	alert.hidden = !viewCreationError;
 	let fieldIndex = -1;
 	if (field) {
-		fieldIndex = filter.rules.findIndex((rule) => rule.field === field);
+		fieldIndex = filter.rules.findIndex((rule) => !hiddenFilter(rule) && rule.field === field);
 		if (fieldIndex === -1) {
 			fieldIndex = filter.rules.length;
 			filter.rules.push(condition(field, Object.keys(queryField(field).ops)[0]));
 		}
 	}
-	advancedFilters = filter.join === 'or' || filter.rules.some((rule) => Array.isArray(rule.rules));
+	advancedFilters =
+		filter.join === 'or' ||
+		filter.rules.some((rule) => !hiddenFilter(rule) && Array.isArray(rule.rules));
 	advancedSorts = editedQuery.sorts.some((sort) => sort.nulls === 'first');
 	showFilterProperties = false;
 	closeSortProperties();

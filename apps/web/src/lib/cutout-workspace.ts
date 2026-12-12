@@ -50,7 +50,7 @@ type ActionColumn = {
 	width: number;
 	index: number;
 };
-type LabeledFilter = Filter & { label: string; field?: string };
+type LabeledFilter = Filter & { label: string; field?: string; deprecated?: true };
 type LabeledSort = Sort & { label: string; field?: string };
 type SavedFilters = { filters: Filter[]; groups: FilterGroup[] };
 type CutoutView = {
@@ -225,10 +225,10 @@ export class CutoutWorkspace {
 			this.database.request('writeability', { table: 'views' })
 		]);
 		const display = typeof table.display === 'string' ? table.display : undefined;
-		const columns = entries(
-			catalog.properties.filter((property) => property.tbl === id),
-			display,
-			permissions.writable
+		const properties = catalog.properties.filter((property) => property.tbl === id);
+		const columns = entries(properties, display, permissions.writable);
+		const deprecated = new Set(
+			properties.filter((property) => property.deprecated).map(({ col }) => col)
 		);
 		const usable = viewList.views.filter(
 			(view) => view.view && view.definition && !view.unavailable
@@ -248,7 +248,8 @@ export class CutoutWorkspace {
 		const labelFilter = (filter: Filter): LabeledFilter => ({
 			...filter,
 			label: filterColumns.get(filter.column)?.label ?? filter.column,
-			field: filterColumns.get(filter.column)?.id
+			field: filterColumns.get(filter.column)?.id,
+			...(deprecated.has(filter.column) ? { deprecated: true } : {})
 		});
 		const views: CutoutView[] = usable.map((item) => {
 			const presentation = item.definition?.presentation;
@@ -264,7 +265,13 @@ export class CutoutWorkspace {
 			return {
 				id: item.id,
 				revision: revision ?? undefined,
-				filterCalendar: definition ? (calendarPolicy(definition) ?? undefined) : undefined,
+				filterCalendar: definition
+					? (calendarPolicy({
+							...definition,
+							filters: item.view?.filters,
+							groups: item.view?.groups
+						}) ?? undefined)
+					: undefined,
 				savedFilters: definition?.filters?.map(labelFilter),
 				savedSorts: definition?.sort?.map((sort) => ({
 					...sort,
@@ -288,7 +295,9 @@ export class CutoutWorkspace {
 		});
 		if (!views.length) views.push({ name: 'All pages', type: 'table' });
 		const { columns: _projection, ...query } = view?.view ?? { table: id };
-		const policy = view?.definition ? calendarPolicy(view.definition) : null;
+		const policy = view?.definition
+			? calendarPolicy({ ...view.definition, filters: query.filters, groups: query.groups })
+			: null;
 		const calendar = policy
 			? calendarContext(policy.timeZone, undefined, policy.dayStartMinutes)
 			: query.calendar;

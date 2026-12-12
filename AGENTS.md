@@ -19,6 +19,9 @@ The project title is Iris and the slug is `iris`.
   sync and join the same undo history as record edits. Query filters belong in
   the saved view definition so the core applies them before pagination. Complete
   filter edits apply automatically through the revisioned write session.
+  Deprecated filters stay in the saved definition and the editor draft so
+  re-enabling a property restores its filters. The toolbar, editor and
+  query preview omit those filters while the property is deprecated.
   The `button:copy-id` view layout entry is a Copy ID button column that uses the browser clipboard.
   Browser key-value storage is read only to import legacy preferences.
   SQLite runs in a dedicated Worker
