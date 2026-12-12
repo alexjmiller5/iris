@@ -503,16 +503,7 @@ function cell(col, row, inPeek = false) {
 	if (
 		col.readOnly ||
 		!writable ||
-		[
-			'button',
-			'derived',
-			'system',
-			'relation',
-			'ref',
-			'multi_ref',
-			'attachment',
-			'document'
-		].includes(col.type)
+		['button', 'derived', 'system', 'relation', 'attachment', 'document'].includes(col.type)
 	)
 		return (
 			'<span class="cell read-only">' +
@@ -1114,7 +1105,9 @@ function peek(shouldFocus = false) {
 			.filter((col) => col.id !== 'name')
 			.map(
 				(col) =>
-					'<span class="record-property-label">' +
+					'<span class="record-property-label" data-sync-field="' +
+					esc(col.source || col.id) +
+					'">' +
 					propIcon(col) +
 					'<span>' +
 					esc(col.label) +
@@ -1124,10 +1117,29 @@ function peek(shouldFocus = false) {
 			.join('') +
 		'</div>' +
 		(row === newRecord ? action('save-record', '', 'Create page', 'new-button save-record') : '');
+	if (row !== newRecord && backend.recordSyncIssues)
+		void showRecordSyncIssues(activeTableId, row.id, paper.querySelector('.properties'));
 	if (activeTableId === 'catalog_properties' && !String(row.description ?? '').trim())
 		void offerColumnDescriptionRepair(row.id, paper.querySelector('#record-error'));
 	if (!same) $('#record-scroll').scrollTop = 0;
 	if (shouldFocus) node.querySelector('.record-title').focus();
+}
+async function showRecordSyncIssues(table, id, properties) {
+	const issues = await backend.recordSyncIssues(table, id).catch(() => []);
+	if (!properties.isConnected) return;
+	for (const { col, message } of issues) {
+		const label = properties.querySelector('[data-sync-field="' + CSS.escape(col) + '"]');
+		if (!label?.nextElementSibling) continue;
+		const control = label.nextElementSibling;
+		const group = document.createElement('div');
+		const note = document.createElement('small');
+		note.className = 'record-sync-issue';
+		note.id = 'record-sync-issue-' + col;
+		note.textContent = message;
+		control.setAttribute('aria-describedby', note.id);
+		control.replaceWith(group);
+		group.append(control, note);
+	}
 }
 async function offerColumnDescriptionRepair(id, anchor) {
 	if (!backend.columnDescriptionRepair) return;
@@ -1521,6 +1533,10 @@ function editCell(button, row, col) {
 	const fromPeek = button.hasAttribute('data-peek');
 	if (isCalendarProperty(col)) {
 		workspaceDatePicker(button, row, col);
+		return;
+	}
+	if (['ref', 'multi_ref'].includes(col.type) && backend.referenceOptions) {
+		referencePicker(button, row, col);
 		return;
 	}
 	if (options[col.id]?.length) {

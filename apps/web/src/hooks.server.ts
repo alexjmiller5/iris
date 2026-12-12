@@ -1,4 +1,4 @@
-import { dev } from '$app/environment';
+import { dev, version } from '$app/environment';
 import { redirect, type Handle } from '@sveltejs/kit';
 
 // http → https at the Worker, so it holds on any domain with no zone config.
@@ -9,6 +9,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		redirect(301, `https://${url.host}${url.pathname}${url.search}`);
 	}
 	const response = await resolve(event);
+	if (url.pathname === '/workspace') response.headers.set('X-Iris-App-Version', version);
 	// Baseline security headers on server-rendered responses (static assets
 	// bypass the Worker). CSP stays a per-site decision.
 	response.headers.set('X-Content-Type-Options', 'nosniff');

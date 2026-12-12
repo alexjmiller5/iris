@@ -63,6 +63,10 @@ export interface DatabaseOperations {
 	close: { args: Record<string, never>; result: null };
 	snapshot: { args: Record<string, never>; result: WorkspaceSnapshot };
 	rejections: { args: CoreArgs<'rejections'>; result: CoreResult<'rejections'> };
+	recordSyncIssues: {
+		args: { table: string; id: string };
+		result: { col: string; message: string }[];
+	};
 	rows: { args: { view: CoreArgs<'rows'> }; result: CoreResult<'rows'>[number]['record'][] };
 	referenceSources: { args: CoreArgs<'referenceSources'>; result: CoreResult<'referenceSources'> };
 	referencedBy: { args: CoreArgs<'referencedBy'>; result: CoreResult<'referencedBy'> };

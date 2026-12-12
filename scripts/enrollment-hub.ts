@@ -2,14 +2,15 @@ import {regressionHub} from './workspace-regression-hub';
 import {resolve} from 'node:path';
 
 /** Existing Worker approval/session endpoints with synthetic owner context only. */
-export async function enrollmentHub(source:string,origin:string) {
+export async function enrollmentHub(source:string,origin:string,beforeRequest?: (request:Request)=>Promise<void>) {
  const {hashToken}=await import(resolve(source,'worker/src/auth.js'));
  const requests:{path:string;method:string;authenticated:boolean}[]=[];
  const hub=await regressionHub(source,origin,0,{
   env:{LOGIN_ACCESS_AUD:'fixture-approval'},
   context:{access:{aud:'fixture-approval',async getIdentity(){return {email:'owner@example.test'};}}},
-  wrap:worker=>({...worker,fetch(request:Request,env:unknown,ctx:unknown){
+  wrap:worker=>({...worker,async fetch(request:Request,env:unknown,ctx:unknown){
    requests.push({path:new URL(request.url).pathname,method:request.method,authenticated:request.headers.has('Authorization')});
+   await beforeRequest?.(request);
    return worker.fetch(request,env,ctx);
   }})
  });

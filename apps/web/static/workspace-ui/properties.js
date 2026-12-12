@@ -102,6 +102,26 @@ function optionPicker(anchor, row, col) {
 		onChoice: (value) => void writeValue(row, col, value === '' ? null : value, inPeek)
 	});
 }
+function referencePicker(anchor, row, col) {
+	const table = activeTableId;
+	const inPeek = anchor.hasAttribute('data-peek');
+	const multiple = col.type === 'multi_ref';
+	const labels = new Map();
+	choicePicker(anchor, {
+		multiple,
+		value: multiple ? propertyList(row[col.id]) : (row[col.id] ?? ''),
+		choices: [],
+		heading: 'Search ' + esc(col.label),
+		lookup: async (query) => {
+			const rows = await backend.referenceOptions(table, col.id, query);
+			for (const item of rows) labels.set(item.id, item.label);
+			return rows.map((item) => item.id);
+		},
+		label: (id) => esc(labels.get(id) ?? id),
+		currentAnchor: () => propertyAnchor(row, col.id, inPeek),
+		onChoice: (value) => void writeValue(row, col, value === '' ? null : value, inPeek)
+	});
+}
 function parsePropertyInput(input, col) {
 	const text = input.value;
 	if (input.validity.badInput) return { error: 'Enter a valid number.' };

@@ -696,6 +696,11 @@ td:has(.cell-input):not(:has(.expanding-cell-input)) {
 	white-space: normal;
 	flex-wrap: wrap;
 }
+#peek .record-sync-issue {
+	display: block;
+	margin: 0 0 6px 7px;
+	color: light-dark(#7b4700, #ffc56f);
+}
 #peek .properties .cell-text {
 	min-width: 0;
 	overflow-wrap: anywhere;

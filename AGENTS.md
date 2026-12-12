@@ -62,6 +62,14 @@ bindings across reopen and migration. Preserve raw Markdown, opaque IDs,
 unknown fields and existing local edits. Keep HTML inert and require explicit
 actions for external navigation and file downloads.
 
+The web build caches its public workspace shell and matching assets with a
+versioned service worker. It never caches session API responses or replica
+data. An enrolled browser can reopen and edit downloaded rows offline after
+that cache finishes installing. The SQLite worker serializes local operations.
+One sync lock owns a replica round across tabs, and the database dispatch lock
+yields only while awaiting a complete hub response between transactions.
+Record editors display local field-specific sync issues from the replica.
+
 Keep OPFS locks, workspace replacement, cache leases and durable journal
 ownership intact across tabs. A read-only cache has its own database and
 commits rows, tombstones, and cursor in one transaction after validating the

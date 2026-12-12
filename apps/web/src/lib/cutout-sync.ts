@@ -36,8 +36,11 @@ export function runReplicaSync(
 			ready: online,
 			async run() {
 				try {
-					await database.request('sync', { ...connection, ...preferences() });
+					const result = await database.request('sync', { ...connection, ...preferences() });
 					error = '';
+					// The cursor predates our push. Fetch the authoritative merged rows
+					// promptly even when the connection's change signal is down.
+					if (result.pushed) scheduler.wake();
 				} catch (cause) {
 					error = cause instanceof Error ? cause.message : String(cause);
 					throw cause;

@@ -1,20 +1,31 @@
 import { chromium, expect } from '@playwright/test';
 import { enrollmentHub } from './enrollment-hub';
+import { logDDL } from './workspace-regression-hub';
 
 const origin = process.env.IRIS_TEST_ORIGIN ?? 'https://127.0.0.1:19621';
 const source = process.argv[2];
 if (!source || !['localhost', '127.0.0.1'].includes(new URL(origin).hostname))
 	throw new Error('Provide a Soma checkout and a loopback Iris origin.');
-const hub = await enrollmentHub(source, origin);
+let held: { path: string; started: () => void; release: Promise<void> } | undefined;
+const hub = await enrollmentHub(source, origin, async (request) => {
+	if (!held || request.method !== 'POST' || new URL(request.url).pathname !== held.path) return;
+	const delay = held;
+	held = undefined;
+	delay.started();
+	await delay.release;
+});
+logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN related TEXT');
+hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type,ref_table)
+	VALUES ('widgets.related','widgets','related','Related record',8,'ref','widgets')`);
 const body = 'A wrapped description that stays visible while editing the cell. '.repeat(6).trim();
 const longTitle = 'Fixture record with a title long enough to wrap when edited and fill a tall row';
 hub.db.db.query('UPDATE widgets SET title=?, body=? WHERE id=?').run(longTitle, body, 'fixture-record');
-const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
+const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true, args: ['--ignore-certificate-errors'] });
 const context = await browser.newContext({ ignoreHTTPSErrors: true });
 try {
-	const page = await context.newPage();
+	let page = await context.newPage();
 	await page.goto(origin + '/workspace');
-	const sync = page.locator('#workspace-sync');
+	let sync = page.locator('#workspace-sync');
 	await expect(sync).toHaveAccessibleName('Connect to a hub');
 	await expect(sync).toHaveText('');
 	await sync.click();
@@ -84,22 +95,123 @@ try {
 		}
 	});
 	expect(animation).toEqual([['iris-sync-spin', 'infinite'], ['iris-sync-jiggle', '1']]);
+	await page.waitForFunction(() => navigator.serviceWorker?.controller !== null);
+	await page.close();
 	await context.setOffline(true);
-	await row.getByRole('button', { name: 'Title for ' + longTitle }).click();
-	await row.getByRole('textbox', { name: 'Title' }).fill('Updated after reload');
-	await row.getByRole('textbox', { name: 'Title' }).press('Enter');
-	await expect(sync).toHaveAccessibleName('Offline');
-	await expect(sync).toHaveText('');
-	await sync.click();
-	const panel = page.locator('#workspace-sync-panel');
-	await expect(panel).toContainText('1 change saved on this device.');
+	page = await context.newPage();
+	await page.goto(origin + '/workspace?table=widgets&row=fixture-record');
+	sync = page.locator('#workspace-sync');
+	const recordPage = page.getByRole('dialog', { name: 'Record page' });
+	await expect(recordPage).toBeVisible();
 	await page.keyboard.press('Escape');
-	await expect(panel).toBeHidden();
+	await expect(recordPage).toBeHidden();
+	const offlineRow = page.locator('[data-record="fixture-record"]');
+	await offlineRow.getByRole('button', { name: 'Title for ' + longTitle }).click();
+	const offlineTitle = offlineRow.getByRole('textbox', { name: 'Title' });
+	await offlineTitle.fill('Saved after opening offline');
+	await offlineTitle.press('Enter');
+	await expect(offlineRow).toContainText('Saved after opening offline');
+	await expect(sync).toHaveAccessibleName('Offline');
+	await sync.click();
+	await expect(page.locator('#workspace-sync-panel')).toContainText('1 change saved on this device.');
+	expect(hub.db.db.query('SELECT title FROM widgets WHERE id=?').get('fixture-record')).toEqual({
+		title: longTitle
+	});
+	await page.close();
 	await context.setOffline(false);
+	page = await context.newPage();
+	await page.goto(origin + '/workspace');
+	sync = page.locator('#workspace-sync');
+	const panel = page.locator('#workspace-sync-panel');
 	await expect.poll(() => hub.db.db.query('SELECT title FROM widgets WHERE id=?').get('fixture-record'), {
 		timeout: 20_000
-	}).toEqual({ title: 'Updated after reload' });
+	}).toEqual({ title: 'Saved after opening offline' });
 	await expect(sync).toHaveAccessibleName('Up to date');
+	const sending = Promise.withResolvers<void>();
+	const release = Promise.withResolvers<void>();
+	held = {path:'/v1/rows/push', started: sending.resolve, release: release.promise};
+	const syncedRow = page.locator('[data-record="fixture-record"]');
+	async function editTitle(current: string, target: string) {
+		await syncedRow.getByRole('button', { name: 'Title for ' + current }).click();
+		const editor = syncedRow.getByRole('textbox', { name: 'Title' });
+		await editor.fill(target);
+		await editor.press('Enter');
+	}
+	try {
+		await editTitle('Saved after opening offline', 'First edit while online');
+		await expect(syncedRow).toContainText('First edit while online');
+		await expect.poll(() => held === undefined, { timeout: 5_000 }).toBe(true);
+		await sending.promise;
+		await editTitle('First edit while online', 'Newer edit before acknowledgment');
+		await expect(syncedRow).toContainText('Newer edit before acknowledgment', { timeout: 2_500 });
+	} finally {
+		release.resolve();
+	}
+	await expect.poll(() => hub.db.db.query('SELECT title FROM widgets WHERE id=?').get('fixture-record'), {
+		timeout: 20_000
+	}).toEqual({ title: 'Newer edit before acknowledgment' });
+	await expect(sync).toHaveAccessibleName('Up to date');
+	const pulling = Promise.withResolvers<void>();
+	const finishPull = Promise.withResolvers<void>();
+	held = {path:'/v1/rows/pull', started: pulling.resolve, release: finishPull.promise};
+	const remoteEdit = await fetch(new URL('/v1/rows/push', hub.server.url), {
+		method: 'POST',
+		headers: {Authorization: 'Bearer fixture', 'Content-Type': 'application/json'},
+		body: JSON.stringify({table:'widgets',columns:['id','updated_at','quantity'],
+			rows:[{id:'fixture-record',updated_at:new Date().toISOString(),quantity:51}]})
+	});
+	expect(remoteEdit.ok).toBe(true);
+	try {
+		await expect.poll(() => held === undefined, { timeout: 5_000 }).toBe(true);
+		await pulling.promise;
+		await editTitle('Newer edit before acknowledgment','Saved while pulling');
+		await expect(syncedRow).toContainText('Saved while pulling', { timeout: 2_500 });
+	} finally {
+		finishPull.resolve();
+	}
+	await expect.poll(() => hub.db.db.query('SELECT title,quantity FROM widgets WHERE id=?').get('fixture-record'), {
+		timeout: 20_000
+	}).toEqual({ title: 'Saved while pulling', quantity: 51 });
+	await expect(sync).toHaveAccessibleName('Up to date');
+	await context.setOffline(true);
+	await syncedRow.getByRole('button', {
+		name:'Related record for Saved while pulling'
+	}).click();
+	await page.getByRole('textbox', {name:'Search Related record'}).fill('Second record');
+	await page.getByRole('button', {name:'Second record',exact:true}).click();
+	await editTitle('Saved while pulling','Title with deleted link');
+	await expect(syncedRow).toContainText('Title with deleted link');
+
+	const deleted = new Date(Date.now() + 50).toISOString();
+	const tombstone = await fetch(new URL('/v1/rows/push', hub.server.url), {
+		method: 'POST',
+		headers: {Authorization: 'Bearer fixture', 'Content-Type': 'application/json'},
+		body: JSON.stringify({table:'widgets',columns:['id','updated_at','deleted_at'],
+			rows:[{id:'second-record',updated_at:deleted,deleted_at:deleted}]})
+	});
+	expect(tombstone.ok).toBe(true);
+	await context.setOffline(false);
+	await expect.poll(() => hub.db.db.query('SELECT title,related FROM widgets WHERE id=?').get('fixture-record'), {
+		timeout: 20_000
+	}).toEqual({ title: 'Title with deleted link', related: null });
+	await expect(sync).toHaveAccessibleName('Up to date');
+	await syncedRow.getByRole('button', {name:'Open Title with deleted link'}).click();
+	const issue = page.getByText('The linked record was deleted or is unavailable.', {exact:true});
+	await expect(issue).toBeVisible();
+	await expect(page.getByRole('dialog', {name:'Record page'}).getByRole('button', {
+		name:'Related record for Title with deleted link'
+	})).toHaveAccessibleDescription('The linked record was deleted or is unavailable.');
+	await page.getByRole('dialog', {name:'Record page'}).getByRole('button', {
+		name:'Related record for Title with deleted link'
+	}).click();
+	await page.getByRole('textbox', {name:'Search Related record'}).fill('Legacy record');
+	await page.getByRole('button', {name:'Legacy record',exact:true}).click();
+	await expect(issue).toHaveCount(0);
+	await expect.poll(() => hub.db.db.query('SELECT related FROM widgets WHERE id=?').get('fixture-record'), {
+		timeout: 20_000
+	}).toEqual({ related: 'legacy-record' });
+
+	await page.keyboard.press('Escape');
 	await sync.click();
 	await panel.getByRole('button', { name: 'Connection settings' }).click();
 	await page.getByRole('button', { name: 'Sign out of Soma', exact: true }).click();
@@ -112,7 +224,7 @@ try {
 	expect((await context.request.post(origin + '/api/soma-session', {
 		headers: { Origin: origin, Cookie: cookie!.name + '=' + cookie!.value }
 	})).status()).toBe(204);
-	console.log('Wrapped editor height, persistent Soma sign-in, queued edits, sync, and sign-out verified.');
+	console.log('Verified offline launch and restart, nonblocking edits, deleted-link recovery, and sign-out.');
 } finally {
 	await browser.close();
 	hub.server.stop(true);

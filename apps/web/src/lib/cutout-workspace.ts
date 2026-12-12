@@ -769,6 +769,27 @@ export class CutoutWorkspace {
 		return null;
 	}
 
+	async referenceOptions(table: string, column: string, query: string) {
+		const property = this.columnsByTable
+			.get(table)
+			?.find((entry) => entry.column.id === column)?.property;
+		if (!property?.ref_table) return [];
+		const { catalog } = await this.database.request('snapshot');
+		const target = catalog.tables.find((entry) => entry.id === property.ref_table);
+		if (!target) return [];
+		const display = typeof target.display === 'string' ? target.display : 'id';
+		const text = query.trim();
+		const rows = await this.database.request('rows', {
+			view: {
+				table: property.ref_table,
+				columns: [...new Set(['id', display])],
+				filters: text ? [{ column: display, op: 'contains', value: text }] : [],
+				limit: 40
+			}
+		});
+		return rows.map((row) => ({ id: String(row.id), label: String(row[display] || row.id) }));
+	}
+
 	async loadRecord(table: string, id: string) {
 		const columns = this.columnsByTable.get(table);
 		if (!columns) throw new Error('Open this table first.');

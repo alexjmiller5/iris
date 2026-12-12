@@ -9,7 +9,8 @@ import {
 	refreshReadOnlyCache
 } from './read-only-cache';
 import SQLiteFactory from '../../../../vendor/wa-sqlite/wa-sqlite.mjs';
-import wasmUrl from '../../../../vendor/wa-sqlite/wa-sqlite.wasm?url';
+// Vite's nested worker assets are absent from SvelteKit's offline manifest.
+import wasmUrl from '../../../../vendor/wa-sqlite/wa-sqlite.wasm?url&inline';
 import * as SQLite from 'wa-sqlite';
 import { OPFSCoopSyncVFS } from 'wa-sqlite/src/examples/OPFSCoopSyncVFS.js';
 import {
@@ -56,6 +57,57 @@ async function claimReadOnlyCache(name: string) {
 }
 let channel: BroadcastChannel | undefined;
 let queue = Promise.resolve();
+let lifecycle = Promise.resolve();
+
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+	const result = queue.then(operation);
+	queue = result.then(
+		() => {},
+		() => {}
+	);
+	return result;
+}
+
+function withDatabase<T>(name: string, operation: () => Promise<T>): Promise<T> {
+	return enqueue(() => navigator.locks.request(`iris:dispatch:${name}`, operation));
+}
+
+type WaitForHub = <T>(request: () => Promise<T>) => Promise<T>;
+
+async function withReplication<T>(
+	name: string,
+	operation: (waitForHub: WaitForHub) => Promise<T>
+): Promise<T> {
+	return navigator.locks.request(`iris:replication:${name}`, async () => {
+		let release: () => void;
+		async function enter() {
+			const entered = Promise.withResolvers<void>();
+			const held = Promise.withResolvers<void>();
+			void withDatabase(name, async () => {
+				release = held.resolve;
+				entered.resolve();
+				await held.promise;
+			}).catch(entered.reject);
+			await entered.promise;
+		}
+
+		await enter();
+		try {
+			return await operation(async (request) => {
+				// Core awaits hub requests between SQLite transactions. Keep the
+				// replication lock while foreground reads and writes use the database.
+				release();
+				try {
+					return await request();
+				} finally {
+					await enter();
+				}
+			});
+		} finally {
+			release!();
+		}
+	});
+}
 let reading = false;
 let statementReadOnly: (statement: number) => number;
 let readingInventory = false;
@@ -449,7 +501,7 @@ const local = createCoreHandlers(
 	files
 );
 
-async function dispatch(request: DatabaseRequest) {
+async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 	const { method, args } = request;
 	if (method === 'open' || method === 'openReadOnlyCache') {
 		let cacheName: string | undefined;
@@ -596,6 +648,11 @@ async function dispatch(request: DatabaseRequest) {
 			return snapshot();
 		case 'rejections':
 			return local.rejections(args);
+		case 'recordSyncIssues':
+			return db.all(
+				'SELECT col,message FROM _core_sync_issues WHERE tbl=? AND row_id=? ORDER BY col',
+				[args.table, args.id]
+			);
 		case 'rows':
 			return (await local.rows(args.view)).map((row) => row.record);
 		case 'referenceSources':
@@ -795,17 +852,18 @@ async function dispatch(request: DatabaseRequest) {
 				}
 				for (const table of Object.keys(args.tables)) qident(table);
 			}
-			const hub = Object.assign(
-				createHttpHub(args.endpoint, args.token, (url, init) =>
-					fetch(url, { ...init, signal: AbortSignal.timeout(120_000) })
-				),
-				{
-					progress: (state: unknown) => {
-						received = Number((state as { rowsReceived?: number }).rowsReceived) || 0;
-						respond({ syncProgress: state });
-					}
-				}
+			const transport = createHttpHub(args.endpoint, args.token, (url, init) =>
+				fetch(url, { ...init, signal: AbortSignal.timeout(120_000) })
 			);
+			const hub = {
+				...transport,
+				post: (...input: Parameters<typeof transport.post>) =>
+					waitForHub!(() => transport.post(...input)),
+				progress: (state: unknown) => {
+					received = Number((state as { rowsReceived?: number }).rowsReceived) || 0;
+					respond({ syncProgress: state });
+				}
+			};
 			return createCoreHandlers(db, () => hub, 'iris').sync(args);
 		}
 		default:
@@ -823,20 +881,22 @@ let received = 0;
 function scheduleIndex(now = false) {
 	if (indexScheduled) return;
 	indexScheduled = true;
-	const enqueue = () => (queue = queue.then(indexStep));
-	if (now) enqueue();
-	else setTimeout(enqueue);
+	if (now) void indexStep();
+	else setTimeout(() => void indexStep());
 }
 async function indexStep() {
-	indexScheduled = false;
 	const name = databaseName;
-	if (connection === undefined || !name) return;
+	if (connection === undefined || !name) {
+		indexScheduled = false;
+		return;
+	}
 	try {
-		const status = await navigator.locks.request(`iris:dispatch:${name}`, () =>
-			connection === undefined || databaseName !== name
+		const status = await withDatabase(name, async () => {
+			indexScheduled = false;
+			return connection === undefined || databaseName !== name
 				? null
-				: local.searchIndexStep({ budgetMs: 50 })
-		);
+				: local.searchIndexStep({ budgetMs: 50 });
+		});
 		if (!status) return;
 		respond({ searchIndex: status });
 		if (!status.done) scheduleIndex();
@@ -865,28 +925,30 @@ const DATA_CHANGES = [
 ];
 
 scope.onmessage = ({ data }) => {
-	// SQLite retries can yield, so even separate read requests must wait their turn.
-	queue = queue.then(async () => {
-		try {
-			if (data?.contractHash !== CORE_CONTRACT_HASH)
-				throw new Error('Core contract does not match the database worker. Reload the app.');
-			if (
-				!data ||
-				typeof data.method !== 'string' ||
-				!data.args ||
-				typeof data.args !== 'object' ||
-				Array.isArray(data.args)
-			) {
-				throw new Error('Invalid database request.');
-			}
-			if (!navigator.locks)
-				throw new Error(
-					'Web Locks are unavailable; this browser cannot safely open persistent storage.'
-				);
-			const name = databaseName ?? (data.args.demo === true ? 'iris-demo' : 'iris');
-			const result = await navigator.locks.request(`iris:dispatch:${name}`, () =>
-				dispatch(data as DatabaseRequest)
+	void handleMessage(data);
+};
+
+async function handleMessage(data: DatabaseRequest & { contractHash?: string; id?: number }) {
+	try {
+		if (data?.contractHash !== CORE_CONTRACT_HASH)
+			throw new Error('Core contract does not match the database worker. Reload the app.');
+		if (
+			!data ||
+			typeof data.method !== 'string' ||
+			!data.args ||
+			typeof data.args !== 'object' ||
+			Array.isArray(data.args)
+		) {
+			throw new Error('Invalid database request.');
+		}
+		if (!navigator.locks)
+			throw new Error(
+				'Web Locks are unavailable; this browser cannot safely open persistent storage.'
 			);
+		const name =
+			databaseName ?? ('demo' in data.args && data.args.demo === true ? 'iris-demo' : 'iris');
+		const execute = async (waitForHub?: WaitForHub) => {
+			const result = await dispatch(data, waitForHub);
 			respond({ id: data.id, result });
 			// Background sync polls every few seconds; only a sync that moved data refreshes
 			// views and gives the index rows to catch up on.
@@ -903,24 +965,40 @@ scope.onmessage = ({ data }) => {
 				channel?.postMessage({ changed: data.method });
 				respond({ changed: data.method });
 			}
-		} catch (error) {
-			const e = error as Error & { violations?: unknown };
-			respond({
-				id: data?.id,
-				error: {
-					name: e.name ?? 'Error',
-					message: e.message ?? 'Database request failed.',
-					...(e.violations ? { violations: e.violations } : {})
-				}
-			});
-			// Sync commits individual pulls and receipts. Its final request can
-			// fail after those changes. The caller owns its refresh/error; notify
-			// the other tabs without racing that error with a second local refresh.
-			if (data?.method === 'sync' && connection !== undefined) {
-				// A failed round can still have committed the pages it received.
-				if (received) scheduleIndex(true);
-				channel?.postMessage({ changed: 'sync' });
-			}
+		};
+		const run = () => withDatabase(name, () => execute());
+		const isLifecycle = data.method === 'close' || data.method === 'restoreReplica';
+		if (isLifecycle) {
+			const finished = lifecycle.then(() =>
+				navigator.locks.request(`iris:replication:${name}`, run)
+			);
+			lifecycle = finished.then(
+				() => {},
+				() => {}
+			);
+			await finished;
+		} else {
+			await lifecycle;
+			if (data.method === 'sync') await withReplication(name, execute);
+			else await run();
 		}
-	});
-};
+	} catch (error) {
+		const e = error as Error & { violations?: unknown };
+		respond({
+			id: data?.id,
+			error: {
+				name: e.name ?? 'Error',
+				message: e.message ?? 'Database request failed.',
+				...(e.violations ? { violations: e.violations } : {})
+			}
+		});
+		// Sync commits individual pulls and receipts. Its final request can
+		// fail after those changes. The caller owns its refresh/error; notify
+		// the other tabs without racing that error with a second local refresh.
+		if (data?.method === 'sync' && connection !== undefined) {
+			// A failed round can still have committed the pages it received.
+			if (received) scheduleIndex(true);
+			channel?.postMessage({ changed: 'sync' });
+		}
+	}
+}

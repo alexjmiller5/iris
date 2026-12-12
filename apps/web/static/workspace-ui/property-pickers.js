@@ -307,6 +307,7 @@ function choicePicker(
 		label,
 		onChoice,
 		searchText = (name) => name,
+		lookup,
 		multiple = false,
 		currentAnchor = () => anchor
 	}
@@ -324,6 +325,7 @@ function choicePicker(
 	const box = $('#menu .choice-picker');
 	const results = box.querySelector('.choice-results');
 	let selected = 0;
+	let latestLookup = 0;
 	const isSelected = (name) => (multiple ? value.includes(name) : value === name);
 	function render(query = '') {
 		const canClear = multiple ? value.length : Boolean(value);
@@ -331,7 +333,7 @@ function choicePicker(
 			(groups ? '' : menuLabel(heading)) +
 			choices
 				.map((name, index) => {
-					if (!searchText(name).toLowerCase().includes(query.toLowerCase())) return '';
+					if (!lookup && !searchText(name).toLowerCase().includes(query.toLowerCase())) return '';
 					return (
 						(groups?.[index] ? menuLabel(groups[index]) : '') +
 						'<button type="button" class="option" data-choice="' +
@@ -373,9 +375,27 @@ function choicePicker(
 			currentAnchor()?.focus({ preventScroll: true });
 		}
 	});
+	async function searchChoices(query) {
+		if (!lookup) {
+			render(query);
+			return;
+		}
+		const revision = ++latestLookup;
+		try {
+			const matches = await lookup(query);
+			if (revision !== latestLookup || !box.isConnected || $('#menu').hidden) return;
+			choices = matches;
+			render();
+			const current = currentAnchor();
+			if (current) positionMenu(current);
+		} catch {
+			if (revision === latestLookup && box.isConnected)
+				results.innerHTML = '<div class="empty">Could not read linked records.</div>';
+		}
+	}
 	box.addEventListener('input', (event) => {
 		selected = 0;
-		render(event.target.value);
+		void searchChoices(event.target.value);
 	});
 	box.addEventListener('keydown', (event) => {
 		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter') return;
@@ -395,7 +415,7 @@ function choicePicker(
 				: (focused + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
 		buttons[selected].focus();
 	});
-	render();
+	void searchChoices('');
 	if (groups)
 		(results.querySelector('[aria-pressed=true]') ?? results.querySelector('button'))?.focus({
 			preventScroll: true

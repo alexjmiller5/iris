@@ -285,6 +285,9 @@
 				savedUndoShortcut,
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
+				referenceOptions: workspace.referenceOptions.bind(workspace),
+				recordSyncIssues: (table: string, id: string) =>
+					worker.request('recordSyncIssues', { table, id }),
 				resolveRecordLink: (table: string, row: string) =>
 					worker.request('resolveSourceLink', { url: irisHref('row', table, row) }),
 				addProperty: workspace.addProperty.bind(workspace),
