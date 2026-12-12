@@ -113,6 +113,25 @@ try {
 	for (const title of ['First document', 'Second document']) {
 		await addDoc.click();
 		await expect(body).toHaveAttribute('contenteditable', 'true');
+		await body.focus();
+		await expect(body.locator('p[data-slash-hint]')).toHaveAttribute(
+			'data-slash-hint', 'Type / for commands'
+		);
+		await page.keyboard.press('/');
+		const commands = dialog.getByRole('menu', { name: 'Insert block' });
+		const filter = commands.getByRole('textbox', { name: 'Filter blocks' });
+		await expect(filter).toBeFocused();
+		await expect(commands.getByRole('menuitem', { name: 'Text', exact: true }))
+			.toHaveAttribute('data-active', 'true');
+		await page.keyboard.press('ArrowDown');
+		await expect(commands.getByRole('menuitem', { name: 'Heading 1', exact: true }))
+			.toHaveAttribute('data-active', 'true');
+		await expect(filter).toBeFocused();
+		await page.keyboard.type('h2');
+		await expect(commands.getByRole('menuitem', { name: 'Heading 2', exact: true }))
+			.toHaveAttribute('data-active', 'true');
+		await page.keyboard.press('Escape');
+		await expect(body).toBeFocused();
 		await expect(dialog.getByRole('searchbox', { name: 'Link existing' })).toHaveCount(0);
 		const titleInput = dialog.getByRole('textbox', { name: 'Title' });
 		await titleInput.focus();

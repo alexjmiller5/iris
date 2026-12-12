@@ -64,12 +64,11 @@ try {
 	const blocks=page.getByRole('menu',{name:'Insert block',exact:true});
 	// The menu opens on its filter field; arrows move through the blocks.
 	await expect(blocks.getByRole('textbox',{name:'Filter blocks',exact:true})).toBeFocused();
+	await expect(blocks.getByRole('menuitem',{name:'Text',exact:true})).toHaveAttribute('data-active','true');
 	await page.keyboard.press('ArrowDown');
-	await expect(blocks.getByRole('menuitem',{name:'Text',exact:true})).toBeFocused();
+	await expect(blocks.getByRole('menuitem',{name:'Heading 1',exact:true})).toHaveAttribute('data-active','true');
 	await page.keyboard.press('ArrowDown');
-	await expect(blocks.getByRole('menuitem',{name:'Heading 1',exact:true})).toBeFocused();
-	await page.keyboard.press('ArrowDown');
-	await expect(blocks.getByRole('menuitem',{name:'Heading 2',exact:true})).toBeFocused();
+	await expect(blocks.getByRole('menuitem',{name:'Heading 2',exact:true})).toHaveAttribute('data-active','true');
 	await page.keyboard.press('Enter');
 	await page.getByRole('textbox',{name:'Body',exact:true}).pressSequentially('A slash heading');
 	await expect(page.getByRole('heading',{name:'A slash heading',level:2})).toBeVisible();

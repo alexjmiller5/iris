@@ -65,6 +65,7 @@
 	);
 	const links = getContext<EditorLinks | undefined>(EDITOR_LINKS);
 	let slashQuery = $state('');
+	let activeSlash = $state(0);
 	let mentionTables = $state<MentionTable[]>([]);
 	let picker = $state<{ kind: 'row' | 'view'; table?: string; title: string; noun: string }>();
 	let pickerQuery = $state('');
@@ -286,8 +287,11 @@
 		trackSelection();
 		popup = popup === next ? null : next;
 		slashQuery = '';
+		activeSlash = 0;
 		await tick();
-		menu?.querySelector<HTMLElement>('input, button:not(:disabled)')?.focus();
+		menu
+			?.querySelector<HTMLElement>('input, button:not(:disabled)')
+			?.focus({ preventScroll: true });
 		if (popup === 'blocks' && links)
 			links.tables().then(
 				(tables) => (mentionTables = tables),
@@ -353,17 +357,45 @@
 		{ command: 'undo', name: 'Undo', icon: IconArrowBackUp },
 		{ command: 'redo', name: 'Redo', icon: IconArrowForwardUp }
 	];
+	const slashAliases: Partial<Record<MarkdownCommand, string>> = {
+		paragraph: 'plain',
+		heading1: 'h1',
+		heading2: 'h2',
+		heading3: 'h3',
+		bullet: 'bullet',
+		ordered: 'number num',
+		task: 'todo checkbox'
+	};
 	const slashTools = $derived(
-		tools.filter(
-			(tool) =>
-				!['bold', 'italic', 'undo', 'redo'].includes(tool.command) &&
-				tool.name
-					.toLowerCase()
+		tools.filter((tool) => {
+			if (['bold', 'italic', 'undo', 'redo'].includes(tool.command)) return false;
+			const query = slashQuery.trim().toLowerCase();
+			const label = tool.name.toLowerCase();
+			return (
+				label.startsWith(query) ||
+				(label + ' ' + (slashAliases[tool.command] ?? ''))
 					.split(' ')
-					.some((word) => word.startsWith(slashQuery.trim().toLowerCase()))
-		)
+					.some((word) => word.startsWith(query))
+			);
+		})
 	);
 	const slashLinks = $derived(links ? slashMatches(slashQuery, mentionTables) : []);
+	function slashKeys(event: KeyboardEvent) {
+		if (event.isComposing) return;
+		const input = menu?.querySelector<HTMLInputElement>('.slash-query');
+		const items = [...(menu?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]') ?? [])];
+		if (!items.length) return;
+		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+			event.preventDefault();
+			const step = event.key === 'ArrowDown' ? 1 : -1;
+			activeSlash = (activeSlash + step + items.length) % items.length;
+			if (document.activeElement !== input) items[activeSlash].focus({ preventScroll: true });
+			items[activeSlash].scrollIntoView({ block: 'nearest' });
+		} else if (event.key === 'Enter' && document.activeElement === input) {
+			event.preventDefault();
+			items[activeSlash]?.click();
+		}
+	}
 	onMount(() => {
 		void import('../markdown-editor')
 			.then(async ({ createMarkdownEditor }) => {
@@ -447,7 +479,9 @@
 		if (event.key === 'Escape') {
 			event.preventDefault();
 			event.stopPropagation();
+			const literal = popup === 'blocks' ? '/' + slashQuery : '';
 			closePopup();
+			if (literal) controller?.insertText(literal);
 		} else if (event.key === 'Tab') {
 			// Keep native focus traversal inside popups from committing an enclosing grid cell.
 			event.stopPropagation();
@@ -602,37 +636,49 @@
 			aria-label="Insert block"
 			tabindex="-1"
 			bind:this={menu}
-			onkeydown={menuKeys}
+			onkeydown={slashKeys}
 			use:placePopup={{ anchor: caretRect }}
 		>
-			<input
-				class="slash-query"
-				aria-label="Filter blocks"
-				placeholder="Filter"
-				bind:value={slashQuery}
-				onkeydown={(event) => {
-					if (event.key === 'Enter') {
-						event.preventDefault();
-						menu?.querySelector<HTMLButtonElement>('button')?.click();
-					}
-				}}
-			/>
-			{#each slashTools as tool}
+			<div class="slash-filter">
+				<span aria-hidden="true">/</span>
+				<input
+					class="slash-query"
+					aria-label="Filter blocks"
+					placeholder="Filter blocks"
+					bind:value={slashQuery}
+					oninput={() => (activeSlash = 0)}
+				/>
+			</div>
+			{#if slashTools.length}<div class="slash-section">Blocks</div>{/if}
+			{#each slashTools as tool, index (tool.command)}
 				<button
 					type="button"
 					role="menuitem"
+					data-active={index === activeSlash}
+					onpointerenter={() => (activeSlash = index)}
+					onfocus={() => (activeSlash = index)}
 					onclick={() => {
 						controller?.command(tool.command);
 						popup = null;
-					}}><tool.icon size={18} />{tool.name}</button
+					}}><span class="slash-icon"><tool.icon size={18} /></span>{tool.name}</button
 				>
 			{/each}
-			{#each slashLinks as match}
-				<button type="button" role="menuitem" onclick={() => choose(match)}>
-					{#if match.kind === 'view'}<IconLayoutList size={18} />Embed view
-					{:else if match.kind === 'mention'}<IconAt size={18} />Mention
-					{:else}<IconAt size={18} />{capitalized(match.table.command)}<span class="hint"
-							>{words(match.table.id)}</span
+			{#if slashLinks.length}<div class="slash-section">Links</div>{/if}
+			{#each slashLinks as match, index}
+				<button
+					type="button"
+					role="menuitem"
+					data-active={slashTools.length + index === activeSlash}
+					onpointerenter={() => (activeSlash = slashTools.length + index)}
+					onfocus={() => (activeSlash = slashTools.length + index)}
+					onclick={() => choose(match)}
+				>
+					<span class="slash-icon">
+						{#if match.kind === 'view'}<IconLayoutList size={18} />{:else}<IconAt size={18} />{/if}
+					</span>
+					{#if match.kind === 'view'}Embed view
+					{:else if match.kind === 'mention'}Mention
+					{:else}{capitalized(match.table.command)}<span class="hint">{words(match.table.id)}</span
 						>{/if}
 				</button>
 			{/each}
@@ -795,7 +841,73 @@
 		width: 12rem;
 	}
 	.block-menu {
-		width: 14rem;
+		width: 16rem;
+		max-block-size: min(23rem, 60dvh);
+		padding: 0.35rem;
+		border-radius: 0.65rem;
+		box-shadow:
+			0 10px 30px #0003,
+			0 2px 7px #0002;
+		overscroll-behavior: contain;
+		animation: slash-in 125ms ease-out both;
+	}
+	@keyframes slash-in {
+		from {
+			opacity: 0;
+			transform: translateY(-3px) scale(0.985);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.block-menu {
+			animation: none;
+		}
+	}
+	.slash-filter {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin: 0 0.25rem 0.2rem;
+		padding: 0.3rem 0.35rem;
+		border-bottom: 1px solid var(--color-rule);
+		color: var(--color-muted);
+	}
+	.slash-query {
+		width: 100%;
+		min-width: 0;
+		outline: none;
+		color: var(--color-ink);
+		font-size: 0.85rem;
+	}
+	.slash-section {
+		padding: 0.45rem 0.45rem 0.2rem;
+		color: var(--color-muted);
+		font-size: 0.72rem;
+		font-weight: 600;
+	}
+	.block-menu button {
+		color: var(--color-ink);
+		min-height: 2.2rem;
+		transition: background-color 90ms ease-out;
+	}
+	.block-menu button:hover {
+		background: transparent;
+	}
+	.block-menu button[data-active='true'],
+	.block-menu button:focus-visible {
+		background: var(--color-bone);
+		outline: none;
+	}
+	.slash-icon {
+		display: grid;
+		place-items: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		flex: none;
+		color: var(--color-muted);
 	}
 	.link-picker {
 		width: 18rem;
@@ -806,7 +918,6 @@
 		width: 100%;
 		text-align: left;
 	}
-	.slash-query,
 	.link-picker input {
 		width: 100%;
 		min-width: 0;
@@ -986,6 +1097,15 @@
 	}
 	.rich-document :global(.ProseMirror:focus-visible) {
 		box-shadow: inset 0 0 0 2px var(--color-accent);
+	}
+	.rich-document :global(.ProseMirror:focus p[data-slash-hint]) {
+		position: relative;
+	}
+	.rich-document :global(.ProseMirror:focus p[data-slash-hint]::before) {
+		content: attr(data-slash-hint);
+		position: absolute;
+		color: var(--color-muted);
+		pointer-events: none;
 	}
 	.rich-document :global(.ProseMirror > :first-child) {
 		margin-top: 0;

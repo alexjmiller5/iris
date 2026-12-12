@@ -23,6 +23,7 @@ import {
 import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm';
 import { history, undoCommand, redoCommand } from '@milkdown/kit/plugin/history';
 import { Plugin, TextSelection } from '@milkdown/kit/prose/state';
+import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { undoInputRule } from '@milkdown/kit/prose/inputrules';
 import { $prose, callCommand, replaceAll } from '@milkdown/kit/utils';
 import { retainedImage } from './retained-image';
@@ -55,6 +56,7 @@ export interface MarkdownController {
 	command(command: MarkdownCommand, value?: string): boolean;
 	/** Insert a mention (inline) or a view embed (its own line) at the selection. */
 	insertLink(href: string, label: string): boolean;
+	insertText(text: string): void;
 	setReadOnly(value: boolean): void;
 	destroy(): Promise<void>;
 }
@@ -113,6 +115,23 @@ export async function createMarkdownEditor(
 			});
 			ctx.set(editorViewOptionsCtx, {
 				editable: () => !readOnly,
+				decorations(state) {
+					const { empty, $from } = state.selection;
+					if (
+						!options.onslash ||
+						readOnly ||
+						!empty ||
+						!$from.depth ||
+						$from.parent.type.name !== 'paragraph' ||
+						$from.parent.content.size
+					)
+						return null;
+					return DecorationSet.create(state.doc, [
+						Decoration.node($from.before(), $from.after(), {
+							'data-slash-hint': 'Type / for commands'
+						})
+					]);
+				},
 				handleKeyDown(view, event) {
 					if (
 						!readOnly &&
@@ -317,6 +336,13 @@ export async function createMarkdownEditor(
 			}
 			editor.action((ctx) => ctx.get(editorViewCtx).focus());
 			return result;
+		},
+		insertText(text) {
+			if (readOnly || destroyed) return;
+			editor.action((ctx) => {
+				const view = ctx.get(editorViewCtx);
+				view.dispatch(view.state.tr.insertText(text).scrollIntoView());
+			});
 		},
 		insertLink(href, label) {
 			const link = parseIrisHref(href);
