@@ -9,6 +9,7 @@ let searchIndex = [];
 let searchResults = [];
 let activeSearchResult = 0;
 let renderedSearchQuery;
+let searchOpensWorkspaceTab = false;
 
 function rememberSearchTarget(kind, id) {
 	const key = activeTableId + ':' + kind + ':' + id;
@@ -220,7 +221,8 @@ function selectWorkspaceResult(index, scroll = true) {
 	workspaceQuery.setAttribute('aria-activedescendant', selected.id);
 	if (scroll) selected.scrollIntoView({ block: 'nearest' });
 }
-function openWorkspaceSearch() {
+function openWorkspaceSearch(inNewTab = false) {
+	searchOpensWorkspaceTab = inNewTab;
 	if (workspaceSearch.open) {
 		workspaceQuery.focus();
 		workspaceQuery.select();
@@ -239,7 +241,9 @@ async function openWorkspaceSearchResult(index) {
 	const result = searchResults[index];
 	if (!result) return;
 	const { entry } = result;
+	const inNewTab = searchOpensWorkspaceTab;
 	workspaceSearch.close();
+	if (inNewTab && !(await startWorkspaceTabFromSearch())) return;
 	if (entry.kind === 'table') {
 		if (await openLocalTable(entry.tableId)) rememberSearchTarget('table', entry.id);
 		return;
@@ -260,10 +264,8 @@ async function openWorkspaceSearchResult(index) {
 }
 let searchRequest = 0;
 let searchTimer;
-let searchPending = false;
 
 function setSearchPending(pending) {
-	searchPending = pending;
 	workspaceResults.setAttribute('aria-busy', String(pending));
 	const placeholder = document.querySelector('#workspace-search-loading');
 	placeholder.hidden = !pending || workspaceResults.children.length > 0;
@@ -311,12 +313,14 @@ function searchWorkspace() {
 		renderWorkspaceSearch();
 		return;
 	}
-	// Keep the current list until the latest search can replace it in one pass.
+	// Narrow the prior results immediately while the replica searches the workspace.
+	renderWorkspaceSearch();
 	setSearchPending(true);
 	searchTimer = setTimeout(() => void finishWorkspaceSearch(token, text), 100);
 }
 workspaceQuery.addEventListener('input', searchWorkspace);
 workspaceSearch.addEventListener('close', () => {
+	searchOpensWorkspaceTab = false;
 	searchRequest++;
 	clearTimeout(searchTimer);
 	setSearchPending(false);
@@ -328,7 +332,7 @@ workspaceQuery.addEventListener('keydown', (event) => {
 		selectWorkspaceResult(activeSearchResult + (event.key === 'ArrowDown' ? 1 : -1));
 	} else if (event.key === 'Enter') {
 		event.preventDefault();
-		if (!searchPending) openWorkspaceSearchResult(activeSearchResult);
+		if (searchResults[activeSearchResult]) openWorkspaceSearchResult(activeSearchResult);
 	}
 });
 workspaceResults.addEventListener('click', (event) => {

@@ -24,8 +24,9 @@ The project title is Iris and the slug is `iris`.
   query preview omit those filters while the property is deprecated.
   The `button:copy-id` view layout entry is a Copy ID button column that uses the browser clipboard.
   Workspace tabs share one replica and keep separate navigation history in the
-  current window. A new tab starts from the current table and opens workspace
-  search. Browser key-value storage is read only to import legacy preferences.
+  current window. New tabs open through workspace search, and canceling the
+  picker leaves the tab strip unchanged. The browser stores the ordered tab
+  destinations per hub. Other browser key-value preferences are legacy imports.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.

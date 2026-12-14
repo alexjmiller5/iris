@@ -7,14 +7,15 @@ const source = process.argv[2];
 if (!source || new URL(origin).hostname !== '127.0.0.1')
 	throw new Error('Provide a Soma checkout and use the disposable loopback workspace.');
 const hub = await enrollmentHub(source, origin);
-logDDL(hub.db, `CREATE TABLE projects_fixture (
-	id TEXT PRIMARY KEY NOT NULL, title TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT, hub_at TEXT
-)`);
-hub.db.db.exec(`
-	INSERT INTO catalog_tables(id,kind,display) VALUES ('projects_fixture','table','title');
-	INSERT INTO catalog_properties(id,tbl,col,type) VALUES
-		('projects_fixture.title','projects_fixture','title','text');
-`);
+for (const table of ['projects_fixture', 'notes_fixture']) {
+	logDDL(hub.db, `CREATE TABLE ${table} (
+		id TEXT PRIMARY KEY NOT NULL, title TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT, hub_at TEXT
+	)`);
+	hub.db.db.exec(`
+		INSERT INTO catalog_tables(id,kind,display) VALUES ('${table}','table','title');
+		INSERT INTO catalog_properties(id,tbl,col,type) VALUES ('${table}.title','${table}','title','text');
+	`);
+}
 
 const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
 try {
@@ -29,7 +30,6 @@ try {
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
 	const sidebar = page.getByRole('complementary', { name: 'Workspace' });
 	const widgets = sidebar.getByRole('button', { name: 'Widgets', exact: true });
-	const projects = sidebar.getByRole('button', { name: 'Projects fixture', exact: true });
 	await widgets.click({ timeout: 45_000 });
 	const tabs = page.getByRole('tablist', { name: 'Workspace tabs' });
 	const heading = page.locator('#heading h1');
@@ -37,11 +37,30 @@ try {
 
 	await expect(active(), 'opening the table names the initial tab').toHaveText('Widgets');
 	await page.keyboard.press('Meta+t');
-	await expect(tabs.getByRole('tab')).toHaveCount(2);
 	await expect(page.locator('#workspace-search')).toBeVisible();
 	await page.keyboard.press('Escape');
-	await projects.click();
-	await expect(active(), 'the second tab follows table navigation').toHaveText('Projects fixture');
+	await expect(tabs.getByRole('tab')).toHaveCount(1);
+	await expect(active()).toHaveText('Widgets');
+	await page.keyboard.press('Meta+t');
+	const instantResults = await page.locator('#global-query').evaluate((input: HTMLInputElement) => {
+		input.value = 'Projects fixture';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		return document.querySelector('#workspace-results')?.textContent;
+	});
+	expect(instantResults).toContain('Projects fixture');
+	await page.keyboard.press('Enter');
+	await expect(tabs.getByRole('tab')).toHaveCount(2);
+	await expect(active()).toHaveText('Projects fixture');
+	const instantTab = await page.evaluate(() => {
+		window.dispatchEvent(new KeyboardEvent('keydown', {
+			key: '1', code: 'Digit1', metaKey: true, cancelable: true
+		}));
+		return document.querySelector('#workspace-tabs [aria-selected="true"]')?.textContent;
+	});
+	expect(instantTab).toBe('Widgets');
+	await expect(heading).toHaveText('Widgets');
+	await page.keyboard.press('Meta+2');
+	await expect(heading).toHaveText('Projects fixture');
 
 	await page.keyboard.press('Meta+Shift+BracketRight');
 	await expect(active(), 'cycling right wraps to the first tab').toHaveText('Widgets');
@@ -73,7 +92,38 @@ try {
 	await page.getByRole('button', { name: 'Reopen closed tab', exact: true }).click();
 	await expect(heading).toHaveText('Projects fixture');
 
-	console.log('Workspace tabs keep independent destinations and restore the closed tab with its history.');
+	const projectTab = tabs.getByRole('tab', { name: 'Projects fixture' });
+	const widgetTab = tabs.getByRole('tab', { name: 'Widgets' });
+	await projectTab.dragTo(widgetTab, { targetPosition: { x: 2, y: 10 } });
+	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Widgets']);
+	await page.keyboard.press('Meta+2');
+	await expect(heading).toHaveText('Widgets');
+	await page.reload();
+	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Widgets']);
+	await expect(active()).toHaveText('Widgets');
+	await page.keyboard.press('Meta+1');
+	await expect(heading).toHaveText('Projects fixture');
+
+	await page.keyboard.press('Meta+t');
+	await page.locator('#global-query').fill('Notes fixture');
+	await expect(page.getByRole('option', { name: /Notes fixture/ })).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
+	await projectTab.click();
+	await tabs.getByRole('tab', { name: 'Notes fixture', exact: true }).click({ modifiers: ['Shift'] });
+	await expect(tabs.locator('[data-in-range="true"]')).toHaveCount(2);
+	await tabs.getByRole('tab', { name: 'Notes fixture', exact: true }).dragTo(widgetTab, {
+		targetPosition: { x: (await widgetTab.boundingBox())!.width - 3, y: 10 }
+	});
+	await expect(tabs.getByRole('tab')).toHaveText(['Widgets', 'Projects fixture', 'Notes fixture']);
+	await page.keyboard.press('Alt+ArrowLeft');
+	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
+
+	await page.goto(origin + '/workspace');
+	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
+	await expect(active()).toHaveText('Notes fixture');
+
+	console.log('Workspace tabs respond immediately and support history, cancellation, range moves, and local restoration.');
 } finally {
 	await browser.close();
 	hub.server.stop(true);

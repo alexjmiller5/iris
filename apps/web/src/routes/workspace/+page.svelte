@@ -232,6 +232,7 @@
 	onMount(() => {
 		let disposed = false;
 		let navigationReady = false;
+		let tableSnapshotRevision = 0;
 		const surface = window as WorkspaceWindow;
 		const elements: HTMLScriptElement[] = [];
 		let worker: WorkspaceDatabase;
@@ -253,6 +254,7 @@
 			if (event.data === 'signed-out') disconnect();
 		};
 		function changed() {
+			tableSnapshotRevision++;
 			scheduleRefresh();
 			void updateSyncSnapshot(worker);
 		}
@@ -320,6 +322,8 @@
 				downloadResource: workspace.downloadResource.bind(workspace),
 				connect,
 				retrySync: () => replicaSync?.retry(),
+				tabStorageScope: () => boundEndpoint,
+				tableSnapshotRevision: () => tableSnapshotRevision,
 				syncIndicator: () =>
 					workspaceSyncIndicator({
 						connected: Boolean(connection),

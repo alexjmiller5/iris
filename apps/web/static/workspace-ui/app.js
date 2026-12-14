@@ -1446,7 +1446,11 @@ async function undoSavedWorkspaceChange() {
 function showGridActionResult(button, bounds, message, tone) {
 	if (button?.isConnected) {
 		const color = tone === 'success' ? 'var(--grid-action-success)' : 'var(--grid-action-error)';
-		animateSurface(button, [{ backgroundColor: color }, { backgroundColor: getComputedStyle(button).backgroundColor }], 360);
+		animateSurface(
+			button,
+			[{ backgroundColor: color }, { backgroundColor: getComputedStyle(button).backgroundColor }],
+			360
+		);
 	}
 	showCellNotice(
 		button?.isConnected ? button : { getBoundingClientRect: () => bounds },
@@ -1944,7 +1948,7 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'switch-workspace-tab': {
 			const tab = workspaceTabs.find((item) => item.id === button.dataset.workspaceTab);
-			if (tab) void activateWorkspaceTab(tab, tab.index, true);
+			if (tab) selectWorkspaceTab(tab, event.shiftKey);
 			break;
 		}
 		case 'close-workspace-tab':

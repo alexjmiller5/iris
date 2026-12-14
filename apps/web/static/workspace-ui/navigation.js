@@ -13,6 +13,47 @@ const workspaceTabs = [];
 const closedWorkspaceTabs = [];
 let activeWorkspaceTab;
 let switchingWorkspaceTab = false;
+let pendingWorkspaceTab;
+let queuedWorkspaceTab;
+let workspaceTabAnchor;
+let workspaceTabRange = new Set();
+let workspaceTabDrag;
+
+function workspaceTabsKey() {
+	return backend?.tabStorageScope?.()
+		? 'iris.workspace.tabs.v1:' + backend.tabStorageScope()
+		: null;
+}
+
+function saveWorkspaceTabs() {
+	const key = workspaceTabsKey();
+	if (!key) return;
+	const destinations = workspaceTabs.flatMap((tab) => {
+		const { table, view } = tab.entries[tab.index];
+		return table ? [{ table, view, active: tab === activeWorkspaceTab }] : [];
+	});
+	try {
+		if (destinations.length) localStorage.setItem(key, JSON.stringify(destinations));
+	} catch {}
+}
+
+function readWorkspaceTabs() {
+	const key = workspaceTabsKey();
+	if (!key) return [];
+	try {
+		const saved = JSON.parse(localStorage.getItem(key));
+		return Array.isArray(saved)
+			? saved.filter(
+					(entry) =>
+						entry &&
+						tableEntries.some(({ id }) => id === entry.table) &&
+						(entry.view == null || typeof entry.view === 'string')
+				)
+			: [];
+	} catch {
+		return [];
+	}
+}
 
 function makeWorkspaceTab(location) {
 	return { id: crypto.randomUUID(), entries: [location], index: 0, scroll: null };
@@ -28,15 +69,20 @@ function tabTitle(tab) {
 }
 
 function renderWorkspaceTabs(focus = false) {
+	if (workspaceTabDrag) return;
 	const list = $('#workspace-tabs');
 	list.innerHTML = workspaceTabs
 		.map((tab) => {
 			const label = tabTitle(tab);
-			const selected = tab === activeWorkspaceTab;
+			const selected = tab === (pendingWorkspaceTab ?? activeWorkspaceTab);
 			const attrs = 'data-workspace-tab="' + tab.id + '"';
 			return (
-				'<div class="workspace-tab" data-selected="' +
+				'<div class="workspace-tab" data-tab-item="' +
+				tab.id +
+				'" data-selected="' +
 				selected +
+				'" data-in-range="' +
+				workspaceTabRange.has(tab) +
 				'">' +
 				action(
 					'switch-workspace-tab',
@@ -44,7 +90,7 @@ function renderWorkspaceTabs(focus = false) {
 					esc(label),
 					'workspace-tab-label',
 					attrs +
-						' role="tab" aria-controls="workspace" aria-selected="' +
+						' draggable="true" role="tab" aria-controls="workspace" aria-selected="' +
 						selected +
 						'" tabindex="' +
 						(selected ? '0' : '-1') +
@@ -62,8 +108,117 @@ function renderWorkspaceTabs(focus = false) {
 		})
 		.join('');
 	const selected = list.querySelector('[aria-selected="true"]');
-	selected?.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	if (selected) {
+		const box = list.getBoundingClientRect();
+		const item = selected.parentElement.getBoundingClientRect();
+		if (item.left < box.left) list.scrollLeft += item.left - box.left;
+		if (item.right > box.right) list.scrollLeft += item.right - box.right;
+	}
 	if (focus) selected?.focus({ preventScroll: true });
+}
+
+function selectWorkspaceTab(tab, extend) {
+	const end = workspaceTabs.indexOf(tab);
+	const anchor = workspaceTabs.indexOf(workspaceTabAnchor);
+	if (extend && anchor >= 0) {
+		workspaceTabRange = new Set(
+			workspaceTabs.slice(Math.min(anchor, end), Math.max(anchor, end) + 1)
+		);
+		announce(workspaceTabRange.size + ' tabs selected.');
+	} else {
+		workspaceTabAnchor = tab;
+		workspaceTabRange.clear();
+	}
+	renderWorkspaceTabs(true);
+	void activateWorkspaceTab(tab, tab.index, true);
+}
+
+function workspaceTabGroup(tab) {
+	return workspaceTabRange.has(tab)
+		? workspaceTabs.filter((item) => workspaceTabRange.has(item))
+		: [tab];
+}
+
+function reorderWorkspaceTabs(group, boundary) {
+	const before = workspaceTabs.slice(0, boundary).filter((tab) => !group.includes(tab));
+	const remaining = workspaceTabs.filter((tab) => !group.includes(tab));
+	remaining.splice(before.length, 0, ...group);
+	if (remaining.every((tab, index) => tab === workspaceTabs[index])) return;
+	workspaceTabs.splice(0, workspaceTabs.length, ...remaining);
+	saveWorkspaceTabs();
+	renderWorkspaceTabs(true);
+	announce(
+		'Moved ' +
+			(group.length === 1 ? tabTitle(group[0]) : group.length + ' tabs') +
+			' to position ' +
+			(before.length + 1) +
+			'.'
+	);
+}
+
+function moveWorkspaceTab(tab, direction) {
+	const group = workspaceTabGroup(tab);
+	const first = workspaceTabs.indexOf(group[0]);
+	const last = workspaceTabs.indexOf(group.at(-1));
+	reorderWorkspaceTabs(group, direction < 0 ? Math.max(0, first - 1) : last + 2);
+}
+
+function installWorkspaceTabDrag() {
+	const list = $('#workspace-tabs');
+	const marker = () => list.querySelector('[data-drop-side]');
+	function clearMarker() {
+		marker()?.removeAttribute('data-drop-side');
+	}
+	list.addEventListener('dragstart', (event) => {
+		const tab = workspaceTabs.find(({ id }) => id === event.target.dataset.workspaceTab);
+		if (!tab || !event.dataTransfer) return;
+		const group = workspaceTabGroup(tab);
+		workspaceTabDrag = { group, boundary: null };
+		event.dataTransfer.effectAllowed = 'move';
+		event.dataTransfer.setData('application/x-iris-workspace-tab', 'move');
+		if (group.length > 1) {
+			const ghost = document.createElement('span');
+			ghost.className = 'workspace-tab-drag-label';
+			ghost.textContent = group.length + ' tabs';
+			document.body.append(ghost);
+			workspaceTabDrag.ghost = ghost;
+			event.dataTransfer.setDragImage(ghost, 20, 14);
+		}
+	});
+	list.addEventListener('dragover', (event) => {
+		if (!workspaceTabDrag) return;
+		const target = event.target.closest('[data-tab-item]');
+		if (!target) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = 'move';
+		const bounds = target.getBoundingClientRect();
+		const after = event.clientX >= bounds.left + bounds.width / 2;
+		clearMarker();
+		target.dataset.dropSide = after ? 'after' : 'before';
+		workspaceTabDrag.boundary =
+			workspaceTabs.findIndex(({ id }) => id === target.dataset.tabItem) + Number(after);
+	});
+	list.addEventListener('dragleave', (event) => {
+		if (!workspaceTabDrag || list.contains(event.relatedTarget)) return;
+		clearMarker();
+		workspaceTabDrag.boundary = null;
+	});
+	list.addEventListener('drop', (event) => {
+		if (workspaceTabDrag?.boundary == null) return;
+		event.preventDefault();
+		const { group, boundary, ghost } = workspaceTabDrag;
+		workspaceTabDrag = null;
+		ghost?.remove();
+		clearMarker();
+		reorderWorkspaceTabs(group, boundary);
+	});
+	document.addEventListener('dragend', () => {
+		if (!workspaceTabDrag) return;
+		workspaceTabDrag.ghost?.remove();
+		workspaceTabDrag = null;
+		clearMarker();
+		renderWorkspaceTabs();
+	});
 }
 
 function writeWorkspaceHistory(location, replace) {
@@ -97,11 +252,17 @@ function recordNavigation(replace = false) {
 		}
 	}
 	writeWorkspaceHistory(location, replace);
+	saveWorkspaceTabs();
 	renderWorkspaceTabs();
 }
 
 function tabNavigationAvailable() {
-	if (!activeWorkspaceTab || switchingWorkspaceTab || restoringNavigation || loadingTable)
+	if (
+		!activeWorkspaceTab ||
+		switchingWorkspaceTab ||
+		restoringNavigation ||
+		(loadingTable && !refreshingWorkspaceTable)
+	)
 		return false;
 	if (
 		inlineEdit ||
@@ -118,15 +279,21 @@ function tabNavigationAvailable() {
 }
 
 async function activateWorkspaceTab(tab, index = tab.index, focus = false) {
+	if (switchingWorkspaceTab) {
+		queuedWorkspaceTab = { tab, index, focus };
+		return false;
+	}
 	if (!tabNavigationAvailable()) return false;
 	if (tab === activeWorkspaceTab && index === tab.index) return true;
 	switchingWorkspaceTab = true;
+	pendingWorkspaceTab = tab;
+	renderWorkspaceTabs(focus);
 	const main = $('#iris-workspace-main');
 	const sameTab = tab === activeWorkspaceTab;
 	activeWorkspaceTab.scroll = { top: main.scrollTop, left: $('#database').scrollLeft };
 	try {
 		const target = tab.entries[index];
-		if (!(await restoreNavigation(sameTab ? target : { ...target, sidebar: undefined })))
+		if (!(await restoreNavigation(sameTab ? target : { ...target, sidebar: undefined }, true)))
 			return false;
 		activeWorkspaceTab = tab;
 		tab.index = index;
@@ -137,20 +304,36 @@ async function activateWorkspaceTab(tab, index = tab.index, focus = false) {
 		const location = workspaceLocation();
 		tab.entries[index] = location;
 		if (location.table) writeWorkspaceHistory(location, true);
-		renderWorkspaceTabs(focus);
+		saveWorkspaceTabs();
 		return true;
 	} finally {
+		pendingWorkspaceTab = null;
 		switchingWorkspaceTab = false;
+		const queued = queuedWorkspaceTab;
+		queuedWorkspaceTab = null;
+		renderWorkspaceTabs(focus);
+		if (queued && workspaceTabs.includes(queued.tab))
+			void activateWorkspaceTab(queued.tab, queued.index, queued.focus);
 	}
 }
 
-async function newWorkspaceTab() {
-	if (!tabNavigationAvailable()) return;
+function newWorkspaceTab() {
+	if (tabNavigationAvailable()) openWorkspaceSearch(true);
+}
+
+async function startWorkspaceTabFromSearch() {
+	if (!tabNavigationAvailable()) return false;
 	const tab = makeWorkspaceTab({ ...workspaceLocation(), row: null });
 	const position = workspaceTabs.indexOf(activeWorkspaceTab) + 1;
 	workspaceTabs.splice(position, 0, tab);
-	if (await activateWorkspaceTab(tab)) openWorkspaceSearch();
-	else workspaceTabs.splice(position, 1);
+	if (await activateWorkspaceTab(tab)) {
+		workspaceTabAnchor = tab;
+		workspaceTabRange.clear();
+		return true;
+	}
+	workspaceTabs.splice(position, 1);
+	renderWorkspaceTabs();
+	return false;
 }
 
 async function closeWorkspaceTab(tab) {
@@ -166,6 +349,9 @@ async function closeWorkspaceTab(tab) {
 	}
 	workspaceTabs.splice(position, 1);
 	closedWorkspaceTabs.push({ tab, position });
+	workspaceTabRange.delete(tab);
+	if (workspaceTabAnchor === tab) workspaceTabAnchor = activeWorkspaceTab;
+	saveWorkspaceTabs();
 	renderWorkspaceTabs(tab !== activeWorkspaceTab);
 }
 
@@ -183,17 +369,18 @@ async function reopenWorkspaceTab() {
 
 function cycleWorkspaceTab(step, focus = false) {
 	if (workspaceTabs.length < 2) return;
+	const currentTab = queuedWorkspaceTab?.tab ?? pendingWorkspaceTab ?? activeWorkspaceTab;
 	const next =
-		(workspaceTabs.indexOf(activeWorkspaceTab) + step + workspaceTabs.length) %
-		workspaceTabs.length;
+		(workspaceTabs.indexOf(currentTab) + step + workspaceTabs.length) % workspaceTabs.length;
 	void activateWorkspaceTab(workspaceTabs[next], workspaceTabs[next].index, focus);
 }
 
 function moveWorkspaceHistory(step) {
 	if (!activeWorkspaceTab) return;
-	const next = activeWorkspaceTab.index + step;
-	if (next >= 0 && next < activeWorkspaceTab.entries.length)
-		void activateWorkspaceTab(activeWorkspaceTab, next);
+	const tab = pendingWorkspaceTab ?? activeWorkspaceTab;
+	const from = queuedWorkspaceTab?.tab === tab ? queuedWorkspaceTab.index : tab.index;
+	const next = from + step;
+	if (next >= 0 && next < tab.entries.length) void activateWorkspaceTab(tab, next);
 }
 
 let recordLoadSequence = 0;
@@ -209,7 +396,7 @@ async function loadWorkspaceRecord(table, id) {
 		if (request === recordLoadSequence) placeholder.hidden = true;
 	}
 }
-async function restoreNavigation(location) {
+async function restoreNavigation(location, reuseTable = false) {
 	restoringNavigation = true;
 	try {
 		closeMenu();
@@ -237,7 +424,8 @@ async function restoreNavigation(location) {
 		if (
 			needsTable &&
 			!(await openLocalTable(location.table ?? undefined, location.view ?? undefined, {
-				track: false
+				track: false,
+				reuseTable
 			}))
 		) {
 			return false;
@@ -277,11 +465,30 @@ window.irisWorkspaceReviewEdit = async (table, row, message) => {
 	}
 };
 async function installNavigation() {
+	installWorkspaceTabDrag();
 	const params = new URLSearchParams(window.location.search);
 	const initial = { table: params.get('table'), view: params.get('view'), row: params.get('row') };
 	await restoreNavigation(initial);
-	activeWorkspaceTab = makeWorkspaceTab(workspaceLocation());
-	workspaceTabs.push(activeWorkspaceTab);
+	const saved = readWorkspaceTabs();
+	if (saved.length) {
+		workspaceTabs.push(...saved.map(makeWorkspaceTab));
+		const savedActive = saved.findIndex((entry) => entry.active);
+		if (!initial.table && savedActive >= 0) await restoreNavigation(saved[savedActive]);
+		const route = workspaceLocation();
+		const match = saved.findIndex(
+			(entry) => entry.table === route.table && entry.view === route.view
+		);
+		const position =
+			saved[savedActive]?.table === route.table && saved[savedActive]?.view === route.view
+				? savedActive
+				: match;
+		activeWorkspaceTab = workspaceTabs[position];
+		if (activeWorkspaceTab) activeWorkspaceTab.entries[0] = route;
+	}
+	if (!activeWorkspaceTab) {
+		activeWorkspaceTab = makeWorkspaceTab(workspaceLocation());
+		workspaceTabs.push(activeWorkspaceTab);
+	}
 	if (activeTableId) writeWorkspaceHistory(workspaceLocation(), true);
 	renderWorkspaceTabs();
 

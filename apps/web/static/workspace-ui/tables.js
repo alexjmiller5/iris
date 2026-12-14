@@ -335,10 +335,22 @@ function installTable(payload, refreshing) {
 	);
 }
 
+const workspaceTableSnapshots = new Map();
+let refreshingWorkspaceTable = false;
+function workspaceTableKey(table, view) {
+	return JSON.stringify([table, view ?? null]);
+}
+
 async function openLocalTable(
 	id,
 	view,
-	{ refresh = false, track = true, append = false, allowQueryDialog = false } = {}
+	{
+		refresh = false,
+		track = true,
+		append = false,
+		allowQueryDialog = false,
+		reuseTable = false
+	} = {}
 ) {
 	if (!backend) {
 		showWorkspaceStatus('Workspace connection is unavailable.');
@@ -352,9 +364,23 @@ async function openLocalTable(
 		return false;
 	}
 	if (append && loadingTable) return false;
+	const revision = backend.tableSnapshotRevision?.();
+	const scope = workspaceTabsKey();
+	const cached = reuseTable && scope && workspaceTableSnapshots.get(workspaceTableKey(id, view));
 	const request = ++loadSequence;
-	loadingTable = true;
 	const db = $('#database');
+	if (cached && revision !== undefined && cached.revision === revision && cached.scope === scope) {
+		if (peekId !== null) closePeek(false);
+		installTable(structuredClone(cached.payload), false);
+		$('#iris-workspace-main').scrollTop = 0;
+		loadingTable = refreshingWorkspaceTable = false;
+		$('#workspace-loading').hidden = true;
+		db.hidden = false;
+		db.setAttribute('aria-busy', 'false');
+		return true;
+	}
+	loadingTable = true;
+	refreshingWorkspaceTable = refresh;
 	const placeholder = $('#workspace-loading');
 	const continuation = append ? db.querySelector('.table-continuation') : null;
 	db.setAttribute('aria-busy', 'true');
@@ -401,6 +427,18 @@ async function openLocalTable(
 			installTable(payload, refresh);
 			if (!refresh) scroller.scrollTop = 0;
 			if (track) recordNavigation(refresh || !history.state?.irisWorkspace);
+			if (
+				scope &&
+				activeTableId &&
+				revision !== undefined &&
+				revision === backend.tableSnapshotRevision?.()
+			) {
+				const key = workspaceTableKey(activeTableId, currentView()?.id);
+				workspaceTableSnapshots.delete(key);
+				workspaceTableSnapshots.set(key, { revision, scope, payload: structuredClone(payload) });
+				if (workspaceTableSnapshots.size > 6)
+					workspaceTableSnapshots.delete(workspaceTableSnapshots.keys().next().value);
+			}
 		}
 		if (append || refresh) scroller.scrollTop = scrollTop;
 		return true;
@@ -411,7 +449,7 @@ async function openLocalTable(
 		return false;
 	} finally {
 		if (request === loadSequence) {
-			loadingTable = false;
+			loadingTable = refreshingWorkspaceTable = false;
 			db.setAttribute('aria-busy', 'false');
 			placeholder.hidden = true;
 			db.hidden = false;

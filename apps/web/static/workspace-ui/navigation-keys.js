@@ -14,10 +14,19 @@ window.addEventListener(
 				run = () =>
 					event.shiftKey ? cycleWorkspaceTab(direction) : moveWorkspaceHistory(direction);
 			else if (key === 't') run = event.shiftKey ? reopenWorkspaceTab : newWorkspaceTab;
-			else if (key === 'w' && !event.shiftKey) run = () => closeWorkspaceTab(activeWorkspaceTab);
+			else if (!event.shiftKey && /^[1-9]$/.test(key)) {
+				const tab = workspaceTabs[Number(key) - 1];
+				if (tab) run = () => selectWorkspaceTab(tab, false);
+			} else if (key === 'w' && !event.shiftKey) run = () => closeWorkspaceTab(activeWorkspaceTab);
 		} else if (event.target.closest?.('#workspace-tabs [role="tab"]')) {
-			if (event.key === 'ArrowRight' || event.key === 'ArrowLeft')
-				run = () => cycleWorkspaceTab(event.key === 'ArrowRight' ? 1 : -1, true);
+			if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+				const direction = event.key === 'ArrowRight' ? 1 : -1;
+				const tab = workspaceTabs.find(({ id }) => id === event.target.dataset.workspaceTab);
+				run =
+					event.altKey && tab
+						? () => moveWorkspaceTab(tab, direction)
+						: () => cycleWorkspaceTab(direction, true);
+			}
 		}
 		if (!run) return;
 		event.preventDefault();
