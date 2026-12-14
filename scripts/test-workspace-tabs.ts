@@ -36,6 +36,8 @@ try {
 	const active = () => tabs.getByRole('tab', { selected: true });
 
 	await expect(active(), 'opening the table names the initial tab').toHaveText('Widgets');
+	await expect(page.locator('#top [data-action="home"]')).toHaveCount(0);
+	await expect(page.locator('#top .left')).toBeHidden();
 	await page.keyboard.press('Meta+t');
 	await expect(page.locator('#workspace-search')).toBeVisible();
 	await page.keyboard.press('Escape');
@@ -122,6 +124,9 @@ try {
 	await page.goto(origin + '/workspace');
 	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
 	await expect(active()).toHaveText('Notes fixture');
+	await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
+	await page.getByRole('button', { name: 'Expand sidebar' }).click();
+	await expect(sidebar.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
 
 	console.log('Workspace tabs respond immediately and support history, cancellation, range moves, and local restoration.');
 } finally {

@@ -247,15 +247,14 @@ window.irisWorkspaceConnectionChanged = () => {
 	if (next) [panelAction.dataset.action, panelAction.textContent] = next;
 };
 function renderTop() {
-	$('#top .left').innerHTML =
-		action(
-			'expand-sidebar',
-			'Expand sidebar',
-			icon('expandSidebar'),
-			'tool',
-			'aria-controls="sidebar" aria-expanded="false" aria-keyshortcuts="Meta+\\ Control+\\ Meta+Shift+\\ Control+Shift+\\"' +
-				(sidebarIsOpen() ? ' hidden' : '')
-		) + action('home', '', icon('table') + ' ' + esc(title), 'crumb');
+	$('#top .left').innerHTML = action(
+		'expand-sidebar',
+		'Expand sidebar',
+		icon('expandSidebar'),
+		'tool',
+		'aria-controls="sidebar" aria-expanded="false" aria-keyshortcuts="Meta+\\ Control+\\ Meta+Shift+\\ Control+Shift+\\"' +
+			(sidebarIsOpen() ? ' hidden' : '')
+	);
 	$('#top .top-actions').innerHTML =
 		(activeTableId
 			? action(

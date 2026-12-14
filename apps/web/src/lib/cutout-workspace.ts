@@ -218,10 +218,17 @@ export class CutoutWorkspace {
 			};
 		}
 		const id = String(table.id);
-		const [permissions, viewList, defaultView, viewPermissions] = await Promise.all([
+		const hasPreferences =
+			catalog.tables.some((entry) => entry.id === preferenceTable) &&
+			preferenceFields.every((field) =>
+				catalog.properties.some(
+					(property) => property.tbl === preferenceTable && property.col === field
+				)
+			);
+		const [permissions, viewList, preferences, viewPermissions] = await Promise.all([
 			this.database.request('writeability', { table: id }),
 			this.database.request('listViews', { table: id }),
-			this.database.request('getViewDefault', { table: id }),
+			hasPreferences ? this.loadPreferences(id) : null,
 			this.database.request('writeability', { table: 'views' })
 		]);
 		const display = typeof table.display === 'string' ? table.display : undefined;
@@ -233,9 +240,13 @@ export class CutoutWorkspace {
 		const usable = viewList.views.filter(
 			(view) => view.view && view.definition && !view.unavailable
 		);
+		const order = preferences?.['iris.workspace.view-order.' + id];
+		const firstOrderedView = Array.isArray(order)
+			? order.map((viewId) => usable.find((item) => item.id === viewId)).find(Boolean)
+			: undefined;
 		const view =
 			usable.find((item) => item.id === viewName || item.name === viewName) ??
-			usable.find((item) => item.id === defaultView.viewId) ??
+			firstOrderedView ??
 			usable[0];
 		const hasViewIcons = catalog.tables.some((entry) => entry.id === 'view_icons');
 		const icons =
@@ -355,15 +366,7 @@ export class CutoutWorkspace {
 			views,
 			activeView: view?.name ?? views[0].name,
 			hasViewIcons,
-			preferences:
-				catalog.tables.some((entry) => entry.id === preferenceTable) &&
-				preferenceFields.every((field) =>
-					catalog.properties.some(
-						(property) => property.tbl === preferenceTable && property.col === field
-					)
-				)
-					? await this.loadPreferences(id)
-					: null,
+			preferences,
 			readOnly: !permissions.writable,
 			viewCreationError:
 				viewList.unavailable ??

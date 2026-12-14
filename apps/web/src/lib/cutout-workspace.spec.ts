@@ -6,7 +6,12 @@ import type { WorkspaceDatabase } from './database';
 const revision = '2026-02-01T12:00:00.000Z';
 const viewRevision = '2026-02-01T10:00:00.000Z';
 
-function fixture(relative = false, writable = true, writtenRevision = revision) {
+function fixture(
+	relative = false,
+	writable = true,
+	writtenRevision = revision,
+	viewOrder?: string[]
+) {
 	const groups = relative
 		? [{ match: 'all', filters: [{ column: 'due', op: 'eq', relative: 'today' }] }]
 		: undefined;
@@ -17,12 +22,22 @@ function fixture(relative = false, writable = true, writtenRevision = revision) 
 			case 'snapshot':
 				return {
 					catalog: {
-						tables: [{ id: 'widgets', label: 'Widgets', display: 'title' }],
+						tables: [
+							{ id: 'widgets', label: 'Widgets', display: 'title' },
+							...(viewOrder ? [{ id: 'iris_preferences' }] : [])
+						],
 						properties: [
 							{ tbl: 'widgets', col: 'title', type: 'text', label: 'Title' },
 							{ tbl: 'widgets', col: 'name', type: 'text', label: 'Other name' },
 							{ tbl: 'widgets', col: 'computed', type: 'text', derived_by: 'sql' },
-							{ tbl: 'widgets', col: 'due', type: 'date' }
+							{ tbl: 'widgets', col: 'due', type: 'date' },
+							...(viewOrder
+								? ['key', 'scope', 'value'].map((col) => ({
+										tbl: 'iris_preferences',
+										col,
+										type: 'text'
+									}))
+								: [])
 						]
 					},
 					status: { skippedTables: [] }
@@ -50,12 +65,24 @@ function fixture(relative = false, writable = true, writtenRevision = revision) 
 								],
 								...(relative ? { groups, timeZone: 'America/New_York', dayStartMinutes: 240 } : {})
 							}
-						}
+						},
+						...(viewOrder
+							? [
+									{
+										id: 'alternate',
+										name: 'Undated',
+										view: { table: 'widgets', filters: [{ column: 'due', op: 'empty' }] },
+										definition: { version: 2 }
+									}
+								]
+							: [])
 					]
 				};
 			case 'getViewDefault':
 				return { viewId: 'saved' };
 			case 'rows':
+				if ((args as { view: View }).view.table === 'iris_preferences')
+					return [{ key: 'iris.workspace.view-order.widgets', value: JSON.stringify(viewOrder) }];
 				if (relative)
 					compileView((args as { view: View }).view, [
 						{ tbl: 'widgets', col: 'title', type: 'text' },
@@ -79,6 +106,17 @@ function fixture(relative = false, writable = true, writtenRevision = revision) 
 }
 
 describe('replacement workspace database adapter', () => {
+	it('queries the first ordered view on table entry and preserves an explicit view', async () => {
+		const { calls, workspace } = fixture(false, true, revision, ['removed', 'alternate', 'saved']);
+		expect((await workspace.load('widgets')).activeView).toBe('Undated');
+		expect(calls.filter(([method]) => method === 'rows').at(-1)?.[1]).toMatchObject({
+			view: { table: 'widgets', filters: [{ column: 'due', op: 'empty' }] }
+		});
+		expect((await workspace.load('widgets', 'saved')).activeView).toBe('Ready');
+		expect(calls.filter(([method]) => method === 'rows').at(-1)?.[1]).toMatchObject({
+			view: { table: 'widgets', filters: [{ column: 'title', op: 'not_empty' }] }
+		});
+	});
 	it('reads the actual saved view and maps the display and colliding properties independently', async () => {
 		const { calls, workspace } = fixture();
 		const loaded = await workspace.load('widgets', 'saved');

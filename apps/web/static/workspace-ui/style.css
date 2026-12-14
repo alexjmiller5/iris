@@ -136,11 +136,8 @@ svg {
 	padding: 4px 6px;
 	white-space: nowrap;
 }
-#top .crumb {
-	display: flex;
-	gap: 6px;
-	align-items: center;
-	font-weight: 500;
+.iris-workspace:not(.sidebar-closed) #top .left {
+	display: none;
 }
 #top [data-action='favorite'] {
 	color: light-dark(#a77713, #eac46e);
@@ -3475,9 +3472,6 @@ button,
 	flex: none;
 }
 @media (max-width: 600px) {
-	#top .crumb {
-		display: none;
-	}
 	#top {
 		gap: 5px;
 	}

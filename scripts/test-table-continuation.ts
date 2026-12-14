@@ -235,7 +235,8 @@ try {
 	await expect(addView).toBeEnabled();
 	await expect(page.locator('#top .left')).not.toContainText('Private');
 	await expect(page.locator('#top .left .slash')).toHaveCount(0);
-	await expect(page.locator('#top [data-action="home"]')).toContainText('Widgets');
+	await expect(page.locator('#top [data-action="home"]')).toHaveCount(0);
+	await expect(page.getByRole('tablist', { name: 'Workspace tabs' }).getByRole('tab', { name: 'Widgets' })).toBeVisible();
 
 	const creator = page.getByRole('dialog', { name: 'New view', exact: true });
 	async function openCreator(name: string) {
