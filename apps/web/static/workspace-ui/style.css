@@ -3372,3 +3372,63 @@ button,
 	gap: 4px;
 	min-width: 0;
 }
+
+.workspace-tab-strip {
+	display: flex;
+	align-items: center;
+	flex: 1;
+	gap: 4px;
+	min-width: 0;
+}
+#workspace-tabs {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	gap: 3px;
+	padding-block: 2px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.workspace-tab {
+	display: flex;
+	align-items: center;
+	flex: 0 0 auto;
+	max-width: clamp(108px, 23vw, 200px);
+	border: 1px solid transparent;
+	border-radius: 7px;
+	color: var(--muted);
+}
+.workspace-tab[data-selected='true'] {
+	border-color: var(--line);
+	background: var(--hover);
+	color: var(--text);
+}
+#top .workspace-tab-label {
+	min-width: 0;
+	overflow: hidden;
+	padding-inline: 9px 3px;
+	text-overflow: ellipsis;
+}
+#top .workspace-tab-close {
+	display: grid;
+	flex: none;
+	place-items: center;
+	padding: 3px;
+	margin-right: 3px;
+	color: var(--muted);
+}
+.workspace-tab-close svg {
+	width: 13px;
+	height: 13px;
+}
+#top [data-action='new-workspace-tab'] {
+	flex: none;
+}
+@media (max-width: 600px) {
+	#top .crumb {
+		display: none;
+	}
+	#top {
+		gap: 5px;
+	}
+}

@@ -1835,6 +1835,13 @@ function menuFor(kind, button) {
 					: item('undo-saved', 'Undo last saved change');
 		case 'page-menu':
 			return (
+				(activeWorkspaceTab?.index > 0
+					? item('workspace-tab-back', 'Go back in tab', 'left')
+					: '') +
+				(activeWorkspaceTab?.index < activeWorkspaceTab?.entries.length - 1
+					? item('workspace-tab-forward', 'Go forward in tab', 'right')
+					: '') +
+				(closedWorkspaceTabs.length ? item('reopen-workspace-tab', 'Reopen closed tab') : '') +
 				item('undo-saved', 'Undo last saved change') +
 				(activeTableId && !favoriteState.unavailable
 					? item('favorite', favorite ? 'Remove from favorites' : 'Add to favorites', 'star')
@@ -1889,6 +1896,26 @@ document.addEventListener('click', (event) => {
 			closeMenu();
 	}
 	switch (type) {
+		case 'workspace-tab-back':
+			moveWorkspaceHistory(-1);
+			break;
+		case 'workspace-tab-forward':
+			moveWorkspaceHistory(1);
+			break;
+		case 'reopen-workspace-tab':
+			void reopenWorkspaceTab();
+			break;
+		case 'new-workspace-tab':
+			void newWorkspaceTab();
+			break;
+		case 'switch-workspace-tab': {
+			const tab = workspaceTabs.find((item) => item.id === button.dataset.workspaceTab);
+			if (tab) void activateWorkspaceTab(tab, tab.index, true);
+			break;
+		}
+		case 'close-workspace-tab':
+			void closeWorkspaceTab(workspaceTabs.find((item) => item.id === button.dataset.workspaceTab));
+			break;
 		case 'collapse-sidebar':
 			setSidebar(false);
 			break;
