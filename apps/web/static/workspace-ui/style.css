@@ -3074,6 +3074,7 @@ button,
 #workspace-sync-heading {
 	margin: 0 0 4px;
 	font-weight: 650;
+	outline: none;
 }
 #workspace-sync-detail {
 	margin: 0;

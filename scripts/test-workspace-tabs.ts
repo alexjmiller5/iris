@@ -21,8 +21,21 @@ const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME,
 try {
 	const page = await browser.newPage({ ignoreHTTPSErrors: true });
 	await page.goto(origin + '/workspace');
-	await page.locator('#workspace-sync').click();
-	await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' }).click();
+	const sync = page.locator('#workspace-sync');
+	const syncHeading = page.locator('#workspace-sync-heading');
+	const connect = page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' });
+	await sync.press('Enter');
+	await expect(syncHeading).toBeFocused();
+	await expect(syncHeading).toHaveCSS('outline-style', 'none');
+	await expect(connect).toBeVisible();
+	await page.keyboard.press('Tab');
+	await expect(connect).toBeFocused();
+	await expect(connect).toHaveCSS('outline-style', 'solid');
+	await page.keyboard.press('Escape');
+	await sync.click();
+	await expect(syncHeading).toBeFocused();
+	await expect(syncHeading).toHaveCSS('outline-style', 'none');
+	await connect.click();
 	await page.getByLabel('Hub address').fill(hub.server.url.origin);
 	await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
 	const approval = page.getByRole('link', { name: 'Open approval page' });
