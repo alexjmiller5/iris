@@ -44,6 +44,13 @@ try {
 	const sidebar = page.getByRole('complementary', { name: 'Workspace' });
 	const widgets = sidebar.getByRole('button', { name: 'Widgets', exact: true });
 	await widgets.click({ timeout: 45_000 });
+	const newPage = page.locator('#database table').getByRole('button', { name: 'New page' });
+	const footerCell = page.getByRole('cell', { name: 'New page', exact: true });
+	await footerCell.scrollIntoViewIfNeeded();
+	const footer = (await footerCell.boundingBox())!;
+	await page.mouse.move(footer.x + 20, footer.y + footer.height - 2);
+	await expect.poll(() => newPage.evaluate((button) => button.matches(':hover'))).toBe(true);
+
 	const tabs = page.getByRole('tablist', { name: 'Workspace tabs' });
 	const heading = page.locator('#heading h1');
 	const active = () => tabs.getByRole('tab', { selected: true });

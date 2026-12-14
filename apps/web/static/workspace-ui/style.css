@@ -581,6 +581,10 @@ td:has(.cell-input):not(:has(.expanding-cell-input)) {
 	text-align: left;
 	border-radius: 0;
 }
+td > .footer-new {
+	position: absolute;
+	inset: 0;
+}
 .empty {
 	padding: 15px 9px;
 	color: light-dark(#777570, #bcbab6);
