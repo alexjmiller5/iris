@@ -1758,6 +1758,10 @@ function toggleSearch(open) {
 	trigger.classList.toggle('on', Boolean(query));
 	if (open) input.focus({ preventScroll: true });
 }
+function closeFindBar() {
+	toggleSearch(false);
+	$('#toolbar [data-action=search]').focus({ preventScroll: true });
+}
 $('#iris-workspace-main').addEventListener('scroll', positionBulkBar, { passive: true });
 $('#database').addEventListener('scroll', positionBulkBar, { passive: true });
 window.addEventListener('resize', positionBulkBar);
@@ -2258,9 +2262,11 @@ $('#database').addEventListener('click', (event) => {
 document.addEventListener('input', (event) => {
 	const el = event.target;
 	if (el.id === 'query') {
+		const cleared = query && !el.value && !event.isComposing;
 		query = el.value;
 		clearSelection();
 		database();
+		if (cleared) closeFindBar();
 	}
 	if (el.classList.contains('record-title')) {
 		el.parentElement.dataset.title = el.value;
@@ -2399,10 +2405,8 @@ document.addEventListener('keydown', (event) => {
 			if (query) {
 				$('#query').value = query = '';
 				database();
-				return;
 			}
-			toggleSearch(false);
-			$('#toolbar [data-action=search]').focus({ preventScroll: true });
+			closeFindBar();
 		} else if (!$('#menu').hidden) {
 			const anchor = menuAnchor;
 			closeMenu();

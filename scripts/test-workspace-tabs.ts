@@ -144,6 +144,9 @@ try {
 	const firstRecord = page.locator('[data-record="fixture-record"]');
 	await expect(firstRecord).toBeVisible();
 	await findButton.click();
+	await expect(findInput).toHaveValue('');
+	await expect(findInput).toBeFocused();
+	await expect(findButton).toHaveAttribute('aria-expanded', 'true');
 	await findInput.fill('no matching record');
 	await expect(firstRecord).toHaveCount(0);
 	await heading.click();
@@ -151,12 +154,26 @@ try {
 	await expect(findInput).toBeInViewport();
 	await expect(findButton).toHaveAttribute('aria-expanded', 'true');
 	await expect(firstRecord).toHaveCount(0);
-	await findInput.click();
-	await findInput.press('Escape');
+	await page.keyboard.press('Escape');
+	await expect(findInput).toHaveValue('');
+	await expect(findButton).toHaveAttribute('aria-expanded', 'false');
+	await expect(firstRecord).toBeVisible();
+
+	await page.keyboard.press('Meta+f');
 	await expect(findInput).toHaveValue('');
 	await expect(findInput).toBeFocused();
+	await expect(findButton).toHaveAttribute('aria-expanded', 'true');
+	await findInput.fill('no matching record');
+	await findInput.press('Meta+a');
+	await findInput.press('Backspace');
+	await expect(findInput).toHaveValue('');
+	await expect(findButton).toHaveAttribute('aria-expanded', 'false');
 	await expect(firstRecord).toBeVisible();
+
+	await findButton.click();
+	await findInput.fill('no matching record');
 	await findInput.press('Escape');
+	await expect(findButton).toHaveAttribute('aria-expanded', 'false');
 	await expect(findButton).toBeFocused();
 	await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
 	await page.getByRole('button', { name: 'Expand sidebar' }).click();
