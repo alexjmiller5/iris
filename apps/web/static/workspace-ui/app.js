@@ -2388,11 +2388,15 @@ document.addEventListener('keydown', (event) => {
 	if (event.key === 'Escape') {
 		if (syncPanel.matches(':popover-open')) return;
 		if (searchOpen && peekId === null) {
+			if (event.isComposing) return;
 			event.preventDefault();
-			query = '';
-			$('#query').value = '';
+			if (event.repeat) return;
+			if (query) {
+				$('#query').value = query = '';
+				database();
+				return;
+			}
 			toggleSearch(false);
-			database();
 			$('#toolbar [data-action=search]').focus({ preventScroll: true });
 		} else if (!$('#menu').hidden) {
 			const anchor = menuAnchor;
