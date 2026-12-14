@@ -146,6 +146,12 @@ try {
 	await findButton.click();
 	await findInput.fill('no matching record');
 	await expect(firstRecord).toHaveCount(0);
+	await heading.click();
+	await expect(findInput).toHaveValue('no matching record');
+	await expect(findInput).toBeInViewport();
+	await expect(findButton).toHaveAttribute('aria-expanded', 'true');
+	await expect(firstRecord).toHaveCount(0);
+	await findInput.click();
 	await findInput.press('Escape');
 	await expect(findInput).toHaveValue('');
 	await expect(findInput).toBeFocused();

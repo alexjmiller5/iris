@@ -1747,6 +1747,7 @@ async function trashRows(targets) {
 	}
 }
 function toggleSearch(open) {
+	if (!open && query) return;
 	searchOpen = open;
 	const input = $('#query');
 	const trigger = $('#toolbar [data-action="search"]');
@@ -2387,7 +2388,11 @@ document.addEventListener('keydown', (event) => {
 	}
 	if (event.key === 'Escape') {
 		if (syncPanel.matches(':popover-open')) return;
-		if (searchOpen && peekId === null) {
+		if (
+			searchOpen &&
+			peekId === null &&
+			(el.id === 'query' || (!textEditing && $('#menu').hidden && !selectedRows.size))
+		) {
 			if (event.isComposing) return;
 			event.preventDefault();
 			if (event.repeat) return;
