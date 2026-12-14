@@ -1281,9 +1281,13 @@ function hideCellNotice() {
 	clearTimeout(cellNoticeTimer);
 	$('#cell-notice').hidden = true;
 }
-function showCellNotice(anchor, message, untilEdit = false) {
+function showCellNotice(anchor, message, untilEdit = false, tone = 'info') {
 	const notice = $('#cell-notice');
 	const content = $('#cell-notice-message');
+	notice.dataset.tone = tone;
+	notice.querySelector('[data-workspace-icon]').innerHTML = icon(
+		tone === 'success' ? 'check' : tone === 'error' ? 'close' : 'info'
+	);
 	if (content.textContent !== message) content.textContent = message;
 	notice.hidden = false;
 	const rect = anchor.getBoundingClientRect();
@@ -1439,6 +1443,36 @@ async function undoSavedWorkspaceChange() {
 	announce('Undid the last saved change.');
 }
 
+function showGridActionResult(button, bounds, message, tone) {
+	if (button?.isConnected) {
+		const color = tone === 'success' ? 'var(--grid-action-success)' : 'var(--grid-action-error)';
+		animateSurface(button, [{ backgroundColor: color }, { backgroundColor: getComputedStyle(button).backgroundColor }], 360);
+	}
+	showCellNotice(
+		button?.isConnected ? button : { getBoundingClientRect: () => bounds },
+		message,
+		false,
+		tone
+	);
+}
+
+async function copyGridRowId(button, row) {
+	if (!row || button.disabled) return;
+	const bounds = button.getBoundingClientRect();
+	button.setAttribute('aria-busy', 'true');
+	button.disabled = true;
+	hideCellNotice();
+	try {
+		await navigator.clipboard.writeText(row.id);
+		showGridActionResult(button, bounds, 'Row ID copied', 'success');
+	} catch {
+		showGridActionResult(button, bounds, 'Could not copy the row ID.', 'error');
+	} finally {
+		button.disabled = false;
+		button.removeAttribute('aria-busy');
+	}
+}
+
 async function runGridAction(button, row) {
 	const view = currentView();
 	if (
@@ -1456,16 +1490,20 @@ async function runGridAction(button, row) {
 	const actionId = button.dataset.rowAction;
 	const label = button.getAttribute('aria-label');
 	const restoreFocus = button.matches(':focus');
+	const bounds = button.getBoundingClientRect();
 	pendingWrites++;
+	button.setAttribute('aria-busy', 'true');
 	button.disabled = true;
+	hideCellNotice();
 	clearWriteError();
 	try {
 		const saved = await backend.runAction(table, view.id, view.revision, actionId, row.id);
 		Object.assign(row, saved);
 		database();
-		announce(label + ' applied.');
 	} catch (error) {
-		showWriteError('Could not run this action. ' + (error?.message ?? error));
+		const message = 'Could not run this action. ' + (error?.message ?? error);
+		showWriteError(message);
+		showGridActionResult(button, bounds, message, 'error');
 		if (restoreFocus) {
 			button.disabled = false;
 			button.focus({ preventScroll: true });
@@ -1474,22 +1512,18 @@ async function runGridAction(button, row) {
 	} finally {
 		pendingWrites--;
 		button.disabled = false;
+		button.removeAttribute('aria-busy');
 	}
 	deferredRefresh = false;
 	await openLocalTable(table, view.id, { refresh: true });
-	if (
-		restoreFocus &&
-		activeTableId === table &&
-		currentView()?.id === view.id &&
-		document.activeElement === document.body
-	) {
-		const selector = '#database [data-row-action="' + CSS.escape(actionId) + '"]';
-		(
-			$(selector + '[data-row="' + CSS.escape(row.id) + '"]') ??
-			$(selector) ??
-			$('#toolbar [aria-selected="true"]')
-		)?.focus({ preventScroll: true });
-	}
+	if (activeTableId !== table || currentView()?.id !== view.id) return;
+	const selector = '#database [data-row-action="' + CSS.escape(actionId) + '"]';
+	const updatedButton = $(selector + '[data-row="' + CSS.escape(row.id) + '"]');
+	if (restoreFocus && document.activeElement === document.body)
+		(updatedButton ?? $(selector) ?? $('#toolbar [aria-selected="true"]'))?.focus({
+			preventScroll: true
+		});
+	showGridActionResult(updatedButton, bounds, label + ' applied.', 'success');
 }
 function sameValue(left, right) {
 	return (
@@ -2022,11 +2056,7 @@ document.addEventListener('click', (event) => {
 			if (newRecord) closePeek();
 			break;
 		case 'copy-row-id':
-			if (page)
-				void navigator.clipboard
-					.writeText(page.id)
-					.then(() => announce('Row ID copied'))
-					.catch(() => showWriteError('Could not copy the row ID.'));
+			void copyGridRowId(button, page);
 			break;
 		case 'row-action':
 			void runGridAction(button, page);

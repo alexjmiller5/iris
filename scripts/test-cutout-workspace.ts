@@ -184,7 +184,7 @@ try {
 	const unfilteredTab = page.getByRole('tab', { name: 'Unfiltered', exact: true });
 	await dragColumn(readyTab, unfilteredTab);
 	const tabOrder = ['fixture-other-view', 'fixture-view'];
-	await expect(page.getByRole('tab')).toHaveText(['Unfiltered', 'Ready']);
+	await expect(page.getByRole('tablist', { name: 'Database views' }).getByRole('tab')).toHaveText(['Unfiltered', 'Ready']);
 	await expect.poll(() => {
 		const row = hub.db.db.query(
 			"SELECT value FROM iris_preferences WHERE key='iris.workspace.view-order.widgets' AND deleted_at IS NULL"
@@ -199,7 +199,7 @@ try {
 	const rename = page.getByRole('dialog', { name: 'Rename view', exact: true });
 	await rename.getByRole('textbox', { name: 'Name' }).fill('Renamed');
 	await rename.getByRole('button', { name: 'Save name' }).click();
-	await expect(page.getByRole('tab')).toHaveText(['Renamed', 'Ready']);
+	await expect(page.getByRole('tablist', { name: 'Database views' }).getByRole('tab')).toHaveText(['Renamed', 'Ready']);
 	await expect(readyTab).toHaveAttribute('aria-selected', 'true');
 	await expect.poll(() => (hub.db.db.query(
 		"SELECT name FROM views WHERE id='fixture-other-view'"
