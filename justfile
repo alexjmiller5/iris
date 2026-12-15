@@ -4,6 +4,7 @@ dev:
     bun run dev
 
 test:
+    uv run --with httpx python -m unittest scripts/test_cf_access.py
     bun run test
     cargo test --locked --manifest-path apps/desktop/Cargo.toml
 

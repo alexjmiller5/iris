@@ -29,9 +29,8 @@ Common extras:
   --idp <type>                                  repeat to offer multiple login methods
   --dry-run                                     print the plan, change nothing
 
-Login is the Cloudflare identity provider (sign in with the Cloudflare account);
-with a single allowed IdP the login-method chooser is skipped, so an already
-signed-in browser lands on the site directly. Sessions last a month by default.
+Browser login offers a Cloudflare account or an email one-time PIN and lasts
+one month by default. Selecting only one method with --idp skips the chooser.
 
 Auth: CLOUDFLARE_API_TOKEN env var if set (needs Account > Access: Apps and
 Policies > Edit), else the AI Agent Cloudflare API key from 1Password (by ID).
@@ -93,7 +92,9 @@ def desired_app(name: str, uris: list[str], session: str, idps: list[str], *poli
 
 def drifted(want: dict, have: dict) -> bool:
     """True if Cloudflare's copy differs from what we want, on the fields we own."""
-    for k in ("name", "session_duration", "allowed_idps", "auto_redirect_to_identity"):
+    if set(want["allowed_idps"]) != set(have.get("allowed_idps") or []):
+        return True
+    for k in ("name", "session_duration", "auto_redirect_to_identity"):
         if want[k] != have.get(k):
             return True
     if [d["uri"] for d in want["destinations"]] != [
@@ -167,7 +168,7 @@ def main() -> None:
     ap.add_argument("--pwa", action="store_true", help="also bypass the cookie-less PWA assets")
     ap.add_argument("--public-path", action="append", default=[], dest="public_paths")
     ap.add_argument("--service-token", help="name of an Access service token to admit")
-    ap.add_argument("--idp", action="append", help="IdP type, repeatable (default: cloudflare)")
+    ap.add_argument("--idp", action="append", help="IdP type, repeatable (default: cloudflare and onetimepin)")
     ap.add_argument("--dry-run", action="store_true", help="print the plan, change nothing")
     args = ap.parse_args()
 
@@ -183,11 +184,11 @@ def main() -> None:
     # IdP ids are per-account, so look ours up by type rather than hardcoding it.
     idps = unwrap(c.get(f"{API}/accounts/{account}/access/identity_providers"))
     provider_ids = []
-    for provider_type in dict.fromkeys(args.idp or ["cloudflare"]):
-        provider_id = next((i["id"] for i in idps if i["type"] == provider_type), None)
-        if provider_id is None:
-            sys.exit(f"No '{provider_type}' identity provider on this account: {[i['type'] for i in idps]}")
-        provider_ids.append(provider_id)
+    for provider_type in dict.fromkeys(args.idp or ["cloudflare", "onetimepin"]):
+        matches = [item["id"] for item in idps if item["type"] == provider_type]
+        if len(matches) != 1:
+            sys.exit(f"Expected one {provider_type!r} identity provider, found {len(matches)}")
+        provider_ids.append(matches[0])
 
     apps = unwrap(c.get(f"{API}/accounts/{account}/access/apps", params={"per_page": 100}))
 
