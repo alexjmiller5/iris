@@ -59,15 +59,15 @@ try {
 	expect(await runActionTest.evaluate((test) => test.calls())).toBe(2);
 	await runActionTest.evaluate((test) => test.finish());
 	await expect(secondRow).toHaveCount(0);
-	await expect(notice).toHaveAttribute('data-tone', 'success');
-	await expect(notice).toContainText('Done applied.');
+	await expect(notice).toBeHidden();
+	await expect(page.locator('#live')).toHaveText('Done applied.');
 	await runActionTest.dispose();
 	await expect.poll(() =>
 		(hub.db.db.query("SELECT status FROM widgets WHERE id='second-record'").get() as { status: string }).status,
 		{ timeout: 20_000 }
 	).toBe('Completed');
 
-	console.log('Row actions show failures, block a second click while running, and confirm success after the row leaves the view.');
+	console.log('Row actions show failures, block a second click while running, and announce success without a popup when the row leaves the view.');
 } finally {
 	await browser.close();
 	hub.server.stop(true);

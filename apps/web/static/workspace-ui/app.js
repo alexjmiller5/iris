@@ -1285,7 +1285,7 @@ function showCellNotice(anchor, message, untilEdit = false, tone = 'info') {
 	const content = $('#cell-notice-message');
 	notice.dataset.tone = tone;
 	notice.querySelector('[data-workspace-icon]').innerHTML = icon(
-		tone === 'success' ? 'check' : tone === 'error' ? 'close' : 'info'
+		tone === 'error' ? 'close' : 'info'
 	);
 	if (content.textContent !== message) content.textContent = message;
 	notice.hidden = false;
@@ -1444,12 +1444,12 @@ async function undoSavedWorkspaceChange() {
 
 function showGridActionResult(button, bounds, message, tone) {
 	if (button?.isConnected) {
-		const color = tone === 'success' ? 'var(--grid-action-success)' : 'var(--grid-action-error)';
-		animateSurface(
-			button,
-			[{ backgroundColor: color }, { backgroundColor: getComputedStyle(button).backgroundColor }],
-			360
-		);
+		const color = tone === 'success' ? 'var(--action-press)' : 'var(--grid-action-error)';
+		animateSurface(button, [{ backgroundColor: color }, {}], tone === 'success' ? 180 : 360);
+	}
+	if (tone === 'success') {
+		announce(message);
+		return;
 	}
 	showCellNotice(
 		button?.isConnected ? button : { getBoundingClientRect: () => bounds },

@@ -438,7 +438,7 @@ td:last-child {
 	overflow: hidden;
 }
 .cell.row-action {
-	--grid-action-success: light-dark(#dceddf, #29483a);
+	--action-press: light-dark(#dededb, #454545);
 	--grid-action-error: light-dark(#f5dfdb, #573134);
 	width: auto;
 	max-width: calc(100% - 12px);
@@ -453,7 +453,7 @@ td:last-child {
 	background: light-dark(#eee, #343434);
 }
 .cell.row-action:active:not(:disabled) {
-	background: light-dark(#dededb, #40403e);
+	background: var(--action-press);
 }
 .cell.row-action[aria-busy='true'] {
 	opacity: 0.52;
@@ -1977,17 +1977,12 @@ button,
 	font-weight: 530;
 	pointer-events: none;
 }
-#cell-notice[data-tone='success'] {
-	background: light-dark(#edf8ef, #253b30);
-	border-color: light-dark(#cae1ce, #3f6050);
-	color: light-dark(#245538, #bcddc9);
-}
 #cell-notice[data-tone='error'] {
 	background: light-dark(#fff0ee, #442b2c);
 	border-color: light-dark(#edc8c2, #744747);
 	color: light-dark(#83362e, #f0b5b0);
 }
-#cell-notice:is([data-tone='success'], [data-tone='error']) .ico {
+#cell-notice[data-tone='error'] .ico {
 	color: inherit;
 }
 #cell-notice .ico {

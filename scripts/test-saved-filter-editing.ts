@@ -118,7 +118,9 @@ try {
 	await expect.poll(async () => (await doneHeader.boundingBox())!.width).toBeGreaterThan(initialDoneWidth + 35);
 	const resizedDoneWidth = (await doneHeader.boundingBox())!.width;
 	await copy.click();
-	await expect(page.locator('#cell-notice')).toHaveText('Row ID copied');
+	await expect(page.locator('#live')).toHaveText('Row ID copied');
+	await expect(page.locator('#cell-notice')).toBeHidden();
+	expect(await copy.evaluate((button) => button.getAnimations().length)).toBeGreaterThan(0);
 	await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('fixture-record');
 	await page.getByRole('button', { name: 'Body column', exact: true }).click();
 	await page.getByRole('button', { name: 'Wrap text', exact: true }).click();
