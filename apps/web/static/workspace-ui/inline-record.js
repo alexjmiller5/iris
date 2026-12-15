@@ -1,4 +1,5 @@
 let finishInlineRecord = null;
+const newlyCreatedRowIds = new Set();
 function openInlineRecord(button) {
 	if (!canCreate()) return;
 	const grid = $('#database');
@@ -48,6 +49,7 @@ function openInlineRecord(button) {
 				input.setAttribute('aria-invalid', 'true');
 				return;
 			}
+			if (footer) newlyCreatedRowIds.add(row.id);
 			const displayed = footer ? visibleRows() : [];
 			const last = displayed.at(-1);
 			rows.splice(last ? rows.indexOf(last) + 1 : rows.length, 0, row);

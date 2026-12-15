@@ -276,6 +276,7 @@ function installTable(payload, refreshing) {
 	tableEntries = payload.tables;
 	if (payload.favorites) favoriteState = payload.favorites;
 	const sameTable = (payload.table ?? null) === activeTableId;
+	const sameView = current === payload.activeView;
 	if (!sameTable) remoteRecord = null;
 	activeTableId = payload.table || null;
 	applyTableFavorites();
@@ -287,6 +288,12 @@ function installTable(payload, refreshing) {
 	rows = payload.rows ?? [];
 	moreRows = Boolean(payload.more);
 	loadedOffset = rows.length;
+	newlyCreatedRowIds.clear();
+	if (refreshing && sameTable && sameView) {
+		const retained = payload.retainedRows ?? [];
+		for (const row of retained) newlyCreatedRowIds.add(row.id);
+		if (retained.length) rows = rows.concat(retained);
+	}
 	catalogColumns = (payload.columns ?? []).map((col) => ({
 		...col,
 		width: Number.isFinite(col.width) ? Math.min(620, Math.max(42, col.width)) : 145
@@ -367,6 +374,7 @@ async function openLocalTable(
 	const revision = backend.tableSnapshotRevision?.();
 	const scope = workspaceTabsKey();
 	const cached = reuseTable && scope && workspaceTableSnapshots.get(workspaceTableKey(id, view));
+	const retainedIds = new Set(refresh ? newlyCreatedRowIds : []);
 	const request = ++loadSequence;
 	const db = $('#database');
 	if (cached && revision !== undefined && cached.revision === revision && cached.scope === scope) {
@@ -399,11 +407,16 @@ async function openLocalTable(
 			id,
 			view,
 			append ? loadedOffset : undefined,
-			refresh && id === activeTableId && currentView()?.type === 'table' ? loadedOffset : undefined
+			refresh && id === activeTableId && currentView()?.type === 'table' ? loadedOffset : undefined,
+			[...retainedIds]
 		);
 		if (!append && request === loadSequence)
 			payload.favorites = await loadTableFavorites(payload.tables);
 		if (request !== loadSequence) return false;
+		if (refresh && [...newlyCreatedRowIds].some((id) => !retainedIds.has(id))) {
+			deferredRefresh = true;
+			return false;
+		}
 		if ((refresh || append) && writingOrEditing(allowQueryDialog)) {
 			if (append) deferredTableContinuation = true;
 			else deferredRefresh = true;
@@ -413,8 +426,12 @@ async function openLocalTable(
 		const scroller = $('#iris-workspace-main');
 		const scrollTop = scroller.scrollTop;
 		if (append) {
-			const ids = new Set(rows.map((row) => row.id));
 			const next = payload.rows ?? [];
+			const promoted = new Set(
+				next.filter((row) => newlyCreatedRowIds.delete(row.id)).map((row) => row.id)
+			);
+			if (promoted.size) rows = rows.filter((row) => !promoted.has(row.id));
+			const ids = new Set(rows.map((row) => row.id));
 			rows.push(...next.filter((row) => !ids.has(row.id)));
 			moreRows = Boolean(payload.more);
 			loadedOffset += next.length;

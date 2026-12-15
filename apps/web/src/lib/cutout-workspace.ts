@@ -192,7 +192,13 @@ export class CutoutWorkspace {
 		private readonly connection: () => HubConnection | null = () => null
 	) {}
 
-	async load(tableId?: string, viewName?: string, offset = 0, minimumRows = 0) {
+	async load(
+		tableId?: string,
+		viewName?: string,
+		offset = 0,
+		minimumRows = 0,
+		retainedIds: string[] = []
+	) {
 		const { catalog } = await this.database.request('snapshot');
 		const availableTables = catalog.tables.filter((entry) => entry.id !== preferenceTable);
 		const tables: Table[] = availableTables.map((table) => ({
@@ -343,25 +349,43 @@ export class CutoutWorkspace {
 		this.lastTable = id;
 		this.columnsByTable.set(id, columns);
 		const page = rows.slice(0, pageSize);
-		const labels = await this.resourceLabels(page, columns);
+		// New rows can be waiting for server defaults before they match the saved query.
+		const pageIds = new Set(page.map((row) => String(row.id)));
+		const missing = retainedIds.filter((rowId) => !pageIds.has(rowId));
+		const retained = missing.length
+			? await this.readPage(
+					{
+						table: id,
+						groups: [
+							{ match: 'any', filters: missing.map((value) => ({ column: 'id', op: 'eq', value })) }
+						]
+					},
+					0,
+					missing.length
+				)
+			: [];
+		const labels = await this.resourceLabels([...page, ...retained], columns);
 		const known = this.revisions.get(id);
 		const canonical = offset ? new Map(known) : new Map<string, Row>();
-		const currentPage = page.map((row) => {
+		const shapeCurrentRow = (row: Row) => {
 			const rowId = String(row.id);
 			const recent = known?.get(rowId);
 			// A refresh can finish shaping a table after a local write has committed.
 			const current =
 				recent && String(recent.updated_at ?? '') > String(row.updated_at ?? '') ? recent : row;
 			canonical.set(rowId, current);
-			return current;
-		});
+			return this.shapeResources(current, columns, labels);
+		};
+		const currentPage = page.map(shapeCurrentRow);
+		const retainedRows = retained.map(shapeCurrentRow);
 		this.revisions.set(id, canonical);
 		return {
 			tables,
 			table: id,
 			title: titleOf(table),
 			columns: columns.map(({ column }) => column),
-			rows: currentPage.map((row) => this.shapeResources(row, columns, labels)),
+			rows: currentPage,
+			retainedRows,
 			options: Object.fromEntries(optionPairs),
 			views,
 			activeView: view?.name ?? views[0].name,

@@ -271,8 +271,13 @@
 			endpoint = boundEndpoint = opened.hubEndpoint ?? '';
 			syncSnapshot = opened.status;
 			surface.irisWorkspaceBackend = {
-				load: (table?: string, view?: string, offset?: number, minimumRows?: number) =>
-					workspace.load(table, view, offset, minimumRows),
+				load: (
+					table?: string,
+					view?: string,
+					offset?: number,
+					minimumRows?: number,
+					retainedIds?: string[]
+				) => workspace.load(table, view, offset, minimumRows, retainedIds),
 				write: workspace.write.bind(workspace),
 				runAction: workspace.runAction.bind(workspace),
 				duplicateRow: workspace.duplicateRow.bind(workspace),
