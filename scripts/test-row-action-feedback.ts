@@ -33,6 +33,19 @@ try {
 	const secondRow = page.locator('[data-record="second-record"]');
 	await expect(secondRow).toBeVisible();
 	const done = secondRow.getByRole('button', { name: 'Done', exact: true });
+	for (const appearance of ['dark', 'light']) {
+		await page.evaluate((theme) => { document.documentElement.dataset.appearance = theme; }, appearance);
+		await page.mouse.move(0, 0);
+		await expect(done).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		await done.hover();
+		const hover = appearance === 'dark' ? 'rgba(252, 252, 252, 0.055)' : 'rgba(55, 53, 47, 0.05)';
+		await expect(done).toHaveCSS('background-color', hover);
+		await page.mouse.down();
+		await expect(done).toHaveCSS('background-color', appearance === 'dark' ? 'rgb(69, 69, 69)' : 'rgb(222, 222, 219)');
+		await page.mouse.move(0, 0);
+		await page.mouse.up();
+		await expect(done).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+	}
 	const notice = page.locator('#cell-notice');
 	const runActionTest = await page.evaluateHandle(() => {
 		const backend = (window as unknown as {

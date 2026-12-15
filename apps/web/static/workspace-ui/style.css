@@ -447,10 +447,9 @@ td:last-child {
 	border: 1px solid var(--line);
 	border-radius: 5px;
 	padding: 0 8px;
-	background: light-dark(#fff, #292929);
 }
 .cell.row-action:hover:not(:disabled) {
-	background: light-dark(#eee, #343434);
+	background: var(--hover);
 }
 .cell.row-action:active:not(:disabled) {
 	background: var(--action-press);
