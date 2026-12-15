@@ -2974,6 +2974,9 @@ button,
 		0 5px 14px #0002;
 	outline: 0;
 }
+.inline-record-row .inline-record-title {
+	height: 35px;
+}
 .inline-record-row td:has(.inline-record-title) {
 	z-index: 1;
 }

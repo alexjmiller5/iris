@@ -13,6 +13,8 @@ logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due_date TEXT');
 hub.db.db.exec(`
 	INSERT INTO catalog_properties(id,tbl,col,type)
 	VALUES ('widgets.due_date','widgets','due_date','date');
+	WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<60)
+	INSERT INTO widgets(id,title,due_date) SELECT 'w'||n,'Widget '||n,'2000-01-01' FROM nums;
 	INSERT INTO views(id,name,tbl,definition) VALUES
 		('due-widgets','Due','widgets','{"version":2,"filters":[{"column":"due_date","op":"lte","relative":"today"}],"timeZone":"America/New_York"}'),
 		('all-widgets','Everything','widgets','{"version":2}');
@@ -37,14 +39,19 @@ try {
 	await due.click();
 	await expect(due).toHaveAttribute('aria-selected', 'true');
 	const grid = page.locator('#database');
-	await expect(grid.getByText('No matching pages')).toBeVisible();
+	await expect(grid.locator('[data-record]')).toHaveCount(60);
 
 	await grid.getByRole('button', { name: 'New page' }).click();
 	const input = grid.getByRole('textbox', { name: 'New page title' });
 	await input.fill('Inline fixture');
+	await page.locator('#iris-workspace-main').evaluate(el => { el.scrollTop = el.scrollHeight; });
+	const position = () => page.locator('#iris-workspace-main').evaluate(el => el.scrollTop);
+	const before = await position();
+	expect(before).toBeGreaterThan(500);
 	await input.press('Enter');
 	const created = grid.getByRole('row').filter({ hasText: 'Inline fixture' });
 	await expect(created).toBeVisible();
+	expect(await position()).toBe(before);
 	const rowId = (await created.getAttribute('data-record'))!;
 
 	async function refresh() {
@@ -52,11 +59,13 @@ try {
 		await expect(grid).toHaveAttribute('aria-busy', 'false');
 	}
 	await refresh();
+	expect(await position()).toBe(before);
 	await expect(created, 'The saved row stays visible through a refresh before it has a due date').toBeVisible();
 
 	await page.evaluate(({ rowId }) => window.irisWorkspaceBackend.write('widgets', { id: rowId, due_date: '2026-01-01' }), { rowId });
 	await refresh();
 	await expect(created).toHaveCount(1);
+	expect(await position()).toBe(before);
 	await page.evaluate(({ rowId }) => window.irisWorkspaceBackend.write('widgets', { id: rowId, due_date: null }), { rowId });
 	await refresh();
 	await expect(created, 'Once the row joined the saved view it follows the filter normally').toHaveCount(0);
