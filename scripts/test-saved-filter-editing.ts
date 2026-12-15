@@ -16,7 +16,7 @@ logDDL(hub.db, `CREATE TABLE fixture_record (
 	deleted_at TEXT, hub_at TEXT
 )`);
 logDDL(hub.db, `CREATE TABLE iris_preferences (
-	id TEXT PRIMARY KEY NOT NULL, key TEXT NOT NULL UNIQUE, scope TEXT NOT NULL, value TEXT NOT NULL,
+	id TEXT PRIMARY KEY NOT NULL, key TEXT NOT NULL DEFAULT '', scope TEXT, value TEXT,
 	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
 	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
 	deleted_at TEXT, hub_at TEXT
