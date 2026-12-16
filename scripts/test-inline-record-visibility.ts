@@ -41,6 +41,16 @@ try {
 	const grid = page.locator('#database');
 	await expect(grid.locator('[data-record]')).toHaveCount(60);
 
+	for (const width of [1280, 800, 390]) {
+		await page.setViewportSize({ width, height: 800 });
+		const gap = await grid.evaluate(el => {
+			const main = el.closest('main')!;
+			return main.getBoundingClientRect().left + main.clientWidth - el.getBoundingClientRect().right;
+		});
+		expect(Math.abs(gap), `Table right edge at ${width}px`).toBeLessThan(1);
+	}
+	await page.setViewportSize({ width: 1280, height: 800 });
+
 	await grid.getByRole('button', { name: 'New page' }).click();
 	const input = grid.getByRole('textbox', { name: 'New page title' });
 	await input.fill('Inline fixture');

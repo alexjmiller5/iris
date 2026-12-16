@@ -148,7 +148,8 @@ svg {
 }
 #workspace {
 	--workspace-inset: clamp(36px, 5.4vw, 92px);
-	padding: 46px var(--workspace-inset) 75px;
+	--workspace-right: var(--workspace-inset);
+	padding: 46px var(--workspace-right) 75px var(--workspace-inset);
 	min-width: 0;
 }
 #workspace:has(.table-continuation) {
@@ -339,6 +340,7 @@ svg {
 #database:has(> table) {
 	--table-gutter: min(64px, var(--workspace-inset));
 	--grip-space: calc(var(--table-gutter) - 36px);
+	margin-right: calc(-1 * var(--workspace-right));
 	margin-left: calc(-1 * var(--table-gutter));
 	padding-left: var(--grip-space);
 }
@@ -794,7 +796,7 @@ td > .footer-new {
 	}
 	#workspace {
 		--workspace-inset: 38px;
-		padding-right: 25px;
+		--workspace-right: 25px;
 	}
 	.tabs button {
 		padding-left: 6px;
@@ -812,7 +814,7 @@ td > .footer-new {
 	#workspace {
 		--workspace-inset: 36px;
 		padding-top: 26px;
-		padding-right: 14px;
+		--workspace-right: 14px;
 	}
 	#heading h1 {
 		font-size: 32px;
