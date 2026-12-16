@@ -425,7 +425,7 @@ function toolbar() {
 			'tool',
 			'aria-expanded="false" aria-controls="menu"'
 		) +
-		action('new-page', '', 'New', 'new-button', canCreate() ? '' : 'disabled') +
+		newPageButton() +
 		'</div>';
 	layoutViewTabs();
 	viewStripObserver.observe($('#toolbar .view-strip'));
@@ -1333,7 +1333,7 @@ function openNewRecord() {
 		$('#peek .record-title').focus();
 		return;
 	}
-	newRecord = { id: crypto.randomUUID(), name: '' };
+	newRecord = { id: crypto.randomUUID(), name: '', ...newPageValues(true) };
 	openRow(newRecord.id);
 }
 async function saveNewRecord() {
@@ -1351,7 +1351,8 @@ async function saveNewRecord() {
 	button.disabled = true;
 	try {
 		const { id, ...fields } = row;
-		const created = await persistRow(fields, true);
+		// Let Soma evaluate inherited defaults at commit, including tag exceptions.
+		const created = await persistRow(pageCreationPatch(fields), true);
 		if (!created) return;
 		newRecord = null;
 		if (peekId === id) peekId = created.id;
@@ -1423,7 +1424,7 @@ function closeAnchoredMenu(anchor) {
 	return true;
 }
 function closeMenu() {
-	if (menuAnchor?.dataset.action === 'more-views')
+	if (['page-defaults', 'more-views'].includes(menuAnchor?.dataset.action))
 		menuAnchor.setAttribute('aria-expanded', 'false');
 	menuAnchor = null;
 	const menu = $('#menu');
@@ -2155,6 +2156,9 @@ document.addEventListener('click', (event) => {
 		case 'new':
 			openInlineRecord(button);
 			break;
+		case 'page-defaults':
+			openPageDefaults(button);
+			break;
 		case 'new-page':
 			openNewRecord();
 			break;
@@ -2508,7 +2512,8 @@ document.addEventListener('keydown', (event) => {
 		} else if (!$('#menu').hidden) {
 			const anchor = menuAnchor;
 			closeMenu();
-			if (anchor?.dataset.action === 'more-views') anchor.focus({ preventScroll: true });
+			if (['page-defaults', 'more-views'].includes(anchor?.dataset.action))
+				anchor.focus({ preventScroll: true });
 		} else if (peekId !== null) closePeek();
 		else if (narrowSidebar.matches && mobileSidebarOpen) setSidebar(false);
 		else if (!event.repeat && !event.isComposing && !textEditing && selectedRows.size) {

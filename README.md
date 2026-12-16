@@ -40,12 +40,20 @@ records and queued edits in SQLite and resumes sync when connected.
 The sync icon reflects the current state. Open it for details about queued
 changes, offline edits, or a sync issue, and for connection settings.
 
+Use the pencil beside **New** to change new page defaults for every view of a
+writable table. Search includes hidden properties. Choose a value or type and
+press Enter. **Empty** clears an optional field for new pages. **Use Soma default**
+restores inheritance. Both New and the inline New page row use these settings.
+Overrides sync through Soma's Iris preferences and leave existing rows and
+other clients' creation rules unchanged.
+
 The workspace browser smoke test uses an isolated Soma Worker fixture. Run the
 dev server on port 19614 before invoking it with a Soma checkout.
 
 ```sh
 bun run --cwd apps/web dev --port 19614 --strictPort
 IRIS_CHROME=/path/to/chrome bun scripts/test-cutout-workspace.ts /path/to/soma
+IRIS_TEST_PAGE_DEFAULTS=1 IRIS_CHROME=/path/to/chrome bun scripts/test-cutout-workspace.ts /path/to/soma
 ```
 
 ```sh

@@ -348,7 +348,20 @@ export class CutoutWorkspace {
 			minimumRows,
 			(views.find((item) => item.id === view?.id)?.type ?? 'table') === 'table' ? 500 : 200
 		);
-		const [rows, optionPairs] = await Promise.all([
+		const [dateRules, rows, optionPairs] = await Promise.all([
+			!offset &&
+			catalog.tables.some((t) => t.id === 'catalog_date_defaults') &&
+			properties.some((p) => p.type === 'date' || p.type === 'date_or_datetime')
+				? this.database
+						.request('rows', {
+							view: {
+								table: 'catalog_date_defaults',
+								filters: [{ column: 'tbl', op: 'eq', value: id }],
+								limit: 200
+							}
+						})
+						.catch(() => [])
+				: [],
 			this.readPage({ ...query, calendar, table: id }, offset, pageSize),
 			Promise.all(
 				columns
@@ -409,7 +422,20 @@ export class CutoutWorkspace {
 			tables,
 			table: id,
 			title: titleOf(table),
-			columns: columns.map(({ column }) => column),
+			columns: columns.map(({ column, property }) => ({
+				...column,
+				...(!column.readOnly &&
+				property &&
+				!property.deprecated &&
+				!resourceType(property) &&
+				!systemColumns.has(property.col)
+					? {
+							initial: property.default_value ?? null,
+							required: Boolean(property.required),
+							dateRule: dateRules.find((rule) => rule.col === property.col)
+						}
+					: {})
+			})),
 			rows: currentPage,
 			retainedRows,
 			options: Object.fromEntries(optionPairs),

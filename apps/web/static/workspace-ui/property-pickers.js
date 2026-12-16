@@ -2,6 +2,8 @@ function positionMenu(anchor) {
 	menuAnchor = anchor;
 	const menu = $('#menu');
 	const rect = anchor.getBoundingClientRect();
+	if (menu.querySelector('.page-defaults'))
+		menu.style.setProperty('--defaults-room', Math.max(150, innerHeight - rect.bottom - 24) + 'px');
 	menu.style.left = Math.max(5, Math.min(rect.left, innerWidth - menu.offsetWidth - 7)) + 'px';
 	const below = rect.bottom + 4;
 	const lastTop = innerHeight - menu.offsetHeight - 5;

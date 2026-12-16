@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { calendarContext } from '$lib/calendar-context';
 	import { onMount, tick } from 'svelte';
 	import { version } from '$app/environment';
 	import { createHttpHub, irisHref, type RejectedEdit, type SyncStatus } from 'iris-core/client';
@@ -32,6 +33,7 @@
 		'navigation-keys.js',
 		'columns.js',
 		'tables.js',
+		'page-defaults.js',
 		'inline-record.js',
 		'app.js'
 	];
@@ -282,6 +284,8 @@
 					minimumRows?: number,
 					retainedIds?: string[]
 				) => workspace.load(table, view, offset, minimumRows, retainedIds),
+				logicalDay: (zone?: string, start?: number) =>
+					calendarContext(zone, new Date(), start).today,
 				write: workspace.write.bind(workspace),
 				runAction: workspace.runAction.bind(workspace),
 				duplicateRow: workspace.duplicateRow.bind(workspace),

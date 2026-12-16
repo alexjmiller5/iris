@@ -90,6 +90,9 @@ function installPreferences(values, table, items) {
 		installLegacy(key, [[key, legacy]]);
 	}
 	if (table) {
+		const key = pageDefaultsKey(table);
+		preferences.delete(key);
+		if (Object.hasOwn(values, key)) preferences.set(key, values[key]);
 		const tabs = viewOrderPreference(table);
 		installLegacy(tabs, [[tabs, readLegacyPreference(tabs)]], table);
 		for (const view of items) {

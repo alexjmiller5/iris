@@ -278,3 +278,93 @@
 .choice-results .menu-label:not(:first-child) {
 	margin-top: 4px;
 }
+
+.page-create {
+	display: flex;
+	flex: none;
+}
+.page-create .new-button {
+	border-radius: 5px 0 0 5px;
+}
+.page-create .defaults-pencil {
+	display: grid;
+	place-items: center;
+	color: white;
+	background: var(--blue);
+	border-radius: 0 5px 5px 0;
+	width: 26px;
+	height: 28px;
+	border-left: 1px solid #0002;
+}
+.page-create .defaults-pencil:is(:hover, [aria-expanded='true']) {
+	background: light-dark(#1673cc, #2364a3);
+}
+.defaults-pencil svg {
+	width: 15px;
+	height: 15px;
+}
+#menu:has(.page-defaults) {
+	width: min(365px, 95vw);
+	max-width: 95vw;
+	max-height: none;
+	overflow: hidden;
+}
+.page-defaults,
+.default-editor {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	gap: 4px;
+}
+.page-defaults {
+	max-height: min(610px, var(--defaults-room, 65vh));
+}
+.defaults-list,
+.default-options {
+	overflow: auto;
+	min-height: 0;
+}
+.defaults-heading,
+.defaults-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 5px 8px;
+}
+.defaults-heading button {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+}
+.page-defaults .menu-input {
+	width: 100%;
+	margin: 0;
+	flex: none;
+}
+#menu .page-defaults .option {
+	min-height: 35px;
+	overflow-wrap: anywhere;
+}
+.page-defaults .option > span:first-of-type {
+	min-width: 0;
+}
+.default-value {
+	margin-left: auto;
+	max-width: 48%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.defaults-note {
+	font-size: 12px;
+	color: var(--muted);
+	padding: 8px;
+	border-top: 1px solid var(--line);
+}
+.defaults-actions:empty {
+	display: none;
+}
+.default-options small {
+	color: light-dark(#a23232, #ffa19a);
+}

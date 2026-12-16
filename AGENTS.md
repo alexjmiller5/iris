@@ -15,6 +15,9 @@ The project title is Iris and the slug is `iris`.
   name in `icon`. Icons outside the toolbar bundle load from the pinned Tabler
   asset on demand. Table favorites use Soma's `sidebar_pins` API.
   Workspace and view preferences use the cataloged Soma `iris_preferences` table.
+  The pencil beside New edits one set of Iris creation defaults per table
+  in those preferences. Key overrides by source column and type. Omit inherited
+  values on insert so Soma applies its own catalog defaults and date exceptions.
   Read and write them through the replica and the core write session so they
   sync and join the same undo history as record edits. Query filters belong in
   the saved view definition so the core applies them before pagination. Complete

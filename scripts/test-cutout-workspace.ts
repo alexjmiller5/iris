@@ -9,7 +9,7 @@ if (!source) throw new Error('Provide a Soma checkout for the isolated Worker fi
 const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
 logDDL(hub.db, `CREATE TABLE iris_preferences (
-	id TEXT PRIMARY KEY NOT NULL, key TEXT NOT NULL UNIQUE, scope TEXT NOT NULL, value TEXT NOT NULL,
+	id TEXT PRIMARY KEY NOT NULL, key TEXT NOT NULL DEFAULT '', scope TEXT, value TEXT,
 	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
 	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
 	deleted_at TEXT, hub_at TEXT
@@ -22,6 +22,16 @@ hub.db.db.exec(`
 		('iris_preferences.value','iris_preferences','value','json');
 `);
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN scheduled_on TEXT');
+if (process.env.IRIS_TEST_PAGE_DEFAULTS) {
+	logDDL(
+		hub.db,
+		'CREATE TABLE catalog_date_defaults(id TEXT PRIMARY KEY,tbl TEXT,col TEXT,time_zone TEXT,day_start_minutes INTEGER,exclude_col TEXT,exclude_values TEXT,created_at TEXT,updated_at TEXT,deleted_at TEXT,hub_at TEXT)'
+	);
+	hub.db.db
+		.exec(`INSERT INTO catalog_tables(id,kind,display) VALUES ('catalog_date_defaults','config','col');
+ INSERT INTO catalog_properties(id,tbl,col,type) VALUES ('catalog_date_defaults.tbl','catalog_date_defaults','tbl','text'),('catalog_date_defaults.col','catalog_date_defaults','col','text');
+ INSERT INTO catalog_date_defaults(id,tbl,col,time_zone,day_start_minutes,exclude_col,exclude_values,created_at,updated_at) VALUES ('rule','widgets','scheduled_on','UTC',180,'tags','["Fixed"]','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')`);
+}
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN retired_source TEXT');
 hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
 	VALUES ('widgets.scheduled_on','widgets','scheduled_on','Scheduled on',5,'date'),
@@ -93,6 +103,96 @@ try {
 	if (!link) throw new Error('Approval link missing.');
 	expect((await hub.approve(link)).status).toBe(200);
 	await page.getByRole('button', { name: 'Widgets', exact: true }).click();
+	if (process.env.IRIS_TEST_PAGE_DEFAULTS) {
+		const pencil = page.getByRole('button', { name: 'New page defaults', exact: true });
+		await expect(pencil).toBeVisible();
+		await expect(page.locator('#toolbar .new-button')).toHaveCSS('height', '28px');
+		for (const width of [390, 1600])
+			for (const colorScheme of ['dark', 'light'] as const) {
+				await page.setViewportSize({ width, height: 850 });
+				await page.emulateMedia({ colorScheme });
+				await pencil.click();
+				const box = await page.locator('#menu .page-defaults').boundingBox();
+				expect(box && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= 850).toBe(
+					true
+				);
+				await page.keyboard.press('Escape');
+			}
+		await pencil.click();
+		const defaults = page.locator('#menu');
+		await expect(defaults.locator('[data-default-field]')).toHaveCount(6);
+		await expect(defaults).not.toContainText('Retired source');
+		await expect(defaults.locator('[data-default-field=status]')).toContainText('To Do');
+		await expect(defaults.locator('[data-default-field=scheduled_on]')).toContainText('Today');
+		await expect(defaults).toContainText('03:00');
+		await defaults.getByPlaceholder('Find a property').fill('Quantity');
+		await defaults.locator('[data-default-field=quantity]').click();
+		await defaults.getByLabel('Default for Quantity').fill('17');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Escape');
+		await page.locator('#toolbar [data-action=new-page]').click();
+		await expect(page.locator('#peek [data-field=quantity]')).toContainText('17');
+		await page.getByRole('button', { name: 'Close page', exact: true }).click();
+
+		await expect
+			.poll(
+				() =>
+					(
+						hub.db.db
+							.query(
+								"select value from iris_preferences where key='iris.workspace.page-defaults.widgets'"
+							)
+							.get() as { value: string } | null
+					)?.value,
+				{ timeout: 20000 }
+			)
+			.toContain('17');
+		await page.reload();
+		await page.getByRole('button', { name: 'Reconnect to Soma', exact: true }).click();
+		await page.locator('#workspace-sync-panel').getByRole('button', { name: 'Reconnect' }).click();
+		await expect(page.getByLabel('Hub address')).toHaveValue(hub.server.url.origin);
+		await page.getByRole('button', { name: 'Approve this browser', exact: true }).click();
+		await expect(approval).toBeVisible();
+		expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
+		await expect(page.locator('#workspace-sync')).toHaveAttribute(
+			'data-tone',
+			/^(clean|syncing|queued|review)$/,
+			{ timeout: 20_000 }
+		);
+		await expect(page.getByRole('button', { name: 'Add property', exact: true })).toBeEnabled();
+
+		await page.getByRole('tab', { name: 'Unfiltered', exact: true }).click();
+		const hide = defaults.getByRole('button', { name: 'Hide in view' });
+		const statusHeader = page.getByRole('button', { name: 'Status column', exact: true });
+		await statusHeader.click();
+		await hide.click();
+		await expect(statusHeader).toHaveCount(0);
+		await pencil.click();
+		await expect(defaults.locator('[data-default-field=quantity]')).toContainText('17');
+		await defaults.locator('[data-default-field=status]').click();
+		await defaults.getByText('Completed', { exact: true }).click();
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'New page', exact: true }).click();
+		const draft = page.getByRole('textbox', { name: 'New page title', exact: true });
+		await draft.fill('Created with hidden status');
+		await draft.press('Enter');
+		await expect
+			.poll(
+				() =>
+					(
+						hub.db.db
+							.query(
+								"SELECT status FROM widgets WHERE quantity=17 AND title = 'Created with hidden status'"
+							)
+							.get() as { status: string } | null
+					)?.status,
+				{ timeout: 20_000 }
+			)
+			.toBe('Completed');
+
+		expect(errors).toEqual([]);
+		console.log('Passed defaults');
+	} else {
 	const row = page.locator('[data-record="fixture-record"]');
 	const filterTool = page.locator('#toolbar').getByRole('button', { name: 'Filter', exact: true });
 	await expect(filterTool).toHaveClass(/\bon\b/);
@@ -315,6 +415,7 @@ try {
 	await expect(quantityHeader).toBeVisible();
 	expect(errors).toEqual([]);
 	console.log('Iris cutout opened at the normal route, enrolled against Soma, edited offline, synced on reconnect and reopened its replica.');
+	}
 } finally {
 	await setOffline(false);
 	await tab.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });

@@ -30,6 +30,8 @@ function openInlineRecord(button) {
 		lane.insertBefore(host, button);
 	}
 	const input = host.querySelector('[data-inline-title]');
+	input.value = newPageValues(true).name ?? '';
+	const initialTitle = input.value;
 	let pending = false;
 	let failed = false;
 	finishInlineRecord = async (cancel = false, focus = false) => {
@@ -38,7 +40,7 @@ function openInlineRecord(button) {
 		if (!cancel && name) {
 			pending = true;
 			input.readOnly = true;
-			const fields = { name };
+			const fields = { ...newPageValues(false), name };
 			if (button.dataset.groupField && button.dataset.groupValue)
 				fields[button.dataset.groupField] = button.dataset.groupValue;
 			const row = await persistRow(fields);
@@ -87,8 +89,9 @@ function openInlineRecord(button) {
 		input.removeAttribute('aria-invalid');
 	});
 	host.addEventListener('focusout', () => {
-		if (!failed) void finishInlineRecord?.();
+		if (!failed) void finishInlineRecord?.(input.value === initialTitle);
 	});
+	input.select();
 	input.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	input.focus({ preventScroll: true });
 }
