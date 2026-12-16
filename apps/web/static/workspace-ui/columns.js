@@ -267,3 +267,136 @@ function installPropertyCreator() {
 		}
 	});
 }
+
+function visibilityList() {
+	return (
+		menuLabel('Property visibility') +
+		'<div class="property-order">' +
+		gridColumns(true)
+			.filter((c) => !c.secondary || currentView()?.showSecondary)
+			.map((c) => {
+				const hidden = hiddenColumns.has(c.id),
+					fixed = c.id === 'name' || c.actionId;
+				const label = esc(c.label);
+				const content =
+					propIcon(c) +
+					'<span class="visibility-label">' +
+					label +
+					'</span><span class="tick">' +
+					icon(hidden ? 'eye-off' : 'eye') +
+					'</span>';
+				return (
+					'<div class="order-item' +
+					(hidden ? ' is-hidden' : '') +
+					'"><button type="button" aria-label="Move ' +
+					label +
+					'" title="Drag to reorder or use the arrow keys" data-grip="' +
+					esc(c.id) +
+					'">' +
+					icon('grip') +
+					'</button>' +
+					(fixed
+						? '<span class="option" title="Always visible">' + content + '</span>'
+						: action(
+								'toggle-column',
+								(hidden ? 'Show ' : 'Hide ') + c.label,
+								content,
+								'option',
+								'data-field="' + esc(c.id) + '"'
+							)) +
+					'</div>'
+				);
+			})
+			.join('') +
+		'</div>'
+	);
+}
+function installPropertyOrder() {
+	const menu = $('#menu');
+	let state;
+	function commit(items, from, to) {
+		const id = items[from].querySelector('[data-grip]').dataset.grip;
+		moveGridColumn(id, items[to].querySelector('[data-grip]').dataset.grip, to > from);
+		database();
+		menu.innerHTML = visibilityList();
+		menu.querySelectorAll('[data-grip]')[to].focus();
+	}
+	menu.addEventListener('pointerdown', (e) => {
+		const handle = e.target.closest('[data-grip]');
+		if (!handle || state || e.button !== 0 || !e.isPrimary) return;
+		e.preventDefault();
+		const item = handle.parentElement,
+			items = [...item.parentElement.children],
+			from = items.indexOf(item);
+		state = {
+			handle,
+			items,
+			from,
+			to: from,
+			item,
+			y: e.clientY,
+			height: item.offsetHeight,
+			scroll: menu.scrollTop,
+			pointer: e.pointerId
+		};
+		handle.setPointerCapture(e.pointerId);
+	});
+	menu.addEventListener('pointermove', (e) => {
+		const s = state;
+		if (!s || s.pointer !== e.pointerId) return;
+		const delta = e.clientY - s.y + menu.scrollTop - s.scroll;
+		if (!s.active && Math.abs(delta) < 3) return;
+		s.active = true;
+		s.item.classList.add('lifting');
+		const n = s.items.length - 1;
+		const offset = Math.max(-s.from * s.height, Math.min((n - s.from) * s.height, delta));
+		s.to = s.from + Math.round(offset / s.height);
+		s.items.forEach((item, i) => {
+			const y =
+				i === s.from
+					? offset
+					: i >= s.to && i < s.from
+						? s.height
+						: i <= s.to && i > s.from
+							? -s.height
+							: 0;
+			item.style.transform = 'translateY(' + y + 'px)';
+		});
+	});
+	function finish(cancel) {
+		const s = state;
+		if (!s) return;
+		state = null;
+		if (s.handle.hasPointerCapture(s.pointer)) s.handle.releasePointerCapture(s.pointer);
+		s.items.forEach((item) => item.style.removeProperty('transform'));
+		s.item.classList.remove('lifting');
+		if (!cancel && s.handle.isConnected && s.active && s.from !== s.to)
+			commit(s.items, s.from, s.to);
+	}
+	menu.addEventListener('pointerup', (e) => {
+		if (e.pointerId === state?.pointer) finish(false);
+	});
+	menu.addEventListener('lostpointercapture', () => finish(true));
+	menu.addEventListener('pointercancel', () => finish(true));
+	window.addEventListener('blur', () => finish(true));
+	window.addEventListener(
+		'keydown',
+		(e) => {
+			if (state && e.key === 'Escape') {
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				finish(true);
+				return;
+			}
+			const h = e.target.closest?.('#menu [data-grip]');
+			if (!h || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+			const items = [...h.parentElement.parentElement.children],
+				i = items.indexOf(h.parentElement),
+				j = i + (e.key === 'ArrowUp' ? -1 : 1);
+			if (items[j]) commit(items, i, j);
+		},
+		true
+	);
+}

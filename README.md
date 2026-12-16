@@ -40,6 +40,10 @@ records and queued edits in SQLite and resumes sync when connected.
 The sync icon reflects the current state. Open it for details about queued
 changes, offline edits, or a sync issue, and for connection settings.
 
+Open the eye beside Settings to show or hide table columns. Drag a six-dot
+handle to rearrange the list, or focus it and use Up or Down. Escape cancels
+a drag. The table updates on drop and keeps the order of hidden properties.
+
 Use the pencil beside **New** to change new page defaults for every view of a
 writable table. Search includes hidden properties. Choose a value or type and
 press Enter. **Empty** clears an optional field for new pages. **Use Soma default**

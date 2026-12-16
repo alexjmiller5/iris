@@ -323,12 +323,21 @@ try {
 	await expect(quantityHeader).toBeVisible();
 	await page.getByRole('tab', { name: 'Ready', exact: true }).click();
 	await expect(quantityHeader, 'Quantity stays hidden on returning to Ready').toHaveCount(0);
-	await page.getByRole('button', { name: 'View settings', exact: true }).click();
-	await menu.getByRole('button', { name: 'Property visibility', exact: true }).click();
-	const hiddenProperties = menu.getByRole('group', { name: 'Hidden in this view', exact: true });
-	await hiddenProperties.getByRole('button', { name: 'Show Quantity', exact: true }).click();
-	await expect(menu.getByRole('group', { name: 'Shown in this view', exact: true })
-		.getByRole('button', { name: 'Hide Quantity', exact: true })).toBeFocused();
+	await expect(page.locator('#database')).toHaveAttribute('aria-busy', 'false');
+	await page.locator('#toolbar [data-action=property-visibility] + [data-action=settings]').waitFor();
+	await page.locator('#toolbar [data-action=property-visibility]').click();
+	await menu.getByRole('button', { name: 'Show Quantity', exact: true }).click();
+	await expect(menu.getByRole('button', { name: 'Hide Quantity', exact: true })).toBeFocused();
+	const grips = menu.locator('[data-grip]');
+	const ids = () => page.locator('#database th[data-col]').evaluateAll(cells => cells.map(cell => cell.getAttribute('data-col')));
+	const beforeDrag = await ids();
+	await expect.poll(() => grips.evaluateAll(items => items.map(item => item.getAttribute('data-grip')))).toEqual(beforeDrag);
+	await grips.nth(1).dragTo(grips.first());
+	await expect.poll(ids).toEqual([beforeDrag[1], beforeDrag[0], ...beforeDrag.slice(2)]);
+	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').order, { timeout: 20_000 })
+		.toEqual([beforeDrag[1], beforeDrag[0], ...beforeDrag.slice(2)]);
+	await grips.first().press('ArrowDown');
+	await expect.poll(ids).toEqual(beforeDrag);
 	console.log('Property visibility restored Quantity in the Ready view with keyboard focus retained.');
 	await expect(quantityHeader).toBeVisible();
 	await page.keyboard.press('Escape');

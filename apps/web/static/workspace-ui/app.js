@@ -418,6 +418,15 @@ function toolbar() {
 		'value="' +
 		esc(query) +
 		'"></div>' +
+		(currentView()?.type === 'table'
+			? action(
+					'property-visibility',
+					'Property visibility',
+					icon('eye'),
+					'tool',
+					'aria-expanded="false" aria-controls="menu"'
+				)
+			: '') +
 		action(
 			'settings',
 			'View settings',
@@ -1424,7 +1433,7 @@ function closeAnchoredMenu(anchor) {
 	return true;
 }
 function closeMenu() {
-	if (['page-defaults', 'more-views'].includes(menuAnchor?.dataset.action))
+	if (['page-defaults', 'more-views', 'property-visibility'].includes(menuAnchor?.dataset.action))
 		menuAnchor.setAttribute('aria-expanded', 'false');
 	menuAnchor = null;
 	const menu = $('#menu');
@@ -1924,49 +1933,8 @@ function menuFor(kind, button) {
 					'option'
 				)
 			);
-		case 'property-visibility': {
-			const properties = columns.filter((prop) => prop.id !== 'name' && !prop.secondary);
-			return (
-				action(
-					'back-view-settings',
-					'Back to view settings',
-					icon('left') + 'Property visibility',
-					'option'
-				) +
-				[false, true]
-					.map((hidden) => {
-						const label = hidden ? 'Hidden in this view' : 'Shown in this view';
-						const group = properties.filter((prop) => hiddenColumns.has(prop.id) === hidden);
-						return (
-							'<div role="group" aria-label="' +
-							label +
-							'">' +
-							menuLabel(label) +
-							(group.length
-								? group
-										.map((prop) =>
-											action(
-												'toggle-column',
-												(hidden ? 'Show ' : 'Hide ') + prop.label,
-												(prop.icon ? icon(prop.icon === 'Aa' ? 'letter-case' : prop.icon) : '') +
-													'<span class="visibility-label">' +
-													esc(prop.label) +
-													'</span>' +
-													'<span class="tick">' +
-													icon(hidden ? 'eye-off' : 'eye') +
-													'</span>',
-												'option',
-												'data-field="' + esc(prop.id) + '"'
-											)
-										)
-										.join('')
-								: '<div class="menu-label">None</div>') +
-							'</div>'
-						);
-					})
-					.join('')
-			);
-		}
+		case 'property-visibility':
+			return visibilityList();
 		case 'peek-menu':
 			return row === newRecord
 				? item('discard-new', 'Discard new page', 'close')
@@ -2218,23 +2186,15 @@ document.addEventListener('click', (event) => {
 			$('#toolbar [data-action=settings]').focus({ preventScroll: true });
 			break;
 		case 'settings':
-		case 'property-visibility':
-		case 'back-view-settings': {
-			const menu = $('#menu');
-			if (type === 'settings' && !menu.hidden && menu.dataset.settings === 'true') {
-				closeMenu();
-				break;
-			}
-			const settings = $('#toolbar [data-action="settings"]');
-			const visibility = type === 'property-visibility';
-			const focus = visibility ? 'back-view-settings' : 'property-visibility';
+		case 'property-visibility': {
+			const trigger = $('#menu').contains(button) ? $('#toolbar [data-action=settings]') : button;
 			showMenu(
-				settings,
-				menuFor(visibility ? type : 'settings', button),
-				type === 'settings' ? undefined : '[data-action="' + focus + '"]'
+				trigger,
+				menuFor(type, button),
+				type === 'property-visibility' ? '[data-action=toggle-column]' : undefined
 			);
-			menu.dataset.settings = 'true';
-			settings.setAttribute('aria-expanded', 'true');
+			trigger.setAttribute('aria-expanded', 'true');
+			if (trigger.dataset.action === 'settings') $('#menu').dataset.settings = 'true';
 			break;
 		}
 		case 'global-search':
@@ -2512,7 +2472,7 @@ document.addEventListener('keydown', (event) => {
 		} else if (!$('#menu').hidden) {
 			const anchor = menuAnchor;
 			closeMenu();
-			if (['page-defaults', 'more-views'].includes(anchor?.dataset.action))
+			if (['page-defaults', 'more-views', 'property-visibility'].includes(anchor?.dataset.action))
 				anchor.focus({ preventScroll: true });
 		} else if (peekId !== null) closePeek();
 		else if (narrowSidebar.matches && mobileSidebarOpen) setSidebar(false);
@@ -2927,6 +2887,7 @@ $('#view-options form').addEventListener('submit', (event) => event.preventDefau
 workspaceRoot
 	.querySelectorAll('[data-workspace-icon]')
 	.forEach((el) => (el.innerHTML = icon(el.dataset.workspaceIcon)));
+installPropertyOrder();
 layoutSidebar();
 refresh();
 workspaceRoot.dataset.ready = 'true';
