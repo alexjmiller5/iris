@@ -91,3 +91,7 @@ and `nix flake check` on macOS. The Nix check validates module configuration and
 a built app bundle. CI verifies web and desktop separately and deploys the web
 Worker on pushes to main. `.env.tpl` holds bootstrap references for the Iris CI
 Cloudflare credentials.
+
+## Cloudflare provisioning
+
+`scripts/provision.py` mints the `iris-deploy` account token with Individual Workers Editor on `iris`.
