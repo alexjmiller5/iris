@@ -833,6 +833,9 @@ function database() {
 	if (currentView()) currentView().layout = layoutForCurrentView();
 	const db = $('#database');
 	db.style.setProperty('--table-width', gridWidth() + 'px');
+	// The grid scrolls horizontally, but the surrounding workspace owns vertical scroll.
+	const main = $('#iris-workspace-main');
+	const top = main.scrollTop;
 	const horizontal = db.scrollLeft,
 		vertical = db.scrollTop;
 	if (!activeTableId) {
@@ -1026,6 +1029,7 @@ function database() {
 	db.scrollLeft = horizontal;
 	db.scrollTop = vertical;
 	updateBulk();
+	main.scrollTop = top;
 }
 function layoutControls(surface, mode) {
 	return recordLayouts
@@ -1228,8 +1232,8 @@ function closePeek(track = true) {
 	peekId = null;
 	peek();
 	const opener = old && $('#database [data-action="open-row"][data-row="' + CSS.escape(old) + '"]');
-	if (opener?.getClientRects().length) opener.focus();
-	else if (opener) opener.previousElementSibling?.focus();
+	if (opener?.getClientRects().length) opener.focus({ preventScroll: true });
+	else if (opener) opener.previousElementSibling?.focus({ preventScroll: true });
 	else if (wasNew || old !== null)
 		$('#toolbar [data-action=new-page]')?.focus({ preventScroll: true });
 	if (track) recordNavigation();
@@ -1493,6 +1497,8 @@ async function runGridAction(button, row) {
 	const actionId = button.dataset.rowAction;
 	const label = button.getAttribute('aria-label');
 	const restoreFocus = button.matches(':focus');
+	const selector = '#database [data-row-action="' + CSS.escape(actionId) + '"]';
+	const index = restoreFocus ? [...document.querySelectorAll(selector)].indexOf(button) : -1;
 	const bounds = button.getBoundingClientRect();
 	pendingWrites++;
 	button.setAttribute('aria-busy', 'true');
@@ -1520,12 +1526,15 @@ async function runGridAction(button, row) {
 	deferredRefresh = false;
 	await openLocalTable(table, view.id, { refresh: true });
 	if (activeTableId !== table || currentView()?.id !== view.id) return;
-	const selector = '#database [data-row-action="' + CSS.escape(actionId) + '"]';
 	const updatedButton = $(selector + '[data-row="' + CSS.escape(row.id) + '"]');
-	if (restoreFocus && document.activeElement === document.body)
-		(updatedButton ?? $(selector) ?? $('#toolbar [aria-selected="true"]'))?.focus({
+	if (restoreFocus && document.activeElement === document.body) {
+		// A filtered-out row should leave keyboard navigation at the same place.
+		const buttons = document.querySelectorAll(selector);
+		const nearby = buttons[Math.min(index, buttons.length - 1)];
+		(updatedButton ?? nearby ?? $('#toolbar [aria-selected="true"]'))?.focus({
 			preventScroll: true
 		});
+	}
 	showGridActionResult(updatedButton, bounds, label + ' applied.', 'success');
 }
 function sameValue(left, right) {
@@ -1612,7 +1621,7 @@ function editCell(button, row, col) {
 			Math.max(originalHeight, Math.min(available, Math.max(input.scrollHeight, 34))) + 'px';
 	}
 	if (expanding) sizeEditor();
-	input.focus();
+	input.focus({ preventScroll: true });
 	if (input.type === 'text' || expanding) input.select();
 	let finishing = false;
 	let failed = false;

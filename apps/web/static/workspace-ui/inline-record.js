@@ -55,8 +55,6 @@ function openInlineRecord(button) {
 			rows.splice(last ? rows.indexOf(last) + 1 : rows.length, 0, row);
 			// Replace the draft with the saved row in one render. Removing it first
 			// shrinks the scroll range while the table is still at the bottom.
-			const main = $('#iris-workspace-main');
-			const top = main.scrollTop;
 			finishInlineRecord = null;
 			database();
 			announceNewRecord(row, grid.querySelector('.footer-new'));
@@ -70,7 +68,6 @@ function openInlineRecord(button) {
 							'"]'
 					)
 					?.focus({ preventScroll: true });
-			if (footer) main.scrollTop = top;
 		} else {
 			finishInlineRecord = null;
 			host.remove();

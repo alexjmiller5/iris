@@ -9,6 +9,8 @@ if (!source || new URL(origin).hostname !== '127.0.0.1')
 const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
 hub.db.db.exec(`
+	WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<90)
+	INSERT INTO widgets(id,title,status) SELECT 'w'||n,'Widget '||n,'Dynamic' FROM nums;
 	UPDATE catalog_properties
 	SET options_sql = 'SELECT ''Dynamic'' AS value UNION ALL SELECT ''Completed'''
 	WHERE id='widgets.status';
@@ -30,9 +32,15 @@ try {
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
 	await page.getByRole('complementary', { name: 'Workspace' })
 		.getByRole('button', { name: 'Widgets', exact: true }).click({ timeout: 45_000 });
-	const secondRow = page.locator('[data-record="second-record"]');
-	await expect(secondRow).toBeVisible();
-	const done = secondRow.getByRole('button', { name: 'Done', exact: true });
+	const main = page.locator('#iris-workspace-main');
+	const position = () => main.evaluate(el => el.scrollTop);
+	const records = page.locator('#database [data-record]');
+	await expect(records.nth(45)).toBeAttached();
+	const id = (await records.nth(42).getAttribute('data-record'))!;
+	const targetRow = page.locator(`[data-record="${id}"]`);
+	await targetRow.evaluate(el => el.scrollIntoView({ block: 'center' }));
+	await expect(targetRow).toBeVisible();
+	const done = targetRow.getByRole('button', { name: 'Done', exact: true });
 	for (const appearance of ['dark', 'light']) {
 		await page.evaluate((theme) => { document.documentElement.dataset.appearance = theme; }, appearance);
 		await page.mouse.move(0, 0);
@@ -65,22 +73,43 @@ try {
 	await done.click();
 	await expect(notice).toHaveAttribute('data-tone', 'error');
 	await expect(page.locator('#workspace-error')).toContainText('Fixture action refused');
+	const before = await position();
+	expect(before).toBeGreaterThan(1000);
 	await done.click();
 	await expect(done).toHaveAttribute('aria-busy', 'true');
 	await expect(done).toBeDisabled();
 	await done.dispatchEvent('click');
 	expect(await runActionTest.evaluate((test) => test.calls())).toBe(2);
 	await runActionTest.evaluate((test) => test.finish());
-	await expect(secondRow).toHaveCount(0);
+	await expect(targetRow).toHaveCount(0);
 	await expect(notice).toBeHidden();
 	await expect(page.locator('#live')).toHaveText('Done applied.');
 	await runActionTest.dispose();
+	expect(await position()).toBe(before);
+	await expect(records.nth(42).getByRole('button', { name: 'Done', exact: true })).toBeFocused();
+	await page.keyboard.press('Tab');
+	expect(await position()).toBe(before);
 	await expect.poll(() =>
-		(hub.db.db.query("SELECT status FROM widgets WHERE id='second-record'").get() as { status: string }).status,
+		(hub.db.db.query("SELECT status FROM widgets WHERE id=?").get(id) as { status: string }).status,
 		{ timeout: 20_000 }
 	).toBe('Completed');
 
-	console.log('Row actions show failures, block a second click while running, and announce success without a popup when the row leaves the view.');
+	const next = records.nth(42);
+	const nextId = await next.getAttribute('data-record');
+	await next.locator('[data-action=cell][data-field=name]').click();
+	const input = next.locator('.cell-input');
+	await input.fill('Edited in place');
+	await input.press('Enter');
+	await expect(input).toHaveCount(0);
+	await expect(next).toContainText('Edited in place');
+	expect(await position()).toBe(before);
+	await next.hover();
+	await next.locator('[data-select-row]').check();
+	await page.locator('[data-action=bulk-trash]').click();
+	await expect(page.locator(`[data-record="${nextId}"]`)).toHaveCount(0);
+	expect(await position()).toBe(before);
+
+	console.log('Row actions handle failure and success, and filtered actions, edits and trash keep the workspace in place.');
 } finally {
 	await browser.close();
 	hub.server.stop(true);
