@@ -824,13 +824,57 @@ function moveGridColumn(id, target, after) {
 function gridWidth() {
 	return 70 + gridColumns().reduce((sum, col) => sum + col.width, 0);
 }
-let pendingCells;
-function database() {
+// Scroll events run before paint. IntersectionObserver delivery can be a frame
+// too late when the thumb jumps past the buffered rows.
+let fillVisibleRows;
+function prepareTableViewport(main, body, data, renderCells) {
+	const records = Array.from(body.rows).slice(0, data.length);
+	const mounted = new Set();
+	records.forEach((row, i) => {
+		if (row.cells.length > 1) mounted.add(i);
+	});
+	return () => {
+		const viewport = main.getBoundingClientRect();
+		// Locate the first visible row even if an editor has expanded a cell.
+		let low = 0;
+		let high = records.length;
+		while (low < high) {
+			const mid = (low + high) >>> 1;
+			if (records[mid].getBoundingClientRect().bottom <= viewport.top) low = mid + 1;
+			else high = mid;
+		}
+		// Unwrapped rows are at least 36px. Buffer a screen in each direction.
+		const screenRows = Math.ceil(viewport.height / 36) + 1;
+		const start = Math.max(0, low - screenRows);
+		const end = Math.min(records.length, low + 2 * screenRows);
+		// Keep the checkbox and row geometry, including during rapid reversals.
+		for (const i of mounted) {
+			if (i >= start && i < end) continue;
+			const row = records[i];
+			if (
+				row.contains(document.activeElement) ||
+				row.contains(inlineEdit) ||
+				row.contains(menuAnchor)
+			)
+				continue;
+			row.replaceChildren(row.firstElementChild);
+			mounted.delete(i);
+		}
+		for (let i = start; i < end; i++) {
+			if (mounted.has(i)) continue;
+			records[i].insertAdjacentHTML('beforeend', renderCells(data[i]));
+			mounted.add(i);
+		}
+	};
+}
+$('#iris-workspace-main').addEventListener('scroll', () => fillVisibleRows?.(), { passive: true });
+window.addEventListener('resize', () => fillVisibleRows?.());
+
+function database({ append = false } = {}) {
 	if (inlineEdit || finishInlineRecord) return;
 	hideColumnDescription();
 	galleryObserver.disconnect();
-	pendingCells?.disconnect();
-	pendingCells = undefined;
+	fillVisibleRows = undefined;
 	tableContinuationObserver.disconnect();
 	deferredTableContinuation = false;
 	if (currentView()) currentView().layout = layoutForCurrentView();
@@ -938,7 +982,7 @@ function database() {
 						'</td>'
 				)
 				.join('') + '<td></td>';
-		db.innerHTML =
+		const header =
 			'<table aria-label="' +
 			esc(title) +
 			'" style="width:' +
@@ -995,8 +1039,16 @@ function database() {
 					(writable && backend?.addProperty ? '' : ' disabled'),
 				writable ? 'Add property' : 'This table is read-only'
 			) +
-			'</th></tr></thead><tbody>' +
+			'</th></tr></thead><tbody>';
+		// Only extend a stable prefix. Sorting or promoting a retained record
+		// can put new rows between existing ones and needs a fresh layout.
+		const existing = append && db.querySelector('tbody');
+		const extend =
+			existing && Array.from(existing.rows).every((tr, i) => tr.dataset.record === data[i]?.id);
+		const offset = extend ? existing.rows.length : 0;
+		const markup =
 			data
+				.slice(offset)
 				.map(
 					(row, index) =>
 						'<tr data-record="' +
@@ -1009,7 +1061,7 @@ function database() {
 						'" ' +
 						(selectedRows.has(row.id) ? 'checked' : '') +
 						'><span class="selection-mark" aria-hidden="true"></span></td>' +
-						(index >= start && index < end ? renderCells(row) : '') +
+						(index + offset >= start && index + offset < end ? renderCells(row) : '') +
 						'</tr>'
 				)
 				.join('') +
@@ -1024,27 +1076,20 @@ function database() {
 					'">' +
 					action('new', '', icon('plus') + ' New page', 'footer-new') +
 					'</td></tr>'
-				: '') +
-			'</tbody></table>' +
-			(moreRows
-				? '<div class="table-continuation" aria-hidden="true"></div>'
-				: '<div class="count">Count ' + data.length + '</div>');
+				: '');
+		const tail = moreRows
+			? '<div class="table-continuation" aria-hidden="true"></div>'
+			: '<div class="count">Count ' + data.length + '</div>';
+
+		if (extend) {
+			existing.insertAdjacentHTML('beforeend', markup);
+			db.querySelector('.table-continuation')?.remove();
+			db.insertAdjacentHTML('beforeend', tail);
+		} else {
+			db.innerHTML = header + markup + '</tbody></table>' + tail;
+		}
 		if (defer) {
-			const body = db.querySelector('tbody');
-			pendingCells = new IntersectionObserver(
-				(entries, observer) => {
-					if (observer !== pendingCells) return;
-					for (const { target, isIntersecting } of entries) {
-						if (!isIntersecting) continue;
-						observer.unobserve(target);
-						target.insertAdjacentHTML('beforeend', renderCells(data[target.sectionRowIndex]));
-					}
-				},
-				{ root: main, rootMargin: '540px 0px' }
-			);
-			for (let i = 0; i < data.length; i++) {
-				if (i < start || i >= end) pendingCells.observe(body.rows[i]);
-			}
+			fillVisibleRows = prepareTableViewport(main, db.querySelector('tbody'), data, renderCells);
 		}
 		const continuation = db.querySelector('.table-continuation');
 		if (continuation) tableContinuationObserver.observe(continuation);
@@ -1058,6 +1103,7 @@ function database() {
 	db.scrollTop = vertical;
 	updateBulk();
 	main.scrollTop = top;
+	if (top) fillVisibleRows?.();
 	if (focusedAction) {
 		const row = CSS.escape(focusedAction.row);
 		const actionId = CSS.escape(focusedAction.rowAction);

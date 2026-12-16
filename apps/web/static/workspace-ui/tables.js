@@ -19,7 +19,7 @@ const tableContinuationObserver = new IntersectionObserver(
 		}
 		void openLocalTable(activeTableId, currentView()?.id ?? current, { append: true });
 	},
-	{ root: document.querySelector('#iris-workspace-main'), rootMargin: '0px 0px 800px 0px' }
+	{ root: document.querySelector('#iris-workspace-main'), rootMargin: '0px 0px 3600px 0px' }
 );
 
 const preferences = new Map();
@@ -435,7 +435,7 @@ async function openLocalTable(
 			rows.push(...next.filter((row) => !ids.has(row.id)));
 			moreRows = Boolean(payload.more);
 			loadedOffset += next.length;
-			database();
+			database({ append: !promoted.size });
 		} else {
 			if (!refresh) {
 				closeMenu();

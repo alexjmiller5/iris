@@ -113,9 +113,21 @@ try {
 
 	expect(await rows.count()).toBe(500);
 	expect(await rows.locator('.title-cell').count()).toBeLessThan(100);
-	await rows.nth(310).scrollIntoViewIfNeeded();
-	await expect(rows.nth(310).locator('.title-cell')).toBeVisible();
-	await rows.first().scrollIntoViewIfNeeded();
+	// A retrying locator would miss an empty frame before IntersectionObserver runs.
+	async function jump(index: number) {
+		const ready = await main.evaluate(async (scroller, index) => {
+			const records = () => scroller.querySelectorAll('tr[data-record]');
+			const scrolled = new Promise<void>((resolve) =>
+				scroller.addEventListener('scroll', () => resolve(), { once: true })
+			);
+			records()[index].scrollIntoView({ block: 'center' });
+			await scrolled;
+			return Boolean(records()[index]?.querySelector('.title-cell'));
+		}, index);
+		expect(ready, 'Row ' + index + ' populated during scroll').toBe(true);
+	}
+	await jump(310);
+	await jump(0);
 	await expect(footer).toHaveCount(0);
 	await expect(count).toHaveCount(0);
 
@@ -181,6 +193,12 @@ try {
 	await expect(footer).toHaveCount(0);
 	await approachBottom();
 	await expect(rows).toHaveCount(1008);
+	await jump(720);
+	await jump(220);
+	await jump(470);
+	await jump(820);
+	expect(await rows.locator('.title-cell').count()).toBeLessThan(150);
+	await jump(0);
 	const ids = await rows.evaluateAll((elements) =>
 		elements.map((row) => row.getAttribute('data-record'))
 	);
