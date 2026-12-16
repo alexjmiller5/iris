@@ -208,7 +208,7 @@ function tableLinks(favorites) {
 			action(
 				'open-table',
 				'',
-				icon('table') + '<span>' + esc(table.title) + '</span>',
+				icon('table') + '<span>' + esc(table.title) + '</span>' + tableMark(table),
 				table.id === activeTableId ? 'active' : '',
 				'data-table="' +
 					esc(table.id) +

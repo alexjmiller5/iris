@@ -270,7 +270,12 @@ function renderTop() {
 }
 function heading() {
 	$('#heading').innerHTML =
-		'<span class="big-icon">' + icon('table') + '</span><h1>' + esc(title) + '</h1>';
+		'<span class="big-icon">' +
+		icon('table') +
+		'</span><h1>' +
+		esc(title) +
+		'</h1>' +
+		tableMark(tableEntries.find((entry) => entry.id === activeTableId));
 }
 const viewStripObserver = new ResizeObserver(layoutViewTabs);
 function layoutViewTabs() {
@@ -359,7 +364,8 @@ function toolbar() {
 					(icon(view.icon) || icon(viewIcons[view.type] ?? 'table')) +
 						'<span>' +
 						esc(view.name) +
-						'</span>',
+						'</span>' +
+						tableMark(tableEntries.find((entry) => entry.id === activeTableId)),
 					current === view.name ? 'current' : '',
 					'role="tab" aria-selected="' +
 						(current === view.name) +
@@ -1013,7 +1019,8 @@ function database({ append = false } = {}) {
 										'<span class="column-label">' +
 										esc(col.label) +
 										'</span>' +
-										columnInfoMarkup(col),
+										columnInfoMarkup(col) +
+										columnMark(col),
 									'head-cell',
 									'data-field="' +
 										esc(col.id) +

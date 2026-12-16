@@ -347,8 +347,17 @@ async function openSnapshot() {
 
 async function snapshot(): Promise<WorkspaceSnapshot> {
 	const status = await syncStatus(db);
+	const catalog = await local.catalog({});
+	const views = new Set(
+		(await db.all("SELECT name FROM sqlite_master WHERE type='view'")).map((row) => row.name)
+	);
 	return {
-		catalog: await local.catalog({}),
+		catalog: {
+			...catalog,
+			tables: catalog.tables.map((table) =>
+				views.has(table.id) ? { ...table, sqlView: true, readOnly: true } : table
+			)
+		},
 		status,
 		undo: (await local.undoStatus({})).action,
 		lastSync: status.lastSuccessfulSync,

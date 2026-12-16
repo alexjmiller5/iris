@@ -1,6 +1,34 @@
 const columnButton = (id) => $('#database .head-cell[data-field="' + CSS.escape(id) + '"]');
 let describedColumn = null;
 
+function readOnlyMark(reason) {
+	return (
+		'<span class="read-only-mark" role="img" aria-label="Read only. ' +
+		esc(reason) +
+		'" data-read-only="' +
+		esc(reason) +
+		'">' +
+		icon('pencil-off') +
+		'</span>'
+	);
+}
+function tableMark(table) {
+	return table?.readOnly
+		? readOnlyMark(
+				table.sqlView
+					? 'This SQL view shows calculated results. Edit the source records to update them.'
+					: 'This table is read only.'
+			)
+		: '';
+}
+function columnMark(col) {
+	if (!writable || !col.readOnly) return '';
+	return readOnlyMark(
+		col.derived
+			? 'This value is calculated from other data. Edit the source values to change it.'
+			: 'This property cannot be edited directly.'
+	);
+}
 function columnInfoMarkup(col) {
 	return columnDescription(col)
 		? '<span class="column-info" data-column-info aria-hidden="true">' + icon('info') + '</span>'
@@ -18,12 +46,15 @@ function showColumnDescription(button) {
 	const col = columns.find((item) => item.id === button.dataset.field);
 	const description = col && columnDescription(col);
 	if (!description) return;
+	showPropertyHint(button, col.label, description);
+}
+function showPropertyHint(button, label, description) {
 	hideColumnDescription();
 	const tip = $('#column-tooltip');
-	tip.firstElementChild.textContent = col.label;
+	tip.firstElementChild.textContent = label;
 	tip.lastElementChild.textContent = description;
 	tip.hidden = false;
-	const rect = button.closest('th').getBoundingClientRect();
+	const rect = (button.closest('th') ?? button).getBoundingClientRect();
 	const gap = 6,
 		gutter = 8;
 	const above = rect.top - tip.offsetHeight - gap;
@@ -52,6 +83,30 @@ function columnEditorMarkup(col) {
 }
 function installColumnEditor() {
 	installPropertyCreator();
+	for (const eventName of ['pointerover', 'focusin'])
+		document.addEventListener(eventName, (event) => {
+			const mark =
+				event.target.closest('[data-read-only]') ??
+				(eventName === 'focusin' &&
+					event.target.matches('button:focus-visible') &&
+					event.target.querySelector('[data-read-only]'));
+			if (mark && !drag && $('#menu').hidden)
+				showPropertyHint(
+					eventName === 'focusin' ? event.target : mark,
+					'Read only',
+					mark.dataset.readOnly
+				);
+		});
+	for (const eventName of ['pointerout', 'focusout'])
+		document.addEventListener(eventName, (event) => {
+			if (
+				describedColumn &&
+				(eventName === 'focusout'
+					? event.target === describedColumn
+					: describedColumn.matches('[data-read-only]') && event.target.contains(describedColumn))
+			)
+				hideColumnDescription();
+		});
 	const database = $('#database');
 	database.addEventListener('pointerover', (event) => {
 		const info = event.target.closest('[data-column-info]');

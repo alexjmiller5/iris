@@ -39,10 +39,11 @@ type Column = {
 	type: string;
 	width: number;
 	description?: string;
+	derived?: boolean;
 	readOnly: boolean;
 };
 type Entry = { column: Column; property: Property | null };
-type Table = { id: string; title: string };
+type Table = { id: string; title: string; readOnly: boolean; sqlView: boolean };
 type ActionColumn = {
 	id: string;
 	actionId: string;
@@ -140,6 +141,7 @@ function entries(properties: Property[], display: string | undefined, writable: 
 		column: {
 			id: 'name',
 			source: displayProperty?.col,
+			derived: Boolean(displayProperty?.derived_by),
 			label: displayProperty?.label || 'Name',
 			type: 'text',
 			width: 277,
@@ -164,6 +166,7 @@ function entries(properties: Property[], display: string | undefined, writable: 
 					column: {
 						id: property.col === 'name' ? 'property:name' : property.col,
 						source: property.col,
+						derived: Boolean(property.derived_by),
 						label: property.label || property.col,
 						type,
 						width: 145,
@@ -222,7 +225,9 @@ export class CutoutWorkspace {
 		const availableTables = catalog.tables.filter((entry) => entry.id !== preferenceTable);
 		const tables: Table[] = availableTables.map((table) => ({
 			id: String(table.id),
-			title: titleOf(table)
+			title: titleOf(table),
+			readOnly: Boolean(table.readOnly),
+			sqlView: Boolean(table.sqlView)
 		}));
 		const table =
 			availableTables.find((entry) => entry.id === (tableId || this.lastTable)) ??
@@ -256,6 +261,8 @@ export class CutoutWorkspace {
 			hasPreferences ? this.loadPreferences(id) : null,
 			this.database.request('writeability', { table: 'views' })
 		]);
+		const active = tables.find((entry) => entry.id === id);
+		if (active) active.readOnly ||= !permissions.writable;
 		const display = typeof table.display === 'string' ? table.display : undefined;
 		const properties = catalog.properties.filter((property) => property.tbl === id);
 		const columns = entries(properties, display, permissions.writable);

@@ -2723,6 +2723,39 @@ button,
 	}
 }
 
+.read-only-mark {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	width: 16px;
+	height: 20px;
+	border-radius: 4px;
+	color: light-dark(#77756f, #aaa8a3);
+	cursor: help;
+}
+.read-only-mark:hover {
+	background: var(--hover);
+	color: var(--text);
+}
+.read-only-mark .ico {
+	width: 14px;
+	height: 14px;
+	pointer-events: none;
+}
+#heading .read-only-mark .ico {
+	width: 19px;
+	height: 19px;
+}
+#top .workspace-tab-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+#top .workspace-tab-label > span:first-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
 .column-info {
 	flex: none;
 	display: inline-grid;

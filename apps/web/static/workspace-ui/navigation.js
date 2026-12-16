@@ -87,7 +87,10 @@ function renderWorkspaceTabs(focus = false) {
 				action(
 					'switch-workspace-tab',
 					label,
-					esc(label),
+					'<span>' +
+						esc(label) +
+						'</span>' +
+						tableMark(tableEntries.find((entry) => entry.id === tab.entries[tab.index].table)),
 					'workspace-tab-label',
 					attrs +
 						' draggable="true" role="tab" aria-controls="workspace" aria-selected="' +

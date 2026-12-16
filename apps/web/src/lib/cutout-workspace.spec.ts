@@ -24,6 +24,7 @@ function fixture(
 					catalog: {
 						tables: [
 							{ id: 'widgets', label: 'Widgets', display: 'title' },
+							{ id: 'report', readOnly: true, sqlView: true },
 							...(viewOrder ? [{ id: 'iris_preferences' }] : [])
 						],
 						properties: [
@@ -131,6 +132,15 @@ describe('replacement workspace database adapter', () => {
 		const { calls, workspace } = fixture();
 		const loaded = await workspace.load('widgets', 'saved');
 		expect(loaded.activeView).toBe('Ready');
+		expect(loaded.tables.find((table) => table.id === 'report')).toMatchObject({
+			readOnly: true,
+			sqlView: true
+		});
+		expect(loaded.columns.find((column) => column.id === 'computed')).toMatchObject({
+			readOnly: true,
+			derived: true
+		});
+		expect(loaded.columns.find((column) => column.id === 'name')?.readOnly).toBe(false);
 		expect(loaded.rows[0]).toMatchObject({
 			id: 'opaque-id',
 			name: 'Real row',
