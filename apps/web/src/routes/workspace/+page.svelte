@@ -45,6 +45,7 @@
 		irisWorkspaceReviewEdit?: (table: string, row: string, message: string) => Promise<void>;
 	};
 	const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+	let workspace: CutoutWorkspace;
 	let database = $state<WorkspaceDatabase | null>(null);
 	let dialog = $state<HTMLDialogElement>();
 	let endpoint = $state('');
@@ -105,6 +106,8 @@
 				if (connection?.token !== next.token) return;
 				syncing = active;
 				syncError = error;
+				// Even a failed sync can commit a partial pull.
+				if (error) workspace.invalidateCatalog();
 				status =
 					error || (active ? 'Syncing…' : remembered ? 'Connected' : 'Connected for this page.');
 				updateConnection();
@@ -247,13 +250,14 @@
 			return;
 		}
 		const startupTimer = setTimeout(() => (startupSlow = true), 12000);
-		const workspace = new CutoutWorkspace(worker, () => connection);
+		workspace = new CutoutWorkspace(worker, () => connection);
 		database = worker;
 		sessionChannel = new BroadcastChannel('iris:soma-session');
 		sessionChannel.onmessage = (event) => {
 			if (event.data === 'signed-out') disconnect();
 		};
 		function changed() {
+			workspace.invalidateCatalog();
 			tableSnapshotRevision++;
 			scheduleRefresh();
 			void updateSyncSnapshot(worker);

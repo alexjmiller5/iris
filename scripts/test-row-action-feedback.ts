@@ -9,7 +9,7 @@ if (!source || new URL(origin).hostname !== '127.0.0.1')
 const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
 hub.db.db.exec(`
-	WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<90)
+	WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<180)
 	INSERT INTO widgets(id,title,status) SELECT 'w'||n,'Widget '||n,'Dynamic' FROM nums;
 	UPDATE catalog_properties
 	SET options_sql = 'SELECT ''Dynamic'' AS value UNION ALL SELECT ''Completed'''
@@ -35,8 +35,8 @@ try {
 	const main = page.locator('#iris-workspace-main');
 	const position = () => main.evaluate(el => el.scrollTop);
 	const records = page.locator('#database [data-record]');
-	await expect(records.nth(45)).toBeAttached();
-	const id = (await records.nth(42).getAttribute('data-record'))!;
+	await expect(records.nth(115)).toBeAttached();
+	const id = (await records.nth(112).getAttribute('data-record'))!;
 	const targetRow = page.locator(`[data-record="${id}"]`);
 	await targetRow.evaluate(el => el.scrollIntoView({ block: 'center' }));
 	await expect(targetRow).toBeVisible();
@@ -86,7 +86,7 @@ try {
 	await expect(page.locator('#live')).toHaveText('Done applied.');
 	await runActionTest.dispose();
 	expect(await position()).toBe(before);
-	await expect(records.nth(42).getByRole('button', { name: 'Done', exact: true })).toBeFocused();
+	await expect(records.nth(112).getByRole('button', { name: 'Done', exact: true })).toBeFocused();
 	await page.keyboard.press('Tab');
 	expect(await position()).toBe(before);
 	await expect.poll(() =>
@@ -94,7 +94,7 @@ try {
 		{ timeout: 20_000 }
 	).toBe('Completed');
 
-	const next = records.nth(42);
+	const next = records.nth(112);
 	const nextId = await next.getAttribute('data-record');
 	await next.locator('[data-action=cell][data-field=name]').click();
 	const input = next.locator('.cell-input');

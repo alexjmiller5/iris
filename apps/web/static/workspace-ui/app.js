@@ -824,10 +824,13 @@ function moveGridColumn(id, target, after) {
 function gridWidth() {
 	return 70 + gridColumns().reduce((sum, col) => sum + col.width, 0);
 }
+let pendingCells;
 function database() {
 	if (inlineEdit || finishInlineRecord) return;
 	hideColumnDescription();
 	galleryObserver.disconnect();
+	pendingCells?.disconnect();
+	pendingCells = undefined;
 	tableContinuationObserver.disconnect();
 	deferredTableContinuation = false;
 	if (currentView()) currentView().layout = layoutForCurrentView();
@@ -836,6 +839,7 @@ function database() {
 	// The grid scrolls horizontally, but the surrounding workspace owns vertical scroll.
 	const main = $('#iris-workspace-main');
 	const top = main.scrollTop;
+	const focusedAction = db.querySelector('[data-row-action]:focus')?.dataset;
 	const horizontal = db.scrollLeft,
 		vertical = db.scrollTop;
 	if (!activeTableId) {
@@ -903,6 +907,37 @@ function database() {
 			'</div>';
 	} else {
 		const cols = gridColumns();
+		// Keep row identity, height and checkboxes for the full page. Wrapped rows
+		// need their content immediately to establish their natural height.
+		const defer = data.length > 100 && !cols.some((col) => wrappedColumns.has(col.id));
+		const start = defer ? Math.max(0, Math.floor(top / 36) - 20) : 0;
+		const end = defer ? Math.ceil((top + main.clientHeight) / 36) + 16 : data.length;
+		const renderCells = (row) =>
+			cols
+				.map(
+					(col) =>
+						'<td data-col="' +
+						esc(col.id) +
+						'"' +
+						(wrappedColumns.has(col.id)
+							? ' class="wrapped-column"'
+							: ['text', 'markdown', 'derived', 'url', 'email', 'phone', 'json'].includes(
+										col.type
+								  ) && !options[col.id]?.length
+								? ' class="fill-text"'
+								: '') +
+						'>' +
+						(col.id === 'name'
+							? titleCell(cell(col, row), {
+									name: row.name,
+									action: 'open-row',
+									idAttribute: 'data-row',
+									id: row.id
+								})
+							: cell(col, row)) +
+						'</td>'
+				)
+				.join('') + '<td></td>';
 		db.innerHTML =
 			'<table aria-label="' +
 			esc(title) +
@@ -963,7 +998,7 @@ function database() {
 			'</th></tr></thead><tbody>' +
 			data
 				.map(
-					(row) =>
+					(row, index) =>
 						'<tr data-record="' +
 						esc(row.id) +
 						'"><td class="selection-cell">' +
@@ -974,32 +1009,8 @@ function database() {
 						'" ' +
 						(selectedRows.has(row.id) ? 'checked' : '') +
 						'><span class="selection-mark" aria-hidden="true"></span></td>' +
-						cols
-							.map(
-								(col) =>
-									'<td data-col="' +
-									esc(col.id) +
-									'"' +
-									(wrappedColumns.has(col.id)
-										? ' class="wrapped-column"'
-										: ['text', 'markdown', 'derived', 'url', 'email', 'phone', 'json'].includes(
-													col.type
-											  ) && !options[col.id]?.length
-											? ' class="fill-text"'
-											: '') +
-									'>' +
-									(col.id === 'name'
-										? titleCell(cell(col, row), {
-												name: row.name,
-												action: 'open-row',
-												idAttribute: 'data-row',
-												id: row.id
-											})
-										: cell(col, row)) +
-									'</td>'
-							)
-							.join('') +
-						'<td></td></tr>'
+						(index >= start && index < end ? renderCells(row) : '') +
+						'</tr>'
 				)
 				.join('') +
 			(!data.length && !moreRows
@@ -1018,6 +1029,23 @@ function database() {
 			(moreRows
 				? '<div class="table-continuation" aria-hidden="true"></div>'
 				: '<div class="count">Count ' + data.length + '</div>');
+		if (defer) {
+			const body = db.querySelector('tbody');
+			pendingCells = new IntersectionObserver(
+				(entries, observer) => {
+					if (observer !== pendingCells) return;
+					for (const { target, isIntersecting } of entries) {
+						if (!isIntersecting) continue;
+						observer.unobserve(target);
+						target.insertAdjacentHTML('beforeend', renderCells(data[target.sectionRowIndex]));
+					}
+				},
+				{ root: main, rootMargin: '540px 0px' }
+			);
+			for (let i = 0; i < data.length; i++) {
+				if (i < start || i >= end) pendingCells.observe(body.rows[i]);
+			}
+		}
 		const continuation = db.querySelector('.table-continuation');
 		if (continuation) tableContinuationObserver.observe(continuation);
 	}
@@ -1030,6 +1058,13 @@ function database() {
 	db.scrollTop = vertical;
 	updateBulk();
 	main.scrollTop = top;
+	if (focusedAction) {
+		const row = CSS.escape(focusedAction.row);
+		const actionId = CSS.escape(focusedAction.rowAction);
+		db.querySelector(`[data-row="${row}"][data-row-action="${actionId}"]`)?.focus({
+			preventScroll: true
+		});
+	}
 }
 function layoutControls(surface, mode) {
 	return recordLayouts
@@ -1498,7 +1533,8 @@ async function runGridAction(button, row) {
 	const label = button.getAttribute('aria-label');
 	const restoreFocus = button.matches(':focus');
 	const selector = '#database [data-row-action="' + CSS.escape(actionId) + '"]';
-	const index = restoreFocus ? [...document.querySelectorAll(selector)].indexOf(button) : -1;
+	// Offscreen rows may not have mounted their action buttons yet.
+	const index = button.closest('tr')?.sectionRowIndex ?? -1;
 	const bounds = button.getBoundingClientRect();
 	pendingWrites++;
 	button.setAttribute('aria-busy', 'true');
@@ -1529,8 +1565,8 @@ async function runGridAction(button, row) {
 	const updatedButton = $(selector + '[data-row="' + CSS.escape(row.id) + '"]');
 	if (restoreFocus && document.activeElement === document.body) {
 		// A filtered-out row should leave keyboard navigation at the same place.
-		const buttons = document.querySelectorAll(selector);
-		const nearby = buttons[Math.min(index, buttons.length - 1)];
+		const records = document.querySelectorAll('#database tr[data-record]');
+		const nearby = records[Math.min(index, records.length - 1)]?.querySelector(selector);
 		(updatedButton ?? nearby ?? $('#toolbar [aria-selected="true"]'))?.focus({
 			preventScroll: true
 		});

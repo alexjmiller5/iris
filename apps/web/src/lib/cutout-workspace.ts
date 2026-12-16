@@ -17,6 +17,7 @@ import {
 	type ViewPresentation,
 	type Row
 } from 'iris-core/client';
+import type { WorkspaceSnapshot } from './database-contract';
 import { calendarContext } from './calendar-context';
 import type { WorkspaceDatabase } from './database';
 import {
@@ -184,6 +185,24 @@ function shapeRow(row: Row, columns: Entry[]): Patch {
 export class CutoutWorkspace {
 	private readonly columnsByTable = new Map<string, Entry[]>();
 	private readonly revisions = new Map<string, Map<string, Row>>();
+	private catalog?: Promise<WorkspaceSnapshot['catalog']>;
+
+	invalidateCatalog() {
+		this.catalog = undefined;
+	}
+
+	private loadCatalog() {
+		if (!this.catalog) {
+			const pending = this.database.request('snapshot').then(({ catalog }) => catalog);
+			this.catalog = pending;
+			// A late failure must not discard a newer catalog after a sync.
+			void pending.catch(() => {
+				if (this.catalog === pending) this.invalidateCatalog();
+			});
+		}
+		return this.catalog;
+	}
+
 	private lastTable = '';
 	private writes: Promise<void> = Promise.resolve();
 
@@ -199,7 +218,7 @@ export class CutoutWorkspace {
 		minimumRows = 0,
 		retainedIds: string[] = []
 	) {
-		const { catalog } = await this.database.request('snapshot');
+		const catalog = await this.loadCatalog();
 		const availableTables = catalog.tables.filter((entry) => entry.id !== preferenceTable);
 		const tables: Table[] = availableTables.map((table) => ({
 			id: String(table.id),

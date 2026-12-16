@@ -106,6 +106,16 @@ function fixture(
 }
 
 describe('replacement workspace database adapter', () => {
+	it('reuses the catalog across loads until a database change, but always queries rows', async () => {
+		const { calls, workspace } = fixture();
+		await workspace.load('widgets');
+		await workspace.load('widgets', 'saved');
+		expect(calls.filter(([method]) => method === 'snapshot')).toHaveLength(1);
+		expect(calls.filter(([method]) => method === 'rows')).toHaveLength(2);
+		workspace.invalidateCatalog();
+		await workspace.load('widgets');
+		expect(calls.filter(([method]) => method === 'snapshot')).toHaveLength(2);
+	});
 	it('queries the first ordered view on table entry and preserves an explicit view', async () => {
 		const { calls, workspace } = fixture(false, true, revision, ['removed', 'alternate', 'saved']);
 		expect((await workspace.load('widgets')).activeView).toBe('Undated');

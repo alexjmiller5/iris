@@ -112,6 +112,10 @@ try {
 	expect(await page.evaluate(() => localStorage.getItem('iris.workspace.favorites'))).toBeNull();
 
 	expect(await rows.count()).toBe(500);
+	expect(await rows.locator('.title-cell').count()).toBeLessThan(100);
+	await rows.nth(310).scrollIntoViewIfNeeded();
+	await expect(rows.nth(310).locator('.title-cell')).toBeVisible();
+	await rows.first().scrollIntoViewIfNeeded();
 	await expect(footer).toHaveCount(0);
 	await expect(count).toHaveCount(0);
 
@@ -206,6 +210,7 @@ try {
 	await expect(footer).toHaveCount(1);
 	await expect(page.getByRole('button', { name: 'Load more', exact: true })).toHaveCount(0);
 	const fixture = page.locator('#database tr[data-record="fixture-record"]');
+	await fixture.scrollIntoViewIfNeeded();
 	await fixture.getByRole('button', { name: 'Due date for Fixture record', exact: true }).click();
 	await expect(page.getByRole('switch', { name: 'Include time' })).toHaveCount(0);
 	await page.keyboard.press('Escape');
