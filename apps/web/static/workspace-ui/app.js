@@ -1195,7 +1195,9 @@ function peek(shouldFocus = false) {
 	paper.innerHTML =
 		'<div class="record-heading" data-title="' +
 		title +
-		'"><textarea class="record-title" rows="1" aria-label="Page title" aria-required="true" aria-describedby="record-error" placeholder="Untitled"' +
+		'"><textarea class="record-title" rows="1" aria-label="Page title" aria-required="true" aria-describedby="record-error" placeholder="Untitled" data-row="' +
+		esc(row.id) +
+		'"' +
 		(editable ? '' : ' readonly') +
 		'>\n' +
 		title +
@@ -2358,7 +2360,9 @@ document.addEventListener('pointerup', finishSearchPointer);
 document.addEventListener('pointercancel', finishSearchPointer);
 async function saveRecordTitle(input) {
 	const row = findRecord(peekId);
-	if (!row || row === newRecord || input.value === row.name || pendingWrites) return;
+	// Opening another page blurs the old title after the new page is current.
+	if (input.dataset.row !== String(row?.id)) return;
+	if (row === newRecord || input.value === row.name || pendingWrites) return;
 	recordTitleDraft = input;
 	input.readOnly = true;
 	if (
