@@ -432,3 +432,60 @@
 		transition: none;
 	}
 }
+
+/* Column menu: compact Notion-like rows under an icon-and-name header. */
+#menu:has(.column-menu-head) {
+	min-width: 230px;
+	padding: 6px;
+	border-radius: 10px;
+}
+#menu:has(.column-menu-head) .divider {
+	margin: 6px 2px;
+}
+#menu:has(.column-menu-head) .option {
+	min-height: 28px;
+	padding: 3px 8px;
+	gap: 9px;
+	border-radius: 6px;
+	font-size: 14px;
+}
+#menu:has(.column-menu-head) .option .ico {
+	width: 16px;
+	height: 16px;
+	color: light-dark(#6f6e69, #a7a59c);
+}
+.column-menu-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px;
+}
+.column-menu-icon {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 30px;
+	height: 30px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	color: light-dark(#6f6e69, #a7a59c);
+}
+.column-menu-icon .ico {
+	width: 16px;
+	height: 16px;
+}
+.column-menu-name {
+	flex: 1;
+	min-width: 0;
+	padding: 5px 9px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: light-dark(#f7f7f5, #2f302c);
+	font-weight: 500;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+#menu .column-menu-head + .column-menu-details {
+	padding: 6px 8px 0;
+}

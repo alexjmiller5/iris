@@ -1927,6 +1927,12 @@ window.addEventListener('resize', positionBulkBar);
 for (const selector of ['#database', '#iris-workspace-main', '#record-scroll']) {
 	$(selector).addEventListener('scroll', dismissScrolledPopups, { passive: true });
 }
+// Notion-style sections: a divider before each non-empty group.
+const menuGroups = (...groups) =>
+	groups
+		.filter(Boolean)
+		.map((group) => '<div class="divider"></div>' + group)
+		.join('');
 function menuFor(kind, button) {
 	const row = kind === 'peek-menu' ? peekRecord() : findRecord(button.dataset.row ?? peekId);
 	const col = columns.find((item) => item.id === button.dataset.field);
@@ -1936,22 +1942,33 @@ function menuFor(kind, button) {
 		case 'column':
 			return (
 				columnEditorMarkup(col) +
-				'<div class="divider"></div>' +
-				(queryField(col.id) ? item('column-filter', 'Filter', 'filter', field) : '') +
-				(compileSort({ field: col.id })
-					? item('column-sort', 'Sort ascending', 'up', field + ' data-value="asc"') +
-						item('column-sort', 'Sort descending', 'down', field + ' data-value="desc"')
-					: '') +
-				item('fit-column', 'Fit to content', 'expand', field) +
-				(col.type === 'button'
-					? ''
-					: item(
-							'wrap-column',
-							wrappedColumns.has(col.id) ? 'Unwrap text' : 'Wrap text',
-							'wrap',
-							field
-						)) +
-				(col.id === 'name' ? '' : item('hide-column', 'Hide in view', 'close', field))
+				menuGroups(
+					col.refTable
+						? item(
+								'open-table',
+								'Open ' +
+									(tableEntries.find(({ id }) => id === col.refTable)?.title ?? col.refTable) +
+									' table',
+								'table',
+								'data-table="' + esc(col.refTable) + '"'
+							)
+						: '',
+					(queryField(col.id) ? item('column-filter', 'Filter', 'filter', field) : '') +
+						(compileSort({ field: col.id })
+							? item('column-sort', 'Sort ascending', 'up', field + ' data-value="asc"') +
+								item('column-sort', 'Sort descending', 'down', field + ' data-value="desc"')
+							: ''),
+					item('fit-column', 'Fit to content', 'expand', field) +
+						(col.type === 'button'
+							? ''
+							: item(
+									'wrap-column',
+									wrappedColumns.has(col.id) ? 'Unwrap text' : 'Wrap text',
+									'wrap',
+									field
+								)) +
+						(col.id === 'name' ? '' : item('hide-column', 'Hide in view', 'close', field))
+				)
 			);
 		case 'settings':
 			return (

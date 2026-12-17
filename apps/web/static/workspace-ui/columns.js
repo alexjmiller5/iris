@@ -77,7 +77,11 @@ function columnEditorMarkup(col) {
 				'</div>'
 			: '');
 	return (
-		menuLabel(esc(col.label)) +
+		'<div class="column-menu-head"><span class="column-menu-icon">' +
+		propIcon(col) +
+		'</span><span class="column-menu-name">' +
+		esc(col.label) +
+		'</span></div>' +
 		(details ? '<div class="column-menu-details">' + details + '</div>' : '')
 	);
 }

@@ -119,6 +119,14 @@ try {
 	await expect(peek.locator('.record-title')).toHaveValue('Garden plan');
 	await page.getByRole('button', { name: 'Close page', exact: true }).click();
 
+	// The column's own menu goes to the table it points at.
+	await page.getByRole('button', { name: 'Project column', exact: true }).click();
+	await page.locator('#menu').getByRole('button',{name:'Open Projects table'}).click();
+	await expect(heading).toContainText('Projects');
+	await expect(page.locator('#menu')).toBeHidden();
+	await page.goBack();
+	await expect(heading).toContainText('Widgets');
+
 	// The rest of the cell still edits the reference, and the find bar matches titles.
 	await project.locator('[data-action=cell]').click();
 	await page.locator('#menu [data-choice=archive]').click();
