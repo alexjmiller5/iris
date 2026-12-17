@@ -53,7 +53,7 @@ function workspaceDatePicker(anchor, row, col) {
 	const date = datePickerValue(initial);
 	const view = currentView();
 	const endColumn =
-		view?.dateField === col.id
+		view?.dateField === col.id && !(inPeek && linkedPage)
 			? columns.find(
 					(column) =>
 						column.id === view.endDateField &&
@@ -91,22 +91,76 @@ function workspaceDatePicker(anchor, row, col) {
 function optionPicker(anchor, row, col) {
 	const inPeek = anchor.hasAttribute('data-peek');
 	const multiple = col.type === 'multi_select' || Array.isArray(row[col.id]);
-	const values = (options[col.id] ?? []).map(([label]) => label);
+	const values = (columnOptions(col) ?? []).map(([label]) => label);
 	choicePicker(anchor, {
 		multiple,
 		value: multiple ? propertyList(row[col.id]) : (row[col.id] ?? ''),
 		choices: values,
 		heading: multiple ? 'Select options' : 'Select an option',
-		label: (value) => badge(col.id, value),
+		label: (value) => badge(col.id, value, columnOptions(col)),
 		currentAnchor: () => propertyAnchor(row, col.id, inPeek),
 		onChoice: (value) => void writeValue(row, col, value === '' ? null : value, inPeek)
 	});
 }
+function referenceCell(col, row, inPeek) {
+	const ids = propertyList(row[col.id]);
+	const items = ids.map((id) => {
+		const title = backend.referenceTitle(col.refTable, id);
+		const content =
+			icon('file') + '<span class="cell-text">' + esc(title ?? 'Unavailable') + '</span>';
+		return title == null
+			? '<span class="file-property unavailable" title="In the trash or not on this device">' +
+					content +
+					'</span>'
+			: action(
+					'open-reference',
+					'Open ' + title,
+					content,
+					'file-property',
+					'data-table="' + esc(col.refTable) + '" data-value="' + esc(id) + '"'
+				);
+	});
+	const single = col.type === 'ref' && ids.length;
+	const edit =
+		pageWritable(inPeek) && !col.readOnly
+			? action(
+					'cell',
+					(single ? 'Change ' : 'Add to ') + col.label,
+					icon(single ? 'pencil' : 'plus'),
+					'file-add',
+					'data-field="' +
+						esc(col.id) +
+						'" data-row="' +
+						esc(row.id) +
+						'"' +
+						(inPeek ? ' data-peek=""' : '')
+				)
+			: '';
+	return (
+		'<div class="file-cell reference-cell"><div class="file-list">' +
+		items.join('') +
+		'</div>' +
+		edit +
+		'</div>'
+	);
+}
+async function openReference(table, id) {
+	if (newRecord) {
+		showWriteError('Create or close this page before opening another page.', true);
+		return;
+	}
+	const location = {
+		...workspaceLocation(),
+		row: id,
+		rowTable: table,
+		recordMode: peekId === null ? recordOpeningMode : recordMode
+	};
+	if (await restoreNavigation(location)) recordNavigation();
+}
 function referencePicker(anchor, row, col) {
-	const table = activeTableId;
 	const inPeek = anchor.hasAttribute('data-peek');
+	const table = pageTable(inPeek);
 	const multiple = col.type === 'multi_ref';
-	const labels = new Map();
 	choicePicker(anchor, {
 		multiple,
 		value: multiple ? propertyList(row[col.id]) : (row[col.id] ?? ''),
@@ -114,10 +168,9 @@ function referencePicker(anchor, row, col) {
 		heading: 'Search ' + esc(col.label),
 		lookup: async (query) => {
 			const rows = await backend.referenceOptions(table, col.id, query);
-			for (const item of rows) labels.set(item.id, item.label);
 			return rows.map((item) => item.id);
 		},
-		label: (id) => esc(labels.get(id) ?? id),
+		label: (id) => esc(backend.referenceTitle(col.refTable, id) ?? id),
 		currentAnchor: () => propertyAnchor(row, col.id, inPeek),
 		onChoice: (value) => void writeValue(row, col, value === '' ? null : value, inPeek)
 	});

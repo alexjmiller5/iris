@@ -2222,6 +2222,41 @@ button,
 	width: 14px;
 	height: 14px;
 }
+#database td:not(.wrapped-column) > .reference-cell .file-list {
+	flex-wrap: nowrap;
+	overflow: hidden;
+}
+#database td:not(.wrapped-column) > .reference-cell .file-property {
+	flex: 0 1 auto;
+}
+.reference-cell .file-property:focus-visible {
+	outline-offset: -2px;
+}
+.reference-cell .file-list:empty {
+	display: none;
+}
+.file-property.unavailable {
+	border-radius: 5px;
+	color: light-dark(#666c61, #bcbab6);
+}
+#peek .peek-top .peek-table {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	margin-inline: 4px auto;
+	color: light-dark(#666c61, #bcbab6);
+}
+.peek-table span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.peek-table .ico {
+	flex: none;
+	width: 14px;
+	height: 14px;
+}
 #add-file-dialog {
 	--file-menu-width: 236px;
 	position: fixed;

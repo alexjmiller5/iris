@@ -300,6 +300,8 @@
 				savedUndoShortcut,
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
+				loadReference: workspace.loadReference.bind(workspace),
+				referenceTitle: workspace.referenceTitle.bind(workspace),
 				referenceOptions: workspace.referenceOptions.bind(workspace),
 				recordSyncIssues: (table: string, id: string) =>
 					worker.request('recordSyncIssues', { table, id }),

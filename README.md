@@ -86,6 +86,19 @@ cargo test --locked --manifest-path apps/desktop/Cargo.toml
 nix flake check
 ```
 
+## Reference properties
+
+A column that points at rows in another table shows each target as a box with
+its title. Click a box to open that page over the current table, in the
+table's own page layout. The button at the top of the opened page goes to the
+table it belongs to. Click elsewhere in the cell to change the reference.
+**Unavailable** marks a target that is missing or in the trash.
+
+```sh
+bun run --cwd apps/web dev --port 19640 --strictPort
+IRIS_CHROME=/path/to/chrome bun scripts/test-reference-columns.ts /path/to/soma
+```
+
 ## Document and file properties
 
 **Note Files** links independently editable Markdown documents. **Files** links

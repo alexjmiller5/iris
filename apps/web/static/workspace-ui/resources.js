@@ -1,5 +1,5 @@
 let closeResourceDialog;
-function resourceCell(col, row) {
+function resourceCell(col, row, inPeek) {
 	const values = propertyList(row[col.id]).filter((value) => value && typeof value.id === 'string');
 	const attrs = 'data-field="' + esc(col.id) + '" data-row="' + esc(row.id) + '"';
 	const items = values.map(({ id, title }) =>
@@ -12,7 +12,7 @@ function resourceCell(col, row) {
 		)
 	);
 	const add =
-		writable && !col.readOnly && row !== newRecord
+		pageWritable(inPeek) && !col.readOnly && row !== newRecord
 			? action('add-resource', 'Add to ' + col.label, icon('plus'), 'file-add', attrs)
 			: '';
 	return (
@@ -34,8 +34,9 @@ async function openResource(anchor, row, column, id) {
 	const editorHost = $('#resource-editor');
 	const heading = $('#resource-heading');
 	const documentMode = column.type === 'document';
-	const editable = writable && !column.readOnly;
-	const args = [activeTableId, row.id, column.id];
+	const inPeek = Boolean(anchor.closest('#peek'));
+	const editable = pageWritable(inPeek) && !column.readOnly;
+	const args = [pageTable(inPeek), row.id, column.id];
 	const lifetime = new AbortController();
 	const current = () => dialog.open && !lifetime.signal.aborted;
 	let destroyEditor;

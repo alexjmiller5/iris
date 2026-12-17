@@ -4,6 +4,7 @@ function workspaceLocation() {
 		table: activeTableId,
 		view: currentView()?.id ?? null,
 		row: peekId === newRecord?.id ? null : peekId,
+		rowTable: linkedPage?.table ?? null,
 		recordMode: recordMode,
 		month: currentView()?.type === 'calendar' ? dateKey(showMonth).slice(0, 7) : null,
 		sidebar: sidebarIsOpen()
@@ -226,7 +227,7 @@ function installWorkspaceTabDrag() {
 
 function writeWorkspaceHistory(location, replace) {
 	const url = new URL(window.location.href);
-	for (const field of ['table', 'view', 'row']) {
+	for (const field of ['table', 'view', 'row', 'rowTable']) {
 		if (location[field]) url.searchParams.set(field, location[field]);
 		else url.searchParams.delete(field);
 	}
@@ -387,14 +388,15 @@ function moveWorkspaceHistory(step) {
 }
 
 let recordLoadSequence = 0;
-async function loadWorkspaceRecord(table, id) {
+async function loadWorkspaceRecord(table, id, load = backend.loadRecord) {
 	const request = ++recordLoadSequence;
+	const opened = activeTableId;
 	const placeholder = $('#record-loading');
 	placeholder.innerHTML = workspaceSkeleton('Opening record', 4, 2);
 	placeholder.hidden = false;
 	try {
-		const row = await backend.loadRecord(table, id);
-		return request === recordLoadSequence && table === activeTableId ? row : null;
+		const row = await load(table, id);
+		return request === recordLoadSequence && opened === activeTableId ? row : null;
 	} finally {
 		if (request === recordLoadSequence) placeholder.hidden = true;
 	}
@@ -409,8 +411,14 @@ async function restoreNavigation(location, reuseTable = false) {
 		for (const dialog of workspaceRoot.querySelectorAll('dialog[open]')) dialog.close('cancel');
 		if (location.table && location.row && backend?.resolveRecordLink) {
 			try {
-				const { destination } = await backend.resolveRecordLink(location.table, location.row);
-				if (
+				const { destination } = await backend.resolveRecordLink(
+					location.rowTable ?? location.table,
+					location.row
+				);
+				if (location.rowTable) {
+					if (destination)
+						location = { ...location, rowTable: destination.table, row: destination.row };
+				} else if (
 					destination &&
 					(destination.table !== location.table || destination.row !== location.row)
 				)
@@ -439,7 +447,17 @@ async function restoreNavigation(location, reuseTable = false) {
 			showMonth = localDate(location.month + '-01');
 			database();
 		}
-		let row = location.row && findRecord(location.row);
+		let linked = null;
+		if (location.row && location.rowTable && location.rowTable !== activeTableId) {
+			try {
+				linked = await loadWorkspaceRecord(location.rowTable, location.row, backend.loadReference);
+			} catch (error) {
+				showWriteError('Could not open record. ' + (error?.message ?? error));
+				location = { ...location, row: null };
+			}
+			if (!linked && location.row) return false;
+		}
+		let row = linked?.row ?? (location.row && findRecord(location.row));
 		if (!row && location.row && backend?.loadRecord) {
 			try {
 				remoteRecord = await loadWorkspaceRecord(activeTableId, location.row);
@@ -449,7 +467,7 @@ async function restoreNavigation(location, reuseTable = false) {
 			}
 		}
 		if (row) {
-			openRow(row.id);
+			openRow(row.id, true, linked);
 			if (recordLayouts.some(([mode]) => mode === location.recordMode)) {
 				recordMode = location.recordMode;
 				applyRecordMode();
@@ -470,7 +488,12 @@ window.irisWorkspaceReviewEdit = async (table, row, message) => {
 async function installNavigation() {
 	installWorkspaceTabDrag();
 	const params = new URLSearchParams(window.location.search);
-	const initial = { table: params.get('table'), view: params.get('view'), row: params.get('row') };
+	const initial = {
+		table: params.get('table'),
+		view: params.get('view'),
+		row: params.get('row'),
+		rowTable: params.get('rowTable')
+	};
 	await restoreNavigation(initial);
 	const saved = readWorkspaceTabs();
 	if (saved.length) {

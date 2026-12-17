@@ -31,6 +31,7 @@ import {
 } from './workspace-resources';
 import type { HubConnection } from './device-enrollment';
 import { duplicateFields } from './record-grid';
+import { referenceKey, referenceLabels } from './reference-labels';
 
 type Column = {
 	id: string;
@@ -40,6 +41,7 @@ type Column = {
 	width: number;
 	description?: string;
 	derived?: boolean;
+	refTable?: string;
 	readOnly: boolean;
 };
 type Entry = { column: Column; property: Property | null };
@@ -160,13 +162,17 @@ function entries(properties: Property[], display: string | undefined, writable: 
 					property.col !== display && !systemColumns.has(property.col) && !property.deprecated
 			)
 			.map((property) => {
-				const type = resourceType(property) ?? property.type ?? 'text';
+				const resource = resourceType(property);
+				const type = resource ?? property.type ?? 'text';
+				const refTable =
+					!resource && (type === 'ref' || type === 'multi_ref') ? property.ref_table : undefined;
 				return {
 					property,
 					column: {
 						id: property.col === 'name' ? 'property:name' : property.col,
 						source: property.col,
 						derived: Boolean(property.derived_by),
+						...(refTable ? { refTable } : {}),
 						label: property.label || property.col,
 						type,
 						width: 145,
@@ -188,6 +194,7 @@ function shapeRow(row: Row, columns: Entry[]): Patch {
 export class CutoutWorkspace {
 	private readonly columnsByTable = new Map<string, Entry[]>();
 	private readonly revisions = new Map<string, Map<string, Row>>();
+	private readonly referenceTitles: Record<string, string | null> = {};
 	private catalog?: Promise<WorkspaceSnapshot['catalog']>;
 
 	invalidateCatalog() {
@@ -348,7 +355,7 @@ export class CutoutWorkspace {
 			minimumRows,
 			(views.find((item) => item.id === view?.id)?.type ?? 'table') === 'table' ? 500 : 200
 		);
-		const [dateRules, rows, optionPairs] = await Promise.all([
+		const [dateRules, rows, cellOptions] = await Promise.all([
 			!offset &&
 			catalog.tables.some((t) => t.id === 'catalog_date_defaults') &&
 			properties.some((p) => p.type === 'date' || p.type === 'date_or_datetime')
@@ -363,27 +370,7 @@ export class CutoutWorkspace {
 						.catch(() => [])
 				: [],
 			this.readPage({ ...query, calendar, table: id }, offset, pageSize),
-			Promise.all(
-				columns
-					.filter(
-						({ property }) => property?.type === 'select' || property?.type === 'multi_select'
-					)
-					.map(async ({ column, property }) => {
-						if (!property) return [column.id, []] as const;
-						const labels = property.options_sql
-							? await this.database
-									.request('options', { table: id, column: property.col })
-									.catch(() => allowed(property))
-							: allowed(property);
-						return [
-							column.id,
-							labels.map((label): [string, string] => [
-								label,
-								property.options?.find((option) => option.v === label)?.color ?? 'gray'
-							])
-						] as const;
-					})
-			)
+			this.columnOptions(id, columns)
 		]);
 		this.lastTable = id;
 		this.columnsByTable.set(id, columns);
@@ -403,7 +390,10 @@ export class CutoutWorkspace {
 					missing.length
 				)
 			: [];
-		const labels = await this.resourceLabels([...page, ...retained], columns);
+		const [labels] = await Promise.all([
+			this.resourceLabels([...page, ...retained], columns),
+			this.loadReferenceTitles([...page, ...retained], columns)
+		]);
 		const known = this.revisions.get(id);
 		const canonical = offset ? new Map(known) : new Map<string, Row>();
 		const shapeCurrentRow = (row: Row) => {
@@ -438,7 +428,7 @@ export class CutoutWorkspace {
 			})),
 			rows: currentPage,
 			retainedRows,
-			options: Object.fromEntries(optionPairs),
+			options: cellOptions,
 			views,
 			activeView: view?.name ?? views[0].name,
 			hasViewIcons,
@@ -450,6 +440,77 @@ export class CutoutWorkspace {
 					? ''
 					: viewPermissions.reason?.message || 'Saved views are read-only.'),
 			more: rows.length > page.length
+		};
+	}
+
+	private async columnOptions(table: string, columns: Entry[]) {
+		const pairs = await Promise.all(
+			columns
+				.filter(({ property }) => property?.type === 'select' || property?.type === 'multi_select')
+				.map(async ({ column, property }) => {
+					if (!property) return [column.id, []] as const;
+					const labels = property.options_sql
+						? await this.database
+								.request('options', { table, column: property.col })
+								.catch(() => allowed(property))
+						: allowed(property);
+					return [
+						column.id,
+						labels.map((label): [string, string] => [
+							label,
+							property.options?.find((option) => option.v === label)?.color ?? 'gray'
+						])
+					] as const;
+				})
+		);
+		return Object.fromEntries(pairs);
+	}
+
+	private async loadReferenceTitles(rows: Row[], columns: Entry[]) {
+		const properties = columns.flatMap(({ column, property }) =>
+			column.refTable && property ? [property] : []
+		);
+		if (!properties.length) return;
+		const { tables } = await this.loadCatalog();
+		Object.assign(
+			this.referenceTitles,
+			await referenceLabels(
+				this.database,
+				properties,
+				rows,
+				new Set(tables.map((table) => String(table.id)))
+			)
+		);
+	}
+
+	/** The target's current title. Null when it is in the trash or not on this device. */
+	referenceTitle(table: string, id: string) {
+		return this.referenceTitles[referenceKey(table, id)] ?? null;
+	}
+
+	/** A linked page with what it needs to be shown and edited outside its own table. */
+	async loadReference(table: string, id: string) {
+		const catalog = await this.loadCatalog();
+		const target = catalog.tables.find((entry) => entry.id === table);
+		if (!target) throw new Error('This table is unavailable on this device.');
+		const { writable } = await this.database.request('writeability', { table });
+		const columns = entries(
+			catalog.properties.filter((property) => property.tbl === table),
+			typeof target.display === 'string' ? target.display : undefined,
+			writable
+		);
+		this.columnsByTable.set(table, columns);
+		if (!this.revisions.has(table)) this.revisions.set(table, new Map());
+		const [row, options] = await Promise.all([
+			this.loadRecord(table, id),
+			this.columnOptions(table, columns)
+		]);
+		return {
+			table,
+			title: titleOf(target),
+			columns: columns.map(({ column }) => ({ ...column, choices: options[column.id] ?? [] })),
+			readOnly: !writable,
+			row
 		};
 	}
 
@@ -875,7 +936,11 @@ export class CutoutWorkspace {
 				limit: 40
 			}
 		});
-		return rows.map((row) => ({ id: String(row.id), label: String(row[display] || row.id) }));
+		return rows.map((row) => {
+			const option = { id: String(row.id), label: String(row[display] || row.id) };
+			this.referenceTitles[referenceKey(String(target.id), option.id)] = option.label;
+			return option;
+		});
 	}
 
 	async loadRecord(table: string, id: string) {
@@ -886,7 +951,11 @@ export class CutoutWorkspace {
 		});
 		if (!row) throw new Error('This record is unavailable.');
 		this.revisions.get(table)?.set(id, row);
-		return this.shapeResources(row, columns, await this.resourceLabels([row], columns));
+		const [labels] = await Promise.all([
+			this.resourceLabels([row], columns),
+			this.loadReferenceTitles([row], columns)
+		]);
+		return this.shapeResources(row, columns, labels);
 	}
 
 	private async resourceLabels(rows: Row[], columns: Entry[]) {
@@ -1237,5 +1306,9 @@ export class CutoutWorkspace {
 			expectedUpdatedAt: revision
 		});
 		(this.revisions.get(table) ?? records).set(id, saved);
+		const title = this.columnsByTable.get(table)?.[0].property?.col;
+		this.referenceTitles[referenceKey(table, id)] = saved.deleted_at
+			? null
+			: displayName(saved, title);
 	}
 }

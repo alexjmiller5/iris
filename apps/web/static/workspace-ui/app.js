@@ -45,6 +45,13 @@ const recordLayouts = [
 	['side', 'Side view', 'panel'],
 	['full', 'Full screen', 'expand']
 ];
+// A linked page open over another table. The grid behind it keeps its own columns and rows.
+let linkedPage = null;
+const peekRecord = () => linkedPage?.row ?? findRecord(peekId);
+const pageTable = (inPeek) => (inPeek && linkedPage ? linkedPage.table : activeTableId);
+const pageColumns = (inPeek) => (inPeek && linkedPage ? linkedPage.columns : columns);
+const pageWritable = (inPeek) => (inPeek && linkedPage ? !linkedPage.readOnly : writable);
+const columnOptions = (col) => col.choices ?? options[col.id];
 const findRecord = (id) =>
 	newRecord?.id === id
 		? newRecord
@@ -78,9 +85,9 @@ function workspaceSkeleton(label, rows, columns) {
 const announce = (message) => {
 	$('#live').textContent = message;
 };
-const badge = (key, value) => {
+const badge = (key, value, choices = options[key]) => {
 	const status = key === 'status';
-	const candidate = options[key]?.find(([label]) => label === value)?.[1];
+	const candidate = choices?.find(([label]) => label === value)?.[1];
 	const tone = ['gray', 'blue', 'green', 'red', 'orange', 'purple', 'pink', 'yellow'].includes(
 		candidate
 	)
@@ -102,9 +109,9 @@ const display = (col, row) => {
 	if (value === null || value === undefined || value === '')
 		return col.id === 'name' ? '<span class="muted">Untitled</span>' : '';
 	if (['bool', 'checkbox'].includes(col.type)) return value ? icon('check') : '';
-	if (options[col.id]?.length)
+	if (columnOptions(col)?.length)
 		return (col.type === 'multi_select' ? propertyList(value) : [value])
-			.map((label) => badge(col.id, label))
+			.map((label) => badge(col.id, label, columnOptions(col)))
 			.join('');
 	if (isCalendarProperty(col) && typeof value === 'string')
 		return '<span class="cell-text">' + esc(formatDateCell(value)) + '</span>';
@@ -488,15 +495,23 @@ function setQueryPillsCollapsed(collapsed) {
 }
 function visibleRows() {
 	const view = currentView();
+	const text = query.toLowerCase();
+	const references = text ? columns.filter((col) => col.refTable) : [];
 	const list = rows.filter(
 		(row) =>
-			!query ||
-			Object.values(row).some((value) => String(value).toLowerCase().includes(query.toLowerCase()))
+			!text ||
+			Object.values(row).some((value) => String(value).toLowerCase().includes(text)) ||
+			references.some((col) =>
+				propertyList(row[col.id]).some((id) =>
+					backend.referenceTitle(col.refTable, id)?.toLowerCase().includes(text)
+				)
+			)
 	);
 	return configuredRows(list, view);
 }
 function cell(col, row, inPeek = false) {
-	if (['document', 'attachment'].includes(col.type)) return resourceCell(col, row);
+	if (['document', 'attachment'].includes(col.type)) return resourceCell(col, row, inPeek);
+	if (col.refTable) return referenceCell(col, row, inPeek);
 	if (col.id === copyIdColumn.id)
 		return action(
 			'copy-row-id',
@@ -516,7 +531,7 @@ function cell(col, row, inPeek = false) {
 
 	if (
 		col.readOnly ||
-		!writable ||
+		!pageWritable(inPeek) ||
 		['button', 'derived', 'system', 'relation', 'attachment', 'document'].includes(col.type)
 	)
 		return (
@@ -1161,9 +1176,10 @@ function applyRecordMode() {
 		.querySelectorAll('[data-layout-mode]')
 		.forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.layoutMode === recordMode)));
 }
+let peekTools;
 function peek(shouldFocus = false) {
 	const node = $('#peek');
-	const row = findRecord(peekId);
+	const row = peekRecord();
 	const top = node.querySelector('.peek-top'),
 		paper = node.querySelector('.paper');
 	node.hidden = !row;
@@ -1176,8 +1192,17 @@ function peek(shouldFocus = false) {
 	}
 	const same = node.dataset.row === String(row.id);
 	node.dataset.row = row.id;
-	top.innerHTML =
+	const tools =
 		glyph('close-peek', 'Close page', 'close', '') +
+		(linkedPage
+			? action(
+					'open-table',
+					'Open the ' + linkedPage.title + ' table',
+					icon('table') + '<span>' + esc(linkedPage.title) + '</span>' + icon('open'),
+					'peek-table',
+					'data-table="' + esc(linkedPage.table) + '"'
+				)
+			: '') +
 		'<div class="panel-tools"><span class="panel-layouts" role="group" aria-label="Record layout">' +
 		layoutControls('record', recordMode) +
 		'</span>' +
@@ -1189,9 +1214,12 @@ function peek(shouldFocus = false) {
 			'aria-haspopup="dialog" aria-controls="menu" aria-expanded="false"'
 		) +
 		'</div>';
-	const editable = writable && !columns.find((col) => col.id === 'name')?.readOnly;
+	// Replacing a button between pointer down and up would drop the click.
+	if (tools !== peekTools || !top.childElementCount) top.innerHTML = peekTools = tools;
+	const editable =
+		pageWritable(true) && !pageColumns(true).find((col) => col.id === 'name')?.readOnly;
 	const title = esc(row.name ?? '');
-	const recordHidden = currentView()?.layout?.recordHidden;
+	const recordHidden = linkedPage ? null : currentView()?.layout?.recordHidden;
 	paper.innerHTML =
 		'<div class="record-heading" data-title="' +
 		title +
@@ -1204,7 +1232,7 @@ function peek(shouldFocus = false) {
 		'</textarea></div>' +
 		'<p id="record-error" class="catalog-error" role="alert" hidden></p>' +
 		'<div class="properties">' +
-		columns
+		pageColumns(true)
 			.filter((col) => col.id !== 'name' && !recordHidden?.includes(col.id))
 			.map(
 				(col) =>
@@ -1221,8 +1249,8 @@ function peek(shouldFocus = false) {
 		'</div>' +
 		(row === newRecord ? action('save-record', '', 'Create page', 'new-button save-record') : '');
 	if (row !== newRecord && backend.recordSyncIssues)
-		void showRecordSyncIssues(activeTableId, row.id, paper.querySelector('.properties'));
-	if (activeTableId === 'catalog_properties' && !String(row.description ?? '').trim())
+		void showRecordSyncIssues(pageTable(true), row.id, paper.querySelector('.properties'));
+	if (pageTable(true) === 'catalog_properties' && !String(row.description ?? '').trim())
 		void offerColumnDescriptionRepair(row.id, paper.querySelector('#record-error'));
 	if (!same) $('#record-scroll').scrollTop = 0;
 	if (shouldFocus) node.querySelector('.record-title').focus();
@@ -1247,7 +1275,7 @@ async function showRecordSyncIssues(table, id, properties) {
 async function offerColumnDescriptionRepair(id, anchor) {
 	if (!backend.columnDescriptionRepair) return;
 	const repair = await backend.columnDescriptionRepair(id).catch(() => null);
-	if (!repair || !anchor.isConnected || activeTableId !== 'catalog_properties' || peekId !== id)
+	if (!repair || !anchor.isConnected || pageTable(true) !== 'catalog_properties' || peekId !== id)
 		return;
 	anchor.insertAdjacentHTML(
 		'afterend',
@@ -1293,12 +1321,12 @@ function refresh() {
 	toolbar();
 	database();
 }
-function openRow(id, focus = true) {
-	const row = findRecord(id);
+function openRow(id, focus = true, linked = null) {
+	const row = linked?.row ?? findRecord(id);
 	if (!row) return;
 	if (row !== newRecord) {
 		newRecord = null;
-		rememberSearchTarget('record', id);
+		if (!linked) rememberSearchTarget('record', id);
 	}
 	const panel = $('#peek');
 	const opening = panel.hidden || peekId === null;
@@ -1308,6 +1336,7 @@ function openRow(id, focus = true) {
 	}
 	panel.getAnimations().forEach((animation) => animation.cancel());
 	panel.inert = false;
+	linkedPage = linked;
 	peekId = id;
 	recordMode = recordOpeningMode;
 	peek(focus);
@@ -1328,10 +1357,19 @@ function closePeek(track = true) {
 	if (pendingWrites && old !== null) return;
 	if (wasNew) newRecord = null;
 	recordTitleDraft = null;
+	const linked = linkedPage;
+	linkedPage = null;
 	peekId = null;
 	peek();
-	const opener = old && $('#database [data-action="open-row"][data-row="' + CSS.escape(old) + '"]');
-	if (opener?.getClientRects().length) opener.focus({ preventScroll: true });
+	const opener =
+		old &&
+		$(
+			linked
+				? '#database [data-action="open-reference"][data-value="' + CSS.escape(old) + '"]'
+				: '#database [data-action="open-row"][data-row="' + CSS.escape(old) + '"]'
+		);
+	if (linked && opener) opener.focus({ preventScroll: true });
+	else if (opener?.getClientRects().length) opener.focus({ preventScroll: true });
 	else if (opener) opener.previousElementSibling?.focus({ preventScroll: true });
 	else if (wasNew || old !== null)
 		$('#toolbar [data-action=new-page]')?.focus({ preventScroll: true });
@@ -1487,7 +1525,7 @@ async function persistRow(patch, fromPeek = false) {
 	pendingWrites++;
 	clearWriteError(fromPeek);
 	try {
-		return (await backend.write(activeTableId, patch)) ?? true;
+		return (await backend.write(pageTable(fromPeek), patch)) ?? true;
 	} catch (error) {
 		const detail = error?.violations
 			?.map((item) => item.message)
@@ -1645,7 +1683,7 @@ function sameValue(left, right) {
 	);
 }
 async function writeValue(row, col, value, fromPeek = false) {
-	if (!writable || !col || col.readOnly) return false;
+	if (!pageWritable(fromPeek) || !col || col.readOnly) return false;
 	if (col.id === 'name' && !String(value ?? '').trim()) {
 		showWriteError('Enter a page title.', fromPeek);
 		return false;
@@ -1669,6 +1707,13 @@ async function writeValues(row, values, fromPeek) {
 		return false;
 	}
 	Object.assign(row, changes);
+	// The linked page's title can appear in the grid behind it.
+	if (row === linkedPage?.row) {
+		if (!inlineEdit && !recordTitleDraft) peek();
+		database();
+		flushDeferredRefresh();
+		return true;
+	}
 	if (activeTableId && (rows.includes(row) || remoteRecord === row)) {
 		if (fromPeek && peekId === row.id && !inlineEdit && !recordTitleDraft) peek();
 		database();
@@ -1687,7 +1732,7 @@ function editCell(button, row, col) {
 		referencePicker(button, row, col);
 		return;
 	}
-	if (options[col.id]?.length) {
+	if (columnOptions(col)?.length) {
 		optionPicker(button, row, col);
 		return;
 	}
@@ -1826,17 +1871,21 @@ async function duplicateRows(targets) {
 	flushDeferredRefresh();
 }
 async function trashRows(targets) {
-	if (!writable || !targets.length || pendingWrites) return;
-	const table = activeTableId;
+	const inPeek = targets[0] === linkedPage?.row;
+	if (!pageWritable(inPeek) || !targets.length || pendingWrites) return;
+	const table = pageTable(inPeek);
 	pendingWrites++;
 	clearWriteError();
 	let removed = 0;
 	try {
 		for (const row of targets) {
 			await backend.trash(table, row.id);
-			selectedRows.delete(row.id);
-			rows = rows.filter((entry) => entry.id !== row.id);
+			if (!inPeek) {
+				selectedRows.delete(row.id);
+				rows = rows.filter((entry) => entry.id !== row.id);
+			}
 			if (peekId === row.id) {
+				linkedPage = null;
 				peekId = null;
 				remoteRecord = null;
 				recordTitleDraft = null;
@@ -1879,7 +1928,7 @@ for (const selector of ['#database', '#iris-workspace-main', '#record-scroll']) 
 	$(selector).addEventListener('scroll', dismissScrolledPopups, { passive: true });
 }
 function menuFor(kind, button) {
-	const row = findRecord(button.dataset.row ?? peekId);
+	const row = kind === 'peek-menu' ? peekRecord() : findRecord(button.dataset.row ?? peekId);
 	const col = columns.find((item) => item.id === button.dataset.field);
 	const rowId = row ? 'data-row="' + esc(row.id) + '"' : '';
 	const field = col ? 'data-field="' + esc(col.id) + '"' : '';
@@ -1940,7 +1989,7 @@ function menuFor(kind, button) {
 		case 'peek-menu':
 			return row === newRecord
 				? item('discard-new', 'Discard new page', 'close')
-				: row && writable
+				: row && pageWritable(true)
 					? item('undo-saved', 'Undo last saved change') +
 						item('delete', 'Move to trash', 'trash', rowId, 'danger')
 					: item('undo-saved', 'Undo last saved change');
@@ -1992,8 +2041,9 @@ document.addEventListener('click', (event) => {
 	const type = button.dataset.action;
 	if ((type === 'column' || type === 'view') && (drag || suppressedStripClick === type)) return;
 	if (closeAnchoredMenu(button)) return;
-	const page = findRecord(button.dataset.row);
-	const col = columns.find((column) => column.id === button.dataset.field);
+	const inPeek = Boolean(button.closest('#peek'));
+	const page = inPeek ? peekRecord() : findRecord(button.dataset.row);
+	const col = pageColumns(inPeek).find((column) => column.id === button.dataset.field);
 	const value = button.dataset.value ?? '';
 	const anchor = $('#menu').contains(button)
 		? { filter: $('#toolbar [data-action="filter"]'), sort: $('#toolbar [data-action="sort"]') }[
@@ -2176,6 +2226,9 @@ document.addEventListener('click', (event) => {
 		case 'add-resource':
 			if (page && col) void openResource(button, page, col, type === 'resource' ? value : null);
 			break;
+		case 'open-reference':
+			void openReference(button.dataset.table, value);
+			break;
 		case 'cell':
 			if (page && col) editCell(button, page, col);
 			break;
@@ -2276,7 +2329,7 @@ document.addEventListener('click', (event) => {
 			break;
 		}
 		case 'delete':
-			if (page) void trashRows([page]);
+			if (peekRecord()) void trashRows([peekRecord()]);
 			break;
 		case 'copy-link':
 			navigator.clipboard
@@ -2336,7 +2389,7 @@ document.addEventListener('input', (event) => {
 		el.parentElement.dataset.title = el.value;
 		if (newRecord) newRecord.name = el.value;
 		else {
-			const row = findRecord(peekId);
+			const row = peekRecord();
 			recordTitleDraft = row && el.value !== row.name ? el : null;
 		}
 	}
@@ -2359,7 +2412,7 @@ function finishSearchPointer() {
 document.addEventListener('pointerup', finishSearchPointer);
 document.addEventListener('pointercancel', finishSearchPointer);
 async function saveRecordTitle(input) {
-	const row = findRecord(peekId);
+	const row = peekRecord();
 	// Opening another page blurs the old title after the new page is current.
 	if (input.dataset.row !== String(row?.id)) return;
 	if (row === newRecord || input.value === row.name || pendingWrites) return;
@@ -2368,7 +2421,7 @@ async function saveRecordTitle(input) {
 	if (
 		await writeValue(
 			row,
-			columns.find((col) => col.id === 'name'),
+			pageColumns(true).find((col) => col.id === 'name'),
 			input.value,
 			true
 		)
@@ -2521,7 +2574,10 @@ function fitColumn(col) {
 	probe.innerHTML = propIcon(col) + esc(col.label);
 	let desired = probe.getBoundingClientRect().width + 6;
 	for (const row of visibleRows()) {
-		probe.innerHTML = display(col, row);
+		probe.innerHTML =
+			col.refTable || ['document', 'attachment'].includes(col.type)
+				? cell(col, row)
+				: display(col, row);
 		probe.style.fontWeight = col.id === 'name' ? '590' : '400';
 		desired = Math.max(desired, probe.getBoundingClientRect().width + 6);
 	}

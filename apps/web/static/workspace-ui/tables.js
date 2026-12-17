@@ -332,7 +332,8 @@ function installTable(payload, refreshing) {
 		clearSelection();
 	}
 	if (peekId !== null) {
-		if (findRecord(peekId)) peek();
+		if (linkedPage) void refreshLinkedPage();
+		else if (findRecord(peekId)) peek();
 		else closePeek(false);
 	}
 	refresh();
@@ -345,6 +346,15 @@ function installTable(payload, refreshing) {
 	);
 }
 
+async function refreshLinkedPage() {
+	const page = linkedPage;
+	const fresh = await backend.loadReference(page.table, page.row.id).catch(() => null);
+	if (linkedPage !== page) return;
+	if (!fresh) return closePeek(false);
+	if (writingOrEditing()) return;
+	linkedPage = fresh;
+	peek();
+}
 const workspaceTableSnapshots = new Map();
 let refreshingWorkspaceTable = false;
 function workspaceTableKey(table, view) {

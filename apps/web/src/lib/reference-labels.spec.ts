@@ -112,7 +112,7 @@ describe('reference labels', () => {
 		expect(requests).toEqual(['mentionLabels', 'mentionLabels']);
 	});
 
-	it('leaves missing, trashed, malformed and uncatalogued targets unlabeled', async () => {
+	it('marks missing and trashed targets null and skips malformed and uncatalogued ones', async () => {
 		const { db, workspace } = wideWorkspace(1);
 		db.exec("UPDATE targets SET deleted_at='2026-01-01T00:00:00.000Z' WHERE id='target-3'");
 		const row = {
@@ -126,6 +126,8 @@ describe('reference labels', () => {
 		const labels = await referenceLabels(workspace, refs, [row], new Set(['targets']));
 		expect(labels).toEqual({
 			[JSON.stringify(['targets', 'target-2'])]: 'Target 2',
+			[JSON.stringify(['targets', 'target-3'])]: null,
+			[JSON.stringify(['targets', 'missing'])]: null,
 			[JSON.stringify(['targets', 'target-9'])]: 'Target 9'
 		});
 		expect(await referenceLabels(workspace, refs, [row], new Set())).toEqual({});
