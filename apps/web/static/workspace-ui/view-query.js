@@ -154,6 +154,7 @@ function validCondition(node, spec) {
 		return (
 			spec.kind === 'date' &&
 			(node.relative === 'today' ||
+				node.relative === 'tomorrow' ||
 				(node.relative === 'now' && Object.hasOwn(dateComparisons, node.op)))
 		);
 	const value = String(node.value ?? '').trim();

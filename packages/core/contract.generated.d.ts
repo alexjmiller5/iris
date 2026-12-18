@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "f1e0fbc37ab193d52d4cc9904c9bf32027e135f63ea37fbabdccd66f402e2cb6";
+export declare const CORE_CONTRACT_HASH = "23b262b4b2104c88733a5f4eaf071cb098ad0a618d6724aef0ee97f1b3c3aad3";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -442,7 +442,7 @@ export type ScopedReplicaUnsupported = {
     message: string;
 };
 export type SortMode = "value" | "options";
-export type FilterRelative = "today" | "now";
+export type FilterRelative = "today" | "tomorrow" | "now";
 export type FilterGroup = {
     match: "all" | "any";
     filters: Filter[];
@@ -451,6 +451,7 @@ export type CalendarContext = {
     today: string;
     start: string;
     end: string;
+    tomorrowEnd?: string;
     now?: string;
     localNow?: string;
     localStart?: string;
@@ -1050,7 +1051,7 @@ export type CaptureReceipt = {
     item?: CaptureItem;
 };
 export type SQLScalar = string | number | null;
-export type CalendarSlot = "today" | "start" | "end" | "now" | "localNow" | "localStart" | "localEnd";
+export type CalendarSlot = "today" | "start" | "end" | "tomorrowEnd" | "now" | "localNow" | "localStart" | "localEnd";
 export type ReadPlanLiteral = {
     kind: "literal";
     value: SQLScalar;

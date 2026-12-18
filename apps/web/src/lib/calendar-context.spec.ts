@@ -126,6 +126,7 @@ test('the context carries the clock reading and its local bounds as floating loc
 		today: '2032-10-13',
 		start: '2032-10-13T07:00:00.000Z',
 		end: '2032-10-14T07:00:00.000Z',
+		tomorrowEnd: '2032-10-15T07:00:00.000Z',
 		now: '2032-10-13T16:30:45.120Z',
 		localNow: '2032-10-13T12:30',
 		localStart: '2032-10-13T03:00',
@@ -155,3 +156,9 @@ test.each(['2032-10-13', '2032-02-30T12:00', '2032-10-13T24:00', '2032-10-13T12:
 		expect(localTimeInstant(value, 'UTC')).toBeNull();
 	}
 );
+
+test('tomorrow ends at the next boundary, an hour later across fall back', () => {
+	expect(
+		calendarContext('America/New_York', new Date('2026-10-31T16:00:00Z'), 180).tomorrowEnd
+	).toBe('2026-11-02T08:00:00.000Z');
+});

@@ -171,6 +171,7 @@ function ruleMarkup(node, path = '') {
 					{
 						specific: 'Specific date',
 						today: 'Today',
+						tomorrow: 'Tomorrow',
 						...(Object.hasOwn(dateComparisons, node.op) ? { now: 'Now' } : {})
 					},
 					node.relative ?? 'specific'

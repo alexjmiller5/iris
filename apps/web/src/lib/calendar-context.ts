@@ -120,6 +120,7 @@ export function calendarContext(
 		today,
 		start: new Date(start).toISOString(),
 		end: new Date(end).toISOString(),
+		tomorrowEnd: new Date(boundary(nextDate(nextDate(today)))).toISOString(),
 		now: now.toISOString(),
 		localNow: local(now.getTime()),
 		localStart: local(start),
