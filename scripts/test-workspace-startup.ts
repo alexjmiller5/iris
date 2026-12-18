@@ -109,6 +109,7 @@ try {
           !root.classList.contains("sidebar-closed") &&
           visible("#sidebar"),
         skeleton: visible("#workspace-loading"),
+        ghostRows: document.querySelectorAll("#workspace-loading > div").length,
         top: seen("#top"),
         heading: seen("#heading"),
         toolbar: seen("#toolbar"),
@@ -162,6 +163,8 @@ try {
     frames.some((f) => /Fixture record/.test(f.database + f.heading)),
     "no other table paints first",
   ).toBe(false);
+  const counts = new Set(before.filter((f) => f.skeleton).map((f) => f.ghostRows));
+  expect([...counts], "ghost rows appear all at once").toEqual([6]);
   console.log("workspace startup: ok");
 } finally {
   await browser.close();
