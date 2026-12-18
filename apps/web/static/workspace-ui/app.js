@@ -137,6 +137,7 @@ function layoutSidebar() {
 	if (button) button.hidden = open;
 }
 function setSidebar(open, track = true) {
+	workspaceRoot.classList.add('sidebar-animate');
 	if (narrowSidebar.matches) mobileSidebarOpen = open;
 	else {
 		desktopSidebarOpen = open;

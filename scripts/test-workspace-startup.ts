@@ -109,6 +109,12 @@ try {
           !root.classList.contains("sidebar-closed") &&
           visible("#sidebar"),
         skeleton: visible("#workspace-loading"),
+        sidebarMoving: document
+          .getAnimations()
+          .some(
+            (a) =>
+              (a.effect as KeyframeEffect | null)?.target?.id === "sidebar",
+          ),
         ghostRows: document.querySelectorAll("#workspace-loading > div").length,
         top: seen("#top"),
         heading: seen("#heading"),
@@ -167,6 +173,21 @@ try {
     before.filter((f) => f.skeleton).map((f) => f.ghostRows),
   );
   expect([...counts], "ghost rows appear all at once").toEqual([6]);
+  expect(
+    frames.some((f) => f.sidebarMoving),
+    "the sidebar never slides on open",
+  ).toBe(false);
+  // A person toggling it still gets the slide.
+  await page
+    .getByRole("button", { name: "Expand sidebar", exact: true })
+    .click();
+  expect(
+    await page.evaluate(
+      () =>
+        getComputedStyle(document.querySelector("#sidebar")!)
+          .transitionDuration,
+    ),
+  ).not.toBe("0s");
   console.log("workspace startup: ok");
 } finally {
   await browser.close();
