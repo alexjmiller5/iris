@@ -33,6 +33,10 @@ The project title is Iris and the slug is `iris`.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.
+- Homescreen install: `apps/web/static` holds the manifest and PNG icons
+  rendered from `assets/icon.svg` with `sips`. iOS fetches them cookie-less,
+  so the `iris - public assets` Access app bypasses them
+  (`scripts/cf-access.py --pwa`).
 - `apps/desktop` is the Tauri launcher for that hosted workspace. Keep the
   workspace and Access identity origins configurable. External links open in
   the system browser. The hosted document has no Tauri commands or remote

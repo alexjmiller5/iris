@@ -5,6 +5,11 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="theme-color" content="#f2f3f0" />
 		<meta name="robots" content="noindex, nofollow" />
+		<!-- Homescreen install: these are fetched cookie-less, so Access bypasses them (scripts/cf-access.py --pwa). -->
+		<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Iris" />
 		<!-- Pages render in the browser (ssr = false); routes set their own title once mounted. -->
 		<title>Iris</title>
 		%sveltekit.head%
