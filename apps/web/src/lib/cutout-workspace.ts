@@ -851,6 +851,17 @@ export class CutoutWorkspace {
 		return column;
 	}
 
+	async saveColumnDescription(table: string, column: string, value: string) {
+		const { catalog } = await this.database.request('snapshot');
+		const target = catalog.tables.find((item) => item.id === table);
+		if (!target || target.readOnly) throw new Error('This table is read-only.');
+		const property = catalog.properties.find((item) => item.tbl === table && item.col === column);
+		if (!property || typeof property.updated_at !== 'string')
+			throw new Error('This column is not in the catalog.');
+		await this.savePropertyDescription(table, column, property.updated_at, value.trim());
+		this.invalidateCatalog();
+	}
+
 	async columnDescriptionRepair(id: string) {
 		const { catalog } = await this.database.request('snapshot');
 		const property = catalog.properties.find((candidate) => candidate.id === id);

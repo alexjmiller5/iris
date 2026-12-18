@@ -308,6 +308,7 @@
 				resolveRecordLink: (table: string, row: string) =>
 					worker.request('resolveSourceLink', { url: irisHref('row', table, row) }),
 				addProperty: workspace.addProperty.bind(workspace),
+				saveColumnDescription: workspace.saveColumnDescription.bind(workspace),
 				columnDescriptionRepair: workspace.columnDescriptionRepair.bind(workspace),
 				repairColumnDescription: workspace.repairColumnDescription.bind(workspace),
 				createView: workspace.createView.bind(workspace),

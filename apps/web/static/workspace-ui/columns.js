@@ -66,21 +66,97 @@ function showPropertyHint(button, label, description) {
 	describedColumn = button;
 }
 const columnDescription = (col) => col.description ?? '';
+const describable = (col) =>
+	writable && Boolean(col.source) && Boolean(backend.saveColumnDescription);
+// Notion-style: the info button reveals the description, editable where the table is.
+function toggleColumnDescription(button, col) {
+	const open = $('#column-description');
+	button.setAttribute('aria-expanded', String(!open));
+	if (open) return open.remove();
+	const description = columnDescription(col) ?? '';
+	button
+		.closest('.column-menu-head')
+		.insertAdjacentHTML(
+			'afterend',
+			describable(col)
+				? '<textarea id="column-description" rows="1" placeholder="Add a description…" aria-label="' +
+						esc(col.label) +
+						' description">' +
+						esc(description) +
+						'</textarea>'
+				: '<p id="column-description" class="column-catalog-description">' +
+						esc(description) +
+						'</p>'
+		);
+	const input = $('#column-description');
+	if (input.tagName !== 'TEXTAREA') return;
+	const fit = () => {
+		input.style.height = 'auto';
+		input.style.height = input.scrollHeight + 'px';
+	};
+	fit();
+	input.focus();
+	input.setSelectionRange(input.value.length, input.value.length);
+	let saving = false;
+	const save = async () => {
+		const value = input.value.trim();
+		if (saving) return false;
+		if (value === description.trim()) return true;
+		saving = input.readOnly = true;
+		input.removeAttribute('aria-invalid');
+		input.nextElementSibling?.remove();
+		try {
+			await backend.saveColumnDescription(activeTableId, col.source, value);
+			col.description = value || undefined;
+			database();
+			announce('Column description saved.');
+			return true;
+		} catch (error) {
+			input.setAttribute('aria-invalid', 'true');
+			input.insertAdjacentHTML(
+				'afterend',
+				'<p class="catalog-error" role="alert">' + esc(error?.message || String(error)) + '</p>'
+			);
+		} finally {
+			saving = input.readOnly = false;
+		}
+	};
+	input.addEventListener('input', fit);
+	input.addEventListener('blur', save);
+	input.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter' && !event.shiftKey) {
+			event.preventDefault();
+			void save().then((saved) => saved && closeMenu());
+		} else if (event.key === 'Escape') {
+			event.stopPropagation();
+			input.value = description;
+			closeMenu();
+		}
+	});
+}
 function columnEditorMarkup(col) {
 	const description = columnDescription(col);
 	const choices = options[col.id] ?? [];
-	const details =
-		(description ? '<p class="column-catalog-description">' + esc(description) + '</p>' : '') +
-		(choices.length
-			? '<div class="catalog-options">' +
-				choices.map(([value]) => badge(col.id, value)).join(' ') +
-				'</div>'
-			: '');
+	const details = choices.length
+		? '<div class="catalog-options">' +
+			choices.map(([value]) => badge(col.id, value)).join(' ') +
+			'</div>'
+		: '';
 	return (
 		'<div class="column-menu-head"><span class="column-menu-icon">' +
 		propIcon(col) +
-		'</span><span class="column-menu-name">' +
+		'</span><span class="column-menu-name"><span>' +
 		esc(col.label) +
+		'</span>' +
+		(description || describable(col)
+			? action(
+					'column-description',
+					description ? 'Show description' : 'Add a description',
+					icon('info'),
+					'column-description-toggle',
+					'data-field="' + esc(col.id) + '" aria-expanded="false"'
+				)
+			: '') +
 		'</span></div>' +
 		(details ? '<div class="column-menu-details">' + details + '</div>' : '')
 	);

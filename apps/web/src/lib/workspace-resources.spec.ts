@@ -82,6 +82,38 @@ describe('workspace resources', () => {
 		});
 	});
 
+	it('saves an edited column description against the current catalog revision', async () => {
+		const revision = '2026-01-01T00:00:00.000Z';
+		const request = vi.fn(async (method: string) => {
+			if (method === 'snapshot')
+				return {
+					catalog: {
+						tables: [{ id: 'widgets' }, { id: 'frozen', readOnly: true }],
+						properties: [
+							{ tbl: 'widgets', col: 'effort', type: 'number', updated_at: revision },
+							{ tbl: 'frozen', col: 'effort', type: 'number', updated_at: revision }
+						]
+					}
+				};
+			return {};
+		});
+		const workspace = new CutoutWorkspace({ request } as unknown as Pick<
+			WorkspaceDatabase,
+			'request'
+		>);
+		await workspace.saveColumnDescription('widgets', 'effort', '  Hours spent. ');
+		expect(request).toHaveBeenCalledWith('saveCatalogProperty', {
+			table: 'widgets',
+			column: 'effort',
+			expectedUpdatedAt: revision,
+			fields: { description: 'Hours spent.' }
+		});
+		await expect(workspace.saveColumnDescription('frozen', 'effort', 'x')).rejects.toThrow(
+			'read-only'
+		);
+		await expect(workspace.saveColumnDescription('widgets', 'missing', 'x')).rejects.toThrow();
+	});
+
 	it('moves a Markdown file reference only after a verified upload and rejects a stale edit', async () => {
 		const revision = '2026-01-01T00:00:00.000Z';
 		const draft = '34'.repeat(16);

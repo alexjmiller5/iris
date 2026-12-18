@@ -2069,7 +2069,15 @@ document.addEventListener('click', (event) => {
 		: button;
 	if (type !== 'toggle-column' && !['filter', 'sort'].includes(type)) {
 		if (
-			!['column', 'peek-menu', 'settings', 'page-menu', 'workspace', 'global-search'].includes(type)
+			![
+				'column',
+				'column-description',
+				'peek-menu',
+				'settings',
+				'page-menu',
+				'workspace',
+				'global-search'
+			].includes(type)
 		)
 			closeMenu();
 	}
@@ -2310,6 +2318,9 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'column-sort':
 			sortByColumn(col.id, value);
+			break;
+		case 'column-description':
+			toggleColumnDescription(button, col);
 			break;
 		case 'fit-column':
 			fitColumn(col);
