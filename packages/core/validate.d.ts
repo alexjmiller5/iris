@@ -1,4 +1,4 @@
-// Generated from soma-core/src/validate.ts. SHA-256: fc1c191e4cbb7cf6bded65940daba80d1f064b3bea066386efebc4cd411fa0eb
+// Generated from soma-core/src/validate.ts. SHA-256: 2609133916aa49b735131251ddb1a623a807bf5344317525dfbd60cab6fd7c28
 import type { Row, Property, Violation } from './contract.generated.ts';
 export type { Row, OptionDef, Property, Violation } from './contract.generated.ts';
 export type ValidateOptions = {
