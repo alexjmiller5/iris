@@ -40,6 +40,7 @@ try {
 		await openLocalTable('input');
 	});
 	const mark = '[data-read-only]';
+	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
 	await expect(page.locator('#sidebar ' + mark)).toHaveCount(1);
 	await expect(page.locator('th ' + mark)).toHaveCount(1);
 	await expect(page.locator('th [data-column-info]')).toHaveCount(1);

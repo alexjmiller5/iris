@@ -24,6 +24,7 @@ try {
 	const sync = page.locator('#workspace-sync');
 	const syncHeading = page.locator('#workspace-sync-heading');
 	const connect = page.locator('#workspace-sync-panel').getByRole('button', { name: 'Connect to a hub' });
+	await expect(sync).toBeVisible();
 	await sync.press('Enter');
 	await expect(syncHeading).toBeFocused();
 	await expect(syncHeading).toHaveCSS('outline-style', 'none');
@@ -43,7 +44,10 @@ try {
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
 	const sidebar = page.getByRole('complementary', { name: 'Workspace' });
 	const widgets = sidebar.getByRole('button', { name: 'Widgets', exact: true });
-	await widgets.click({ timeout: 45_000 });
+	await page
+		.getByRole('button', { name: 'Expand sidebar', exact: true })
+		.click({ timeout: 45_000 });
+	await widgets.click();
 	const newPage = page.locator('#database table').getByRole('button', { name: 'New page' });
 	const footerCell = page.getByRole('cell', { name: 'New page', exact: true });
 	await footerCell.scrollIntoViewIfNeeded();
@@ -121,6 +125,8 @@ try {
 	await page.keyboard.press('Meta+2');
 	await expect(heading).toHaveText('Widgets');
 	await page.reload();
+	// Every open starts with the sidebar closed.
+	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
 	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Widgets']);
 	await expect(active()).toHaveText('Widgets');
 	await page.keyboard.press('Meta+1');
@@ -144,6 +150,7 @@ try {
 	await page.goto(origin + '/workspace');
 	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
 	await expect(active()).toHaveText('Notes fixture');
+	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
 	await widgets.click();
 	await expect(heading).toHaveText('Widgets');
 	const findButton = page.locator('#toolbar [data-action="search"]');

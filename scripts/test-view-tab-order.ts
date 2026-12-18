@@ -97,9 +97,9 @@ try {
 	await page.mouse.up();
 	await expect(headings).toHaveText(['Status', 'Name']);
 	await page.keyboard.press('Meta+Shift+Backslash');
-	await expect(page.locator('.iris-workspace')).toHaveClass(/sidebar-closed/);
-	await page.keyboard.press('Meta+Backslash');
 	await expect(page.locator('.iris-workspace')).not.toHaveClass(/sidebar-closed/);
+	await page.keyboard.press('Meta+Backslash');
+	await expect(page.locator('.iris-workspace')).toHaveClass(/sidebar-closed/);
 	await page.evaluate(() => sessionStorage.setItem('many-views', 'true'));
 	await page.reload();
 	const more = page.getByRole('button', { name: 'More views', exact: true });

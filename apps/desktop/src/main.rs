@@ -1,6 +1,6 @@
 use std::process::Command;
 use tauri::webview::NewWindowResponse;
-use tauri::{Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{PhysicalSize, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use url::Origin;
 
 fn is_cloudflare_challenge(url: &Url) -> bool {
@@ -42,6 +42,32 @@ fn access_origins(raw: &str) -> Result<Vec<Origin>, Box<dyn std::error::Error>> 
         .collect()
 }
 
+/// Covers the screen's work area without macOS zoom, which animates.
+fn fill_screen(window: &WebviewWindow) -> tauri::Result<()> {
+    let Some(monitor) = window.current_monitor()?.or(window.primary_monitor()?) else {
+        return Ok(());
+    };
+    let area = monitor.work_area();
+    let (outer, inner) = (window.outer_size()?, window.inner_size()?);
+    window.set_position(area.position)?;
+    window.set_size(fill_size(area.size, outer, inner))?;
+    Ok(())
+}
+
+/// The inner size whose frame (title bar and borders) exactly fills `area`.
+fn fill_size(
+    area: PhysicalSize<u32>,
+    outer: PhysicalSize<u32>,
+    inner: PhysicalSize<u32>,
+) -> PhysicalSize<u32> {
+    PhysicalSize::new(
+        area.width
+            .saturating_sub(outer.width.saturating_sub(inner.width)),
+        area.height
+            .saturating_sub(outer.height.saturating_sub(inner.height)),
+    )
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let workspace = endpoint(
         &std::env::var("IRIS_WORKSPACE_URL")
@@ -51,26 +77,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let identity = access_origins(&std::env::var("IRIS_ACCESS_ORIGINS").unwrap_or_default())?;
     tauri::Builder::default()
         .setup(move |app| {
-            WebviewWindowBuilder::new(app, "workspace", WebviewUrl::External(workspace.clone()))
-                .title("Iris")
-                .inner_size(1180.0, 790.0)
-                .min_inner_size(480.0, 440.0)
-                .on_navigation(move |url| {
-                    let target = url.origin();
-                    if target == origin
-                        || identity.contains(&target)
-                        || is_cloudflare_challenge(url)
-                    {
-                        return true;
-                    }
-                    opened_in_browser(url);
-                    false
-                })
-                .on_new_window(|url, _| {
-                    opened_in_browser(&url);
-                    NewWindowResponse::Deny
-                })
-                .build()?;
+            let window = WebviewWindowBuilder::new(
+                app,
+                "workspace",
+                WebviewUrl::External(workspace.clone()),
+            )
+            .title("Iris")
+            .inner_size(1180.0, 790.0)
+            // Shown only once it fills the screen, so it never visibly grows.
+            .visible(false)
+            .min_inner_size(480.0, 440.0)
+            .on_navigation(move |url| {
+                let target = url.origin();
+                if target == origin || identity.contains(&target) || is_cloudflare_challenge(url) {
+                    return true;
+                }
+                opened_in_browser(url);
+                false
+            })
+            .on_new_window(|url, _| {
+                opened_in_browser(&url);
+                NewWindowResponse::Deny
+            })
+            .build()?;
+            fill_screen(&window)?;
+            window.show()?;
             Ok(())
         })
         .run(tauri::generate_context!())?;
@@ -80,6 +111,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn filled_window_frame_matches_the_work_area() {
+        let size = fill_size(
+            PhysicalSize::new(2880, 1800),
+            PhysicalSize::new(2360, 1636),
+            PhysicalSize::new(2360, 1580),
+        );
+        assert_eq!(size, PhysicalSize::new(2880, 1744));
+    }
 
     #[test]
     fn cloudflare_challenges_are_never_external_browser_links() {

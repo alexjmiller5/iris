@@ -91,6 +91,8 @@ try {
 	await expect(page).toHaveURL(/\/workspace/);
 	const connect = page.getByRole('button', { name: 'Connect to a hub', exact: true });
 	await expect(connect).toBeVisible();
+	await expect(page.locator('.iris-workspace')).toHaveClass(/sidebar-closed/);
+	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
 	await expect(page.locator('.iris-workspace #sidebar')).toBeVisible();
 	await expect(page.getByText('Refresh the brand guidelines', { exact: true })).toHaveCount(0);
 	await connect.click();

@@ -74,6 +74,9 @@ try {
   if (!link) throw new Error("Approval link missing.");
   expect((await hub.approve(link)).status).toBe(200);
   await page
+    .getByRole("button", { name: "Expand sidebar", exact: true })
+    .click();
+  await page
     .locator("#sidebar")
     .getByRole("button", { name: "Widgets", exact: true })
     .click();

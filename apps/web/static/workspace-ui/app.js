@@ -123,8 +123,8 @@ const display = (col, row) => {
 	return '<span class="cell-text">' + esc(text) + '</span>';
 };
 const narrowSidebar = matchMedia('(max-width: 630px)');
-const sidebarPreference = 'iris.sidebar.collapsed';
-let desktopSidebarOpen = true;
+// Every open starts with the sidebar closed.
+let desktopSidebarOpen = false;
 let mobileSidebarOpen = false;
 const collapsedSections = new Set();
 const sidebarIsOpen = () => (narrowSidebar.matches ? mobileSidebarOpen : desktopSidebarOpen);
@@ -140,7 +140,6 @@ function setSidebar(open, track = true) {
 	if (narrowSidebar.matches) mobileSidebarOpen = open;
 	else {
 		desktopSidebarOpen = open;
-		writePreference(sidebarPreference, !open);
 	}
 	closeMenu();
 	layoutSidebar();
@@ -2979,4 +2978,7 @@ installPropertyOrder();
 layoutSidebar();
 refresh();
 workspaceRoot.dataset.ready = 'true';
-window.irisWorkspaceNavigationReady = installNavigation();
+// Ghost loaders cover the workspace until the restored tab has painted.
+window.irisWorkspaceNavigationReady = installNavigation().finally(() => {
+	workspaceRoot.dataset.loaded = 'true';
+});

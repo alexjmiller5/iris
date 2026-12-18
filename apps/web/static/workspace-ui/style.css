@@ -1781,26 +1781,21 @@ button,
 #workspace-loading {
 	margin-top: 8px;
 }
-.iris-workspace:not([data-ready]) #heading::before,
-.iris-workspace:not([data-ready]) #sidebar::after {
+.iris-workspace:not([data-loaded]) #heading::before {
 	content: '';
 	display: block;
-	border-radius: 5px;
-	background: light-dark(#e9e9e7, #303030);
-}
-.iris-workspace:not([data-ready]) #heading::before {
 	width: min(220px, 60%);
 	height: 28px;
 	margin: 8px 0 22px;
+	border-radius: 5px;
+	background: light-dark(#e9e9e7, #303030);
 }
-.iris-workspace:not([data-ready]) #sidebar::after {
-	width: 60%;
-	height: 12px;
-	margin: 50px 14px 0;
-	box-shadow:
-		0 30px light-dark(#e9e9e7, #303030),
-		0 60px light-dark(#e9e9e7, #303030),
-		0 90px light-dark(#e9e9e7, #303030);
+.iris-workspace:not([data-loaded])
+	:is(#top > *, #heading > *, #toolbar, #filterbar, #bulkbar, #database, #peek) {
+	visibility: hidden;
+}
+.iris-workspace:not([data-loaded]) #workspace-loading {
+	display: block !important;
 }
 
 .table-continuation.fetching {

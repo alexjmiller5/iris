@@ -499,7 +499,9 @@ async function installNavigation() {
 	if (saved.length) {
 		workspaceTabs.push(...saved.map(makeWorkspaceTab));
 		const savedActive = saved.findIndex((entry) => entry.active);
-		if (!initial.table && savedActive >= 0) await restoreNavigation(saved[savedActive]);
+		// Every open keeps the sidebar closed.
+		if (!initial.table && savedActive >= 0)
+			await restoreNavigation({ ...saved[savedActive], sidebar: undefined });
 		const route = workspaceLocation();
 		const match = saved.findIndex(
 			(entry) => entry.table === route.table && entry.view === route.view

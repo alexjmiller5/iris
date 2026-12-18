@@ -80,12 +80,7 @@ function installPreferences(values, table, items) {
 			} catch {}
 		});
 	}
-	for (const key of [
-		'iris.appearance',
-		sidebarPreference,
-		'iris.workspace.record-layout',
-		'iris:replica'
-	]) {
+	for (const key of ['iris.appearance', 'iris.workspace.record-layout', 'iris:replica']) {
 		const legacy = key === 'iris.appearance' ? readLegacyAppearance() : readLegacyPreference(key);
 		installLegacy(key, [[key, legacy]]);
 	}
@@ -109,7 +104,6 @@ function installPreferences(values, table, items) {
 			);
 		}
 	}
-	desktopSidebarOpen = readPreference(sidebarPreference) !== true;
 	const recordLayout = readPreference('iris.workspace.record-layout');
 	recordOpeningMode = ['center', 'side', 'full'].includes(recordLayout) ? recordLayout : 'center';
 	applyIrisAppearance(readPreference('iris.appearance'));
