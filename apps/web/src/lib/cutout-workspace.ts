@@ -521,6 +521,61 @@ export class CutoutWorkspace {
 		};
 	}
 
+	/** Rows of link tables (catalog kind `link`) whose end points at this record: the
+	 * other end and the link's own fields. A self-link appears once per direction. */
+	async linkGroups(table: string, id: string) {
+		const catalog = await this.loadCatalog();
+		const live = new Set(catalog.tables.map((entry) => String(entry.id)));
+		const groups = [];
+		for (const link of catalog.tables) {
+			if (link.kind !== 'link' || link.deprecated || typeof link.ends !== 'string') continue;
+			let ends: unknown;
+			try {
+				ends = JSON.parse(link.ends);
+			} catch {
+				continue;
+			}
+			if (!Array.isArray(ends) || ends.length !== 2) continue;
+			const props = catalog.properties.filter((p) => p.tbl === link.id && !p.deprecated);
+			const extras = props
+				.filter((p) => !ends.includes(p.col))
+				.sort((a, b) => Number(a.sort ?? 0) - Number(b.sort ?? 0));
+			for (const [here, there] of [ends, [...ends].reverse()]) {
+				const near = props.find((p) => p.col === here);
+				const far = props.find((p) => p.col === there);
+				if (near?.ref_table !== table || !far?.ref_table) continue;
+				// shortcut: first 100 links only; page them if an end ever holds more
+				const rows = await this.database.request('rows', {
+					view: {
+						table: String(link.id),
+						filters: [{ column: here, op: 'eq', value: id }],
+						limit: 100
+					}
+				});
+				const labels = await referenceLabels(this.database, [far], rows, live);
+				groups.push({
+					table: String(link.id),
+					// a self-link names the side it lists
+					title:
+						near.ref_table === far.ref_table
+							? `${titleOf(link)}: ${far.label?.trim() || far.col}`
+							: titleOf(link),
+					farTable: far.ref_table,
+					rows: rows.map((row) => ({
+						id: String(row.id),
+						far: String(row[there] ?? ''),
+						farTitle: labels[referenceKey(far.ref_table!, String(row[there] ?? ''))] ?? null,
+						fields: extras.map((p) => ({
+							label: p.label?.trim() || p.col,
+							value: row[p.col] == null ? '' : String(row[p.col])
+						}))
+					}))
+				});
+			}
+		}
+		return groups;
+	}
+
 	private loadPreferences(table: string) {
 		return this.queue(async () => {
 			const rows = await this.readPage(

@@ -1305,12 +1305,69 @@ function peek(shouldFocus = false) {
 			.join('') +
 		'</div>' +
 		(row === newRecord ? action('save-record', '', 'Create page', 'new-button save-record') : '');
+	if (row !== newRecord && backend.linkGroups) void showLinkGroups(pageTable(true), row.id, paper);
 	if (row !== newRecord && backend.recordSyncIssues)
 		void showRecordSyncIssues(pageTable(true), row.id, paper.querySelector('.properties'));
 	if (pageTable(true) === 'catalog_properties' && !String(row.description ?? '').trim())
 		void offerColumnDescriptionRepair(row.id, paper.querySelector('#record-error'));
 	if (!same) $('#record-scroll').scrollTop = 0;
 	if (shouldFocus) node.querySelector('.record-title').focus();
+}
+// Link tables pointing at this page, as rows below its properties; the last
+// render is reused while the fresh read is in flight so edits do not flicker.
+let linkGroupsShown = { key: '', html: '' };
+async function showLinkGroups(table, id, paper) {
+	const key = JSON.stringify([table, id]);
+	const host = document.createElement('div');
+	host.className = 'properties link-groups';
+	host.innerHTML = linkGroupsShown.key === key ? linkGroupsShown.html : '';
+	paper.querySelector('.properties').after(host);
+	const groups = await backend.linkGroups(table, id).catch(() => []);
+	const html = groups
+		.filter((group) => group.rows.length)
+		.map(
+			(group) =>
+				'<span class="record-property-label">' +
+				icon('link') +
+				'<span>' +
+				esc(group.title) +
+				'</span></span><div class="link-group">' +
+				group.rows
+					.map(
+						(link) =>
+							'<div class="link-entry">' +
+							(link.farTitle == null
+								? '<span class="file-property unavailable">' +
+									icon('file') +
+									'<span class="cell-text">Unavailable</span></span>'
+								: action(
+										'open-reference',
+										'Open ' + link.farTitle,
+										icon('file') + '<span class="cell-text">' + esc(link.farTitle) + '</span>',
+										'file-property',
+										'data-table="' + esc(group.farTable) + '" data-value="' + esc(link.far) + '"'
+									)) +
+							'<span class="link-fields">' +
+							link.fields
+								.filter((field) => field.value !== '')
+								.map((field) => esc(field.label) + ' <strong>' + esc(field.value) + '</strong>')
+								.join(' · ') +
+							'</span>' +
+							action(
+								'open-reference',
+								'Edit this ' + group.title + ' link',
+								icon('pencil'),
+								'file-add',
+								'data-table="' + esc(group.table) + '" data-value="' + esc(link.id) + '"'
+							) +
+							'</div>'
+					)
+					.join('') +
+				'</div>'
+		)
+		.join('');
+	linkGroupsShown = { key, html };
+	if (host.isConnected) host.innerHTML = html;
 }
 async function showRecordSyncIssues(table, id, properties) {
 	const issues = await backend.recordSyncIssues(table, id).catch(() => []);

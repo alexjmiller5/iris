@@ -711,6 +711,26 @@ td > .footer-new {
 	white-space: normal;
 	flex-wrap: wrap;
 }
+#peek .link-group {
+	display: grid;
+	gap: 2px;
+	padding-block: 4px;
+}
+#peek .link-entry {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	min-height: 27px;
+}
+#peek .link-fields {
+	color: light-dark(#777570, #bcbab6);
+	overflow-wrap: anywhere;
+}
+#peek .link-fields strong {
+	font-weight: 500;
+	color: light-dark(#37352f, #e6e4df);
+}
 #peek .record-sync-issue {
 	display: block;
 	margin: 0 0 6px 7px;

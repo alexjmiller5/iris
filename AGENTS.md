@@ -35,6 +35,10 @@ The project title is Iris and the slug is `iris`.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.
+- A record shows the rows of each link table (catalog `kind` `link`, ends
+  in `catalog_tables.ends`) that point at it, below its properties: the far
+  end as a chip and the link's own fields. The pencil opens the link row as a
+  linked page, where those fields are edited.
 - Homescreen install: `apps/web/static` holds the manifest and PNG icons
   rendered from `assets/icon.svg` with `sips`. iOS fetches them cookie-less,
   so the `iris - public assets` Access app bypasses them
