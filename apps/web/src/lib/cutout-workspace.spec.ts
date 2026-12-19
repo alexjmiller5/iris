@@ -33,6 +33,8 @@ function fixture(
 							{ tbl: 'widgets', col: 'name', type: 'text', label: 'Other name' },
 							{ tbl: 'widgets', col: 'computed', type: 'text', derived_by: 'sql' },
 							{ tbl: 'widgets', col: 'due', type: 'date' },
+							{ tbl: 'widgets', col: 'steps', type: 'multi_ref', ref_table: 'widgets', ordered: 1 },
+							{ tbl: 'widgets', col: 'links', type: 'multi_ref', ref_table: 'widgets' },
 							...(viewOrder
 								? ['key', 'scope', 'value'].map((col) => ({
 										tbl: 'iris_preferences',
@@ -148,6 +150,8 @@ describe('replacement workspace database adapter', () => {
 			derived: true
 		});
 		expect(loaded.columns.find((column) => column.id === 'name')?.readOnly).toBe(false);
+		expect(loaded.columns.find((column) => column.id === 'steps')?.ordered).toBe(true);
+		expect(loaded.columns.find((column) => column.id === 'links')).not.toHaveProperty('ordered');
 		expect(loaded.rows[0]).toMatchObject({
 			id: 'opaque-id',
 			name: 'Real row',

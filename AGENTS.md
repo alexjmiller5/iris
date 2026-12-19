@@ -25,6 +25,8 @@ The project title is Iris and the slug is `iris`.
   Deprecated filters stay in the saved definition and the editor draft so
   re-enabling a property restores its filters. The toolbar, editor and
   query preview omit those filters while the property is deprecated.
+  A multi_ref column with Soma's `ordered` flag reorders its chips by drag or
+  Alt+arrow and writes the new id order; other lists keep a fixed order.
   The `button:copy-id` view layout entry is a Copy ID button column that uses the browser clipboard.
   Workspace tabs share one replica and keep separate navigation history in the
   current window. New tabs open through workspace search, and canceling the

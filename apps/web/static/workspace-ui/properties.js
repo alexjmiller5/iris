@@ -104,7 +104,8 @@ function optionPicker(anchor, row, col) {
 }
 function referenceCell(col, row, inPeek) {
 	const ids = propertyList(row[col.id]);
-	const items = ids.map((id) => {
+	const reorder = col.ordered && ids.length > 1 && pageWritable(inPeek) && !col.readOnly;
+	const items = ids.map((id, index) => {
 		const title = backend.referenceTitle(col.refTable, id);
 		const content =
 			icon('file') + '<span class="cell-text">' + esc(title ?? 'Unavailable') + '</span>';
@@ -117,7 +118,16 @@ function referenceCell(col, row, inPeek) {
 					'Open ' + title,
 					content,
 					'file-property',
-					'data-table="' + esc(col.refTable) + '" data-value="' + esc(id) + '"'
+					'data-table="' +
+						esc(col.refTable) +
+						'" data-value="' +
+						esc(id) +
+						'"' +
+						(reorder
+							? ' draggable="true" data-index="' +
+								index +
+								'" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"'
+							: '')
 				);
 	});
 	const single = col.type === 'ref' && ids.length;
@@ -137,7 +147,15 @@ function referenceCell(col, row, inPeek) {
 				)
 			: '';
 	return (
-		'<div class="file-cell reference-cell"><div class="file-list">' +
+		'<div class="file-cell reference-cell"><div class="file-list"' +
+		(reorder
+			? ' data-reorder="" data-field="' +
+				esc(col.id) +
+				'" data-row="' +
+				esc(row.id) +
+				'" title="Drag to reorder, or press Alt with an arrow key"'
+			: '') +
+		'>' +
 		items.join('') +
 		'</div>' +
 		edit +

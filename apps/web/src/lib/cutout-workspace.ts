@@ -43,6 +43,8 @@ type Column = {
 	derived?: boolean;
 	refTable?: string;
 	maxItems?: number;
+	/** The id order of this reference list is data the user can rearrange. */
+	ordered?: boolean;
 	readOnly: boolean;
 };
 type Entry = { column: Column; property: Property | null };
@@ -175,6 +177,7 @@ function entries(properties: Property[], display: string | undefined, writable: 
 						derived: Boolean(property.derived_by),
 						...(refTable ? { refTable } : {}),
 						...(refTable && property.max_items ? { maxItems: property.max_items } : {}),
+						...(refTable && type === 'multi_ref' && property.ordered ? { ordered: true } : {}),
 						label: property.label || property.col,
 						type,
 						width: 145,

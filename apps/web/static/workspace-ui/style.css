@@ -1327,6 +1327,12 @@ button,
 .month-entry[draggable='true'] {
 	cursor: grab;
 }
+.file-list[data-reorder] .file-property {
+	cursor: grab;
+}
+.file-property.reference-dragging {
+	opacity: 0.5;
+}
 .month-entry.calendar-dragging {
 	opacity: 0.5;
 	cursor: grabbing;

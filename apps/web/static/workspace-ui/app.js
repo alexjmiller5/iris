@@ -647,6 +647,63 @@ function calendar(data) {
 		'</div>'
 	);
 }
+// Ordered reference lists: the id order is data, so moving a chip rewrites the list.
+function reorderReference(list, from, to) {
+	const inPeek = Boolean(list.closest('#peek'));
+	const row = inPeek ? peekRecord() : findRecord(list.dataset.row);
+	const col = pageColumns(inPeek).find((column) => column.id === list.dataset.field);
+	if (!row || !col?.ordered || from === to) return;
+	const ids = propertyList(row[col.id]);
+	if (from < 0 || from >= ids.length || to < 0 || to >= ids.length) return;
+	const [moved] = ids.splice(from, 1);
+	ids.splice(to, 0, moved);
+	void writeValue(row, col, ids, inPeek).then(() =>
+		$(
+			(inPeek ? '#peek' : '#database') +
+				' .file-list[data-reorder][data-field="' +
+				CSS.escape(col.id) +
+				'"] [data-index="' +
+				to +
+				'"]'
+		)?.focus()
+	);
+}
+let referenceDrag = null;
+document.addEventListener('dragstart', (event) => {
+	const chip = event.target.closest?.('.file-list[data-reorder] [data-index]');
+	if (!chip || !event.dataTransfer || writingOrEditing()) return;
+	referenceDrag = { list: chip.closest('.file-list'), from: Number(chip.dataset.index) };
+	event.dataTransfer.effectAllowed = 'move';
+	event.dataTransfer.setData('application/x-iris-reference', chip.dataset.value);
+	chip.classList.add('reference-dragging');
+});
+document.addEventListener('dragover', (event) => {
+	if (!referenceDrag) return;
+	const chip = event.target.closest?.('[data-index]');
+	if (chip?.closest('.file-list') !== referenceDrag.list) return;
+	event.preventDefault();
+	event.dataTransfer.dropEffect = 'move';
+});
+document.addEventListener('drop', (event) => {
+	if (!referenceDrag) return;
+	const chip = event.target.closest?.('[data-index]');
+	if (chip?.closest('.file-list') !== referenceDrag.list) return;
+	event.preventDefault();
+	reorderReference(referenceDrag.list, referenceDrag.from, Number(chip.dataset.index));
+});
+document.addEventListener('dragend', () => {
+	referenceDrag?.list.querySelector('.reference-dragging')?.classList.remove('reference-dragging');
+	referenceDrag = null;
+});
+document.addEventListener('keydown', (event) => {
+	if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+	const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+	const chip = step && event.target.closest?.('.file-list[data-reorder] [data-index]');
+	if (!chip) return;
+	event.preventDefault();
+	const from = Number(chip.dataset.index);
+	reorderReference(chip.closest('.file-list'), from, from + step);
+});
 let calendarDrag = null;
 function calendarDropTarget(event) {
 	const day = event.target.closest('.month-date');
