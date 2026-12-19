@@ -311,6 +311,7 @@ function choicePicker(
 		searchText = (name) => name,
 		lookup,
 		multiple = false,
+		max,
 		currentAnchor = () => anchor
 	}
 ) {
@@ -363,7 +364,12 @@ function choicePicker(
 			value = choice
 				? isSelected(choice)
 					? value.filter((id) => id !== choice)
-					: [...value, choice]
+					: max && value.length >= max
+						? // a full list of one swaps its target; a longer full list takes no more
+							max === 1
+							? [choice]
+							: value
+						: [...value, choice]
 				: [];
 			onChoice(value);
 			const searchbox = box.querySelector('.choice-search');

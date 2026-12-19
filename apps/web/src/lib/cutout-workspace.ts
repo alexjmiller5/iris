@@ -42,6 +42,7 @@ type Column = {
 	description?: string;
 	derived?: boolean;
 	refTable?: string;
+	maxItems?: number;
 	readOnly: boolean;
 };
 type Entry = { column: Column; property: Property | null };
@@ -173,6 +174,7 @@ function entries(properties: Property[], display: string | undefined, writable: 
 						source: property.col,
 						derived: Boolean(property.derived_by),
 						...(refTable ? { refTable } : {}),
+						...(refTable && property.max_items ? { maxItems: property.max_items } : {}),
 						label: property.label || property.col,
 						type,
 						width: 145,

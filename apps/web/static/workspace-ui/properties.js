@@ -163,6 +163,7 @@ function referencePicker(anchor, row, col) {
 	const multiple = col.type === 'multi_ref';
 	choicePicker(anchor, {
 		multiple,
+		max: col.maxItems,
 		value: multiple ? propertyList(row[col.id]) : (row[col.id] ?? ''),
 		choices: [],
 		heading: 'Search ' + esc(col.label),
