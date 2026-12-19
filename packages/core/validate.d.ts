@@ -1,4 +1,4 @@
-// Generated from soma-core/src/validate.ts. SHA-256: 2609133916aa49b735131251ddb1a623a807bf5344317525dfbd60cab6fd7c28
+// Generated from soma-core/src/validate.ts. SHA-256: 273ae6c2e1df398b5b26c0d1d8ea9d29a1db7e9e1f428661d77cde067856ddc4
 import type { Row, Property, Violation } from './contract.generated.ts';
 export type { Row, OptionDef, Property, Violation } from './contract.generated.ts';
 export type ValidateOptions = {
@@ -21,6 +21,13 @@ export declare function asList(v: unknown): unknown[] | null;
 export declare function same(a: unknown, b: unknown): boolean;
 /** The values a select / multi_select property allows. */
 export declare function allowed(p: Property, extraOptions?: ((p: Property) => string[]) | null): string[];
+/** The refusal every writer gives for a row write to a deleted table
+ * (`catalog_tables.deprecated`): its rows and schema are kept until restored. */
+export declare const tableDeleted: (table: string) => {
+    col: string;
+    rule: string;
+    message: string;
+};
 export declare function validateRow(props: Property[], before: Row | null, after: Row, { inDerive, refOk, extraOptions, touched }?: ValidateOptions): Violation[];
 export declare function ident(name: string): string;
 export declare function qident(name: string): string;

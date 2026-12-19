@@ -250,7 +250,7 @@
 							><input type="checkbox" bind:checked={form.immutable} />Set once, then read-only</label
 						>
 						<label class="check"
-							><input type="checkbox" bind:checked={form.deprecated} />Deprecated</label
+							><input type="checkbox" bind:checked={form.deprecated} />Deleted</label
 						>
 						{#if ['select', 'multi_select'].includes(form.type)}
 							<h3>Options</h3>

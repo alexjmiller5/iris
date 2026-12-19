@@ -25,6 +25,7 @@ function fixture(
 						tables: [
 							{ id: 'widgets', label: 'Widgets', display: 'title' },
 							{ id: 'report', readOnly: true, sqlView: true },
+							{ id: 'retired', deprecated: 1 },
 							...(viewOrder ? [{ id: 'iris_preferences' }] : [])
 						],
 						properties: [
@@ -107,6 +108,12 @@ function fixture(
 }
 
 describe('replacement workspace database adapter', () => {
+	it('leaves a deleted table out of the table list', async () => {
+		const { workspace } = fixture();
+		const loaded = await workspace.load('widgets');
+		expect(loaded.tables.map((table) => table.id)).toEqual(['widgets', 'report']);
+	});
+
 	it('reuses the catalog across loads until a database change, but always queries rows', async () => {
 		const { calls, workspace } = fixture();
 		await workspace.load('widgets');

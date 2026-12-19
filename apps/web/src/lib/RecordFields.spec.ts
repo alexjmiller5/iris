@@ -14,7 +14,7 @@ test('deprecated fields remain accessible in a collapsed historical section', ()
 	window.document.body.innerHTML = render(RecordFields, { props: { properties, field } }).body;
 	const details = window.document.querySelector('details');
 	expect(details?.hasAttribute('open')).toBe(false);
-	expect(details?.querySelector('summary')?.textContent).toContain('Deprecated columns');
+	expect(details?.querySelector('summary')?.textContent).toContain('Deleted columns');
 	expect(details?.querySelector('[data-col="legacy"]')?.textContent).toBe('Stored value');
 	expect(details?.querySelector('[data-col="active"]')).toBeNull();
 	expect(window.document.querySelector('[data-col="active"]')).not.toBeNull();

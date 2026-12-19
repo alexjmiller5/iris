@@ -231,7 +231,9 @@ export class CutoutWorkspace {
 		retainedIds: string[] = []
 	) {
 		const catalog = await this.loadCatalog();
-		const availableTables = catalog.tables.filter((entry) => entry.id !== preferenceTable);
+		const availableTables = catalog.tables.filter(
+			(entry) => entry.id !== preferenceTable && !entry.deprecated
+		);
 		const tables: Table[] = availableTables.map((table) => ({
 			id: String(table.id),
 			title: titleOf(table),

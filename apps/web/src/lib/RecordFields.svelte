@@ -9,7 +9,7 @@
 {#each active as property (property.col)}{@render field(property)}{/each}
 {#if deprecated.length}
 	<details>
-		<summary>Deprecated columns ({deprecated.length})</summary>
+		<summary>Deleted columns ({deprecated.length})</summary>
 		<p>Historical values are preserved and read-only.</p>
 		{#each deprecated as property (property.col)}{@render field(property)}{/each}
 	</details>
