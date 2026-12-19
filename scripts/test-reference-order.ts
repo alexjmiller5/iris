@@ -10,6 +10,7 @@ if (new URL(origin).hostname !== "127.0.0.1")
 const source = process.argv[2];
 if (!source)
   throw new Error("Provide a Soma checkout for the isolated Worker fixture.");
+const shots = process.env.IRIS_TEST_SHOTS;
 const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ["saved-views", "catalog-log"]);
 logDDL(
@@ -103,11 +104,35 @@ try {
 
   await page.keyboard.press("Meta+z");
   await expect(steps).toHaveText(["Charlie", "Alpha", "Bravo"]);
+  // The same list reorders on the open record page.
+  await row.getByRole("button", { name: /^Open/ }).first().click();
+  const peek = page.locator("#peek");
+  const peekSteps = peek.locator(
+    '.file-list[data-field="step_ids"] .file-property',
+  );
+  await expect(peekSteps).toHaveText(["Charlie", "Alpha", "Bravo"]);
+  const shot = async (name: string) => {
+    if (shots) await peek.screenshot({ path: `${shots}/${name}.png` });
+  };
+  await peekSteps.nth(2).hover();
+  await shot("1-before");
+  await peekSteps.nth(2).dragTo(peekSteps.nth(0));
+  await expect(peekSteps).toHaveText(["Bravo", "Charlie", "Alpha"]);
+  await expect.poll(() => stored("step_ids")).toBe('["b","c","a"]');
+  await shot("2-after-drag");
+  await peekSteps.nth(0).focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(peekSteps).toHaveText(["Charlie", "Bravo", "Alpha"]);
+  await shot("3-after-keyboard");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#peek")).toBeHidden();
+  await expect(steps).toHaveText(["Charlie", "Bravo", "Alpha"]);
   await steps.nth(0).click();
   await expect(page.locator("#peek .record-title, #heading")).not.toHaveCount(
     0,
   );
   expect(stored("related_ids")).toBe('["a","b"]');
+
   expect(errors).toEqual([]);
   console.log(
     "Ordered reference lists reorder by drag and keyboard, persist, undo, and still open.",
