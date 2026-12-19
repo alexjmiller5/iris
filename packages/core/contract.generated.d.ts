@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "c601f8b31bd696c6cf06d218d5765038db41c9eba29c8f473a78f4f7e880b942";
+export declare const CORE_CONTRACT_HASH = "38b09c5ce4e1a9d7fd5b755aa433660f2523cef3f93398274b79c99dad4fb32b";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -50,6 +50,7 @@ export type Property = {
     pattern?: string | null;
     ref_table?: string | null;
     inverse?: string | null;
+    ordered?: PropertyFlag | null;
     derived_by?: string | null;
     derive_when?: string | null;
     inputs?: string[] | null;
