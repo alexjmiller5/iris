@@ -2,13 +2,28 @@ let closeResourceDialog;
 function resourceCell(col, row, inPeek) {
 	const values = propertyList(row[col.id]).filter((value) => value && typeof value.id === 'string');
 	const attrs = 'data-field="' + esc(col.id) + '" data-row="' + esc(row.id) + '"';
-	const items = values.map(({ id, title }) =>
+	const reorder =
+		col.ordered &&
+		values.length > 1 &&
+		pageWritable(inPeek) &&
+		!col.readOnly &&
+		row !== newRecord &&
+		backend?.reorderResources;
+	const items = values.map(({ id, title }, index) =>
 		action(
 			'resource',
 			title,
 			icon('file') + '<span class="cell-text">' + esc(title) + '</span>',
 			'file-property',
-			attrs + ' data-value="' + esc(id) + '"'
+			attrs +
+				' data-value="' +
+				esc(id) +
+				'"' +
+				(reorder
+					? ' draggable="true" data-index="' +
+						index +
+						'" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"'
+					: '')
 		)
 	);
 	const add =
@@ -16,7 +31,15 @@ function resourceCell(col, row, inPeek) {
 			? action('add-resource', 'Add to ' + col.label, icon('plus'), 'file-add', attrs)
 			: '';
 	return (
-		'<div class="file-cell"><div class="file-list">' + items.join('') + '</div>' + add + '</div>'
+		'<div class="file-cell"><div class="file-list"' +
+		(reorder
+			? ' data-reorder="" ' + attrs + ' title="Drag to reorder, or press Alt with an arrow key"'
+			: '') +
+		'>' +
+		items.join('') +
+		'</div>' +
+		add +
+		'</div>'
 	);
 }
 

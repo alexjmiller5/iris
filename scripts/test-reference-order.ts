@@ -30,6 +30,16 @@ if (
     .get()
 )
   logDDL(hub.db, "ALTER TABLE catalog_properties ADD COLUMN ordered INTEGER");
+logDDL(
+  hub.db,
+  `CREATE TABLE documents (
+	id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))), title TEXT, body TEXT, draft_key TEXT,
+	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+	deleted_at TEXT, hub_at TEXT
+)`,
+);
+logDDL(hub.db, "ALTER TABLE widgets ADD COLUMN note_document_ids TEXT");
 logDDL(hub.db, "ALTER TABLE widgets ADD COLUMN step_ids TEXT");
 logDDL(hub.db, "ALTER TABLE widgets ADD COLUMN related_ids TEXT");
 hub.db.db.exec(`
@@ -38,6 +48,14 @@ hub.db.db.exec(`
 		('projects.title','projects','title','Title',0,'text',NULL,NULL),
 		('widgets.step_ids','widgets','step_ids','Steps',7,'multi_ref','projects',1),
 		('widgets.related_ids','widgets','related_ids','Related',8,'multi_ref','projects',NULL);
+	INSERT INTO catalog_tables(id,kind,display) VALUES ('documents','table','title');
+	INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table,ordered) VALUES
+		('documents.title','documents','title','Title',0,'text',NULL,NULL),
+		('documents.body','documents','body','Body',1,'markdown',NULL,NULL),
+		('documents.draft_key','documents','draft_key','Draft key',2,'text',NULL,NULL),
+		('widgets.note_document_ids','widgets','note_document_ids','Note Files',9,'multi_ref','documents',1);
+	INSERT INTO documents(id,title,body) VALUES ('d1','First note','one'),('d2','Second note','two'),('d3','Third note','three');
+	UPDATE widgets SET note_document_ids='["d1","d2","d3"]' WHERE id='fixture-record';
 	INSERT INTO projects(id,title) VALUES ('a','Alpha'),('b','Bravo'),('c','Charlie');
 	UPDATE widgets SET step_ids='["a","b","c"]', related_ids='["a","b"]' WHERE id='fixture-record';
 	UPDATE catalog_properties SET updated_at='2026-01-01T00:00:00.000Z' WHERE updated_at IS NULL;
@@ -124,6 +142,19 @@ try {
   await page.keyboard.press("Alt+ArrowDown");
   await expect(peekSteps).toHaveText(["Charlie", "Bravo", "Alpha"]);
   await shot("3-after-keyboard");
+  // Note Files are an ordered list of documents and reorder the same way.
+  const notes = peek.locator(
+    '.file-list[data-field="note_document_ids"] .file-property',
+  );
+  await expect(notes).toHaveText(["First note", "Second note", "Third note"]);
+  await notes.nth(2).dragTo(notes.nth(0));
+  await expect(notes).toHaveText(["Third note", "First note", "Second note"]);
+  await expect.poll(() => stored("note_document_ids")).toBe('["d3","d1","d2"]');
+  await shot("4-note-files-after-drag");
+  await notes.nth(0).focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(notes).toHaveText(["First note", "Third note", "Second note"]);
+  await expect.poll(() => stored("note_document_ids")).toBe('["d1","d3","d2"]');
   await page.keyboard.press("Escape");
   await expect(page.locator("#peek")).toBeHidden();
   await expect(steps).toHaveText(["Charlie", "Bravo", "Alpha"]);

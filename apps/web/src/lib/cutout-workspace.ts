@@ -178,7 +178,7 @@ function entries(properties: Property[], display: string | undefined, writable: 
 						derived: Boolean(property.derived_by),
 						...(refTable ? { refTable } : {}),
 						...(refTable && property.max_items ? { maxItems: property.max_items } : {}),
-						...(refTable && type === 'multi_ref' && property.ordered ? { ordered: true } : {}),
+						...(property.type === 'multi_ref' && property.ordered ? { ordered: true } : {}),
 						label: property.label || property.col,
 						type,
 						width: 145,
@@ -1245,6 +1245,21 @@ export class CutoutWorkspace {
 			const id = await this.createResource(target, 'draft_key', draftKey, patch);
 			await this.setMembership(table, row, column, id, true);
 			return { id };
+		});
+	}
+
+	/** Rewrites an ordered Note Files or Files list in a new order; membership stays as it is. */
+	reorderResources(table: string, row: string, column: string, ids: string[]) {
+		return this.queue(async () => {
+			const member = this.resourceMember(table, row, column);
+			if (member.readOnly) throw new Error('This property is read-only.');
+			if (
+				new Set(ids).size !== member.ids.length ||
+				ids.length !== member.ids.length ||
+				ids.some((id) => !member.ids.includes(id))
+			)
+				throw new Error('This list changed. Try again.');
+			await this.persist(table, row, { id: row, [member.field]: ids });
 		});
 	}
 

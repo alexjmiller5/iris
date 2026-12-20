@@ -335,6 +335,7 @@
 				saveDocument: workspace.saveDocument.bind(workspace),
 				saveMarkdownResource: workspace.saveMarkdownResource.bind(workspace),
 				resourceMembership: workspace.resourceMembership.bind(workspace),
+				reorderResources: workspace.reorderResources.bind(workspace),
 				availableResources: workspace.availableResources.bind(workspace),
 				uploadResource: workspace.uploadResource.bind(workspace),
 				downloadResource: workspace.downloadResource.bind(workspace),

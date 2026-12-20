@@ -662,7 +662,21 @@ function reorderReference(list, from, to) {
 	if (from < 0 || from >= ids.length || to < 0 || to >= ids.length) return;
 	const [moved] = ids.splice(from, 1);
 	ids.splice(to, 0, moved);
-	void writeValue(row, col, ids, inPeek).then(() =>
+	// Note Files and Files hold {id, title} and save through their own revisioned write.
+	const saved = ['document', 'attachment'].includes(col.type)
+		? backend
+				.reorderResources(
+					pageTable(inPeek),
+					row.id,
+					col.id,
+					ids.map((item) => item.id)
+				)
+				.then(
+					() => window.irisWorkspaceRefresh?.(),
+					(cause) => showWriteError(cause instanceof Error ? cause.message : String(cause), inPeek)
+				)
+		: writeValue(row, col, ids, inPeek);
+	void Promise.resolve(saved).then(() =>
 		$(
 			(inPeek ? '#peek' : '#database') +
 				' .file-list[data-reorder][data-field="' +
