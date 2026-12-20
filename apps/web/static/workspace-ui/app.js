@@ -687,32 +687,51 @@ function reorderReference(list, from, to) {
 		)?.focus()
 	);
 }
+// While a chip is dragged, the others move out of its way; the drop saves the order shown.
 let referenceDrag = null;
 document.addEventListener('dragstart', (event) => {
 	const chip = event.target.closest?.('.file-list[data-reorder] [data-index]');
 	if (!chip || !event.dataTransfer || writingOrEditing()) return;
-	referenceDrag = { list: chip.closest('.file-list'), from: Number(chip.dataset.index) };
+	referenceDrag = {
+		list: chip.closest('.file-list'),
+		chip,
+		from: Number(chip.dataset.index),
+		next: chip.nextSibling,
+		over: null,
+		dropped: false
+	};
 	event.dataTransfer.effectAllowed = 'move';
 	event.dataTransfer.setData('application/x-iris-reference', chip.dataset.value);
 	chip.classList.add('reference-dragging');
 });
 document.addEventListener('dragover', (event) => {
 	if (!referenceDrag) return;
-	const chip = event.target.closest?.('[data-index]');
-	if (chip?.closest('.file-list') !== referenceDrag.list) return;
+	const { list, chip } = referenceDrag;
+	if (!list.contains(event.target)) return;
 	event.preventDefault();
 	event.dataTransfer.dropEffect = 'move';
+	const over = event.target.closest?.('[data-index]');
+	// One move per chip entered: a wider neighbour must not swap back and forth under the pointer.
+	if (over === referenceDrag.over) return;
+	referenceDrag.over = over;
+	if (!over || over === chip || over.parentNode !== list) return;
+	const before = chip.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_PRECEDING;
+	list.insertBefore(chip, before ? over : over.nextSibling);
 });
 document.addEventListener('drop', (event) => {
-	if (!referenceDrag) return;
-	const chip = event.target.closest?.('[data-index]');
-	if (chip?.closest('.file-list') !== referenceDrag.list) return;
+	if (!referenceDrag?.list.contains(event.target)) return;
 	event.preventDefault();
-	reorderReference(referenceDrag.list, referenceDrag.from, Number(chip.dataset.index));
+	referenceDrag.dropped = true;
 });
 document.addEventListener('dragend', () => {
-	referenceDrag?.list.querySelector('.reference-dragging')?.classList.remove('reference-dragging');
+	if (!referenceDrag) return;
+	const { list, chip, from, next, dropped } = referenceDrag;
 	referenceDrag = null;
+	chip.classList.remove('reference-dragging');
+	const to = [...list.querySelectorAll('[data-index]')].indexOf(chip);
+	// A drop outside the list, or Escape, puts the chip back.
+	if (!dropped || to === from) list.insertBefore(chip, next);
+	else reorderReference(list, from, to);
 });
 document.addEventListener('keydown', (event) => {
 	if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;

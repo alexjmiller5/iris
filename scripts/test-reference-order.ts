@@ -142,6 +142,29 @@ try {
   await page.keyboard.press("Alt+ArrowDown");
   await expect(peekSteps).toHaveText(["Charlie", "Bravo", "Alpha"]);
   await shot("3-after-keyboard");
+  // Mid-drag the other chips make room, and a drop in the list's own gap still saves.
+  const box = async (index: number) =>
+    (await peekSteps.nth(index).boundingBox())!;
+  const first = await box(0);
+  const last = await box(2);
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2, {
+    steps: 8,
+  });
+  await expect(peekSteps).toHaveText(["Alpha", "Charlie", "Bravo"]);
+  const moved = await box(0);
+  await page.mouse.move(moved.x + moved.width + 2, moved.y + moved.height / 2, {
+    steps: 3,
+  });
+  await page.mouse.up();
+  await expect.poll(() => stored("step_ids")).toBe('["a","c","b"]');
+  await expect(peekSteps).toHaveText(["Alpha", "Charlie", "Bravo"]);
+  await peekSteps.nth(0).dragTo(peekSteps.nth(1));
+  await peekSteps.nth(2).dragTo(peekSteps.nth(1));
+  await expect(peekSteps).toHaveText(["Charlie", "Bravo", "Alpha"]);
+  await expect.poll(() => stored("step_ids")).toBe('["c","b","a"]');
+
   // Note Files are an ordered list of documents and reorder the same way.
   const notes = peek.locator(
     '.file-list[data-field="note_document_ids"] .file-property',
