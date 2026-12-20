@@ -3341,6 +3341,7 @@ button,
 #resource-dialog h2 {
 	margin: 0 0 0.8rem;
 	font-size: 1.15rem;
+	overflow-wrap: anywhere;
 }
 #resource-document > label {
 	gap: 0;
@@ -3351,6 +3352,10 @@ button,
 	border: 0;
 	font-size: clamp(1.35rem, 4vw, 2rem);
 	font-weight: 650;
+	line-height: 1.2;
+	resize: none;
+	field-sizing: content;
+	overflow-wrap: anywhere;
 }
 #resource-editor {
 	--color-paper: light-dark(white, #191919);

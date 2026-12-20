@@ -200,7 +200,17 @@ async function openResource(anchor, row, column, id) {
 			? 'File'
 			: 'Add a file';
 	form.elements.title.readOnly = !editable;
-	form.elements.title.oninput = edit;
+	// The title wraps, so Enter submits as it did in a one-line field and pasted line breaks become spaces.
+	form.elements.title.oninput = (event) => {
+		const field = event.target;
+		if (field.value.includes('\n')) field.value = field.value.replace(/\s*\n\s*/g, ' ');
+		edit();
+	};
+	form.elements.title.onkeydown = (event) => {
+		if (event.key !== 'Enter' || event.isComposing) return;
+		event.preventDefault();
+		form.requestSubmit();
+	};
 	remove.hidden = documentMode || !id || !editable;
 	save.hidden = documentMode && (Boolean(id) || !editable);
 	save.textContent = documentMode ? 'Create document' : id ? 'Download' : 'Upload file';
@@ -211,7 +221,20 @@ async function openResource(anchor, row, column, id) {
 	fields.disabled = Boolean(id) || documentMode;
 	dialog.showModal();
 	closeResourceDialog = close;
-	$('#resource-close').onclick = () => void close();
+	const closeButton = $('#resource-close');
+	// An open note or Markdown file saves as you type; Escape, Back or a click outside closes it.
+	closeButton.hidden = documentMode && Boolean(id);
+	closeButton.onclick = () => void close();
+	dialog.onclick = (event) => {
+		if (event.target !== dialog) return;
+		const box = dialog.getBoundingClientRect();
+		const inside =
+			event.clientX >= box.left &&
+			event.clientX <= box.right &&
+			event.clientY >= box.top &&
+			event.clientY <= box.bottom;
+		if (!inside) void close();
+	};
 	discard.onclick = () => dialog.close();
 	dialog.oncancel = (event) => {
 		event.preventDefault();
@@ -223,9 +246,11 @@ async function openResource(anchor, row, column, id) {
 		clearTimeout(saveTimer);
 		destroyEditor?.();
 		form.onsubmit = null;
+		dialog.onclick = null;
 		form.elements.search.oninput = null;
 		form.elements.upload.onchange = null;
 		form.elements.title.oninput = null;
+		form.elements.title.onkeydown = null;
 		downloadButton.onclick = null;
 		remove.onclick = null;
 		if (anchor.isConnected) anchor.focus({ preventScroll: true });
@@ -251,6 +276,7 @@ async function openResource(anchor, row, column, id) {
 					await showEditor(markdown);
 					if (!current()) return;
 					markdownFile = true;
+					closeButton.hidden = true;
 					downloadButton.hidden = false;
 					save.hidden = true;
 				} catch (cause) {
