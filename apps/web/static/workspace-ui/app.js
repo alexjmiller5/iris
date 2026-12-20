@@ -282,6 +282,11 @@ function heading() {
 		'</span><h1>' +
 		esc(title) +
 		'</h1>' +
+		(hubWindow
+			? '<span class="window-count" title="Recent rows kept on this device">' +
+				esc(hubWindow.label) +
+				'</span>'
+			: '') +
 		tableMark(tableEntries.find((entry) => entry.id === activeTableId));
 }
 const viewStripObserver = new ResizeObserver(layoutViewTabs);
@@ -1167,7 +1172,12 @@ function database({ append = false } = {}) {
 				: '');
 		const tail = moreRows
 			? '<div class="table-continuation" aria-hidden="true"></div>'
-			: '<div class="count">Count ' + data.length + '</div>';
+			: '<div class="count">Count ' +
+				data.length +
+				(hubWindow?.more && !hubWindow.unreachable
+					? ' ' + action('hub-more', '', 'More from hub', 'chip')
+					: '') +
+				'</div>';
 
 		if (extend) {
 			existing.insertAdjacentHTML('beforeend', markup);
@@ -2396,6 +2406,10 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'close-view-options':
 			$('#view-options').close();
+			break;
+		case 'hub-more':
+			button.disabled = true;
+			void backend.loadMoreFromHub?.().finally(() => (button.disabled = false));
 			break;
 		case 'load-more':
 			if (moreRows && currentView()?.type !== 'table')

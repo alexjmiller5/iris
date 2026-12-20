@@ -85,6 +85,15 @@ export interface DatabaseOperations {
 		result: CoreResult<'remoteRows'>;
 	};
 	remoteRow: { args: CoreArgs<'remoteRow'> & { token: string }; result: CoreResult<'remoteRow'> };
+	fetchWindowRows: {
+		args: CoreArgs<'fetchWindowRows'> & { token: string };
+		result: CoreResult<'fetchWindowRows'>;
+	};
+	fetchWindowRow: {
+		args: CoreArgs<'fetchWindowRow'> & { token: string };
+		result: CoreResult<'fetchWindowRow'>;
+	};
+	pinWindowRow: { args: CoreArgs<'pinWindowRow'>; result: CoreResult<'pinWindowRow'> };
 	resolveDerived: {
 		args: CoreArgs<'resolveDerived'> & { token: string };
 		result: CoreResult<'resolveDerived'>;

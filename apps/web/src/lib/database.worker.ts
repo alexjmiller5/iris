@@ -694,6 +694,24 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 			);
 			return createCoreHandlers(db, () => hub, 'iris').remoteRow(input);
 		}
+		case 'fetchWindowRows': {
+			if (databaseName === 'iris-demo') throw new Error('Sample workspaces cannot browse a hub.');
+			const { token, ...input } = args;
+			const hub = createHttpHub(input.endpoint, token, (url, init) =>
+				fetch(url, { ...init, signal: AbortSignal.timeout(30_000) })
+			);
+			return createCoreHandlers(db, () => hub, 'iris').fetchWindowRows(input);
+		}
+		case 'fetchWindowRow': {
+			if (databaseName === 'iris-demo') throw new Error('Sample workspaces cannot browse a hub.');
+			const { token, ...input } = args;
+			const hub = createHttpHub(input.endpoint, token, (url, init) =>
+				fetch(url, { ...init, signal: AbortSignal.timeout(30_000) })
+			);
+			return createCoreHandlers(db, () => hub, 'iris').fetchWindowRow(input);
+		}
+		case 'pinWindowRow':
+			return local.pinWindowRow(args);
 		case 'replicaFile': {
 			// The VFS holds the database file open; close it, copy the exact bytes
 			// to a separate file the page can download, then reopen.
@@ -850,6 +868,12 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 			) {
 				throw new Error('maxRows must be a nonnegative safe integer.');
 			}
+			if (
+				args.windowRows !== undefined &&
+				(!Number.isSafeInteger(args.windowRows) || (args.windowRows as number) < 0)
+			) {
+				throw new Error('windowRows must be a nonnegative safe integer.');
+			}
 			if (args.tables !== undefined) {
 				if (
 					!args.tables ||
@@ -930,6 +954,8 @@ const DATA_CHANGES = [
 	'pinTable',
 	'unpinTable',
 	'moveTablePin',
+	'fetchWindowRows',
+	'fetchWindowRow',
 	'restoreReplica'
 ];
 

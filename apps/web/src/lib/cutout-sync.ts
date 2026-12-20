@@ -2,10 +2,26 @@ import type { WorkspaceDatabase } from './database';
 import type { HubConnection } from './device-enrollment';
 import { ChangeSocket, leadership, SyncScheduler } from './sync-status';
 
-export function replicaSettings(preference?: { maxRows?: number; tables?: object }) {
+/** Recent rows a huge table keeps on this device: phones hold fewer than Macs. */
+export const WINDOW_ROWS = { phone: 5_000, desktop: 20_000 };
+function deviceWindowRows() {
+	const phone =
+		typeof matchMedia === 'function' &&
+		matchMedia('(pointer: coarse) and (max-width: 820px)').matches;
+	return phone ? WINDOW_ROWS.phone : WINDOW_ROWS.desktop;
+}
+const count = (value: unknown, fallback: number) =>
+	typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+
+export function replicaSettings(preference?: {
+	maxRows?: number;
+	windowRows?: number;
+	tables?: object;
+}) {
 	try {
 		const { maxRows, tables } = preference ?? {};
 		return {
+			windowRows: count(preference?.windowRows, deviceWindowRows()),
 			maxRows:
 				typeof maxRows === 'number' && Number.isSafeInteger(maxRows) && maxRows >= 0
 					? maxRows
@@ -17,7 +33,7 @@ export function replicaSettings(preference?: { maxRows?: number; tables?: object
 			)
 		};
 	} catch {
-		return { maxRows: 50_000, tables: {} };
+		return { maxRows: 50_000, windowRows: deviceWindowRows(), tables: {} };
 	}
 }
 

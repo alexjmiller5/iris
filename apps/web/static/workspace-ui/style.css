@@ -3571,3 +3571,10 @@ button,
 		gap: 5px;
 	}
 }
+
+#heading .window-count {
+	color: var(--muted, #888);
+	font-size: 13px;
+	white-space: nowrap;
+	align-self: center;
+}

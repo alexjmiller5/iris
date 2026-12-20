@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "38b09c5ce4e1a9d7fd5b755aa433660f2523cef3f93398274b79c99dad4fb32b";
+export declare const CORE_CONTRACT_HASH = "973df174485bde9349b442e95a163c231169a8d19dc41040af40d980f26ef883";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -86,6 +86,7 @@ export type WorkspaceRow = {
 export type SyncSettings = {
     maxRows?: Count;
     tables?: Record<string, boolean>;
+    windowRows?: Count;
 };
 export type SyncResult = {
     pulled: Count;
@@ -99,6 +100,7 @@ export type SyncStatus = {
     rejected: Count;
     skippedTables: string[];
     skippedDetails?: SkippedTableDetail[];
+    windowedTables?: WindowedTable[];
 };
 export type SkippedTableDetail = {
     table: string;
@@ -179,6 +181,7 @@ export type SyncArgs = {
     endpoint: string;
     maxRows?: Count;
     tables?: Record<string, boolean>;
+    windowRows?: Count;
 };
 export type OptionsArgs = {
     table: string;
@@ -1217,6 +1220,35 @@ export type ViewEmbed = {
 export type CatalogRevision = {
     revision: string;
 };
+export type WindowedTable = {
+    table: string;
+    local: Count;
+    total: Count | null;
+};
+export type WindowRowArgs = {
+    endpoint: string;
+    table: string;
+    id: string;
+};
+export type WindowPinArgs = {
+    table: string;
+    id: string;
+};
+export type WindowRowsArgs = {
+    endpoint: string;
+    table: string;
+    filter?: unknown;
+    order?: RowsQueryOrder[];
+    limit?: number;
+    cursor?: string;
+};
+export type WindowRowsPage = {
+    ids: string[];
+    nextCursor: string | null;
+};
+export type WindowRowResult = {
+    found: boolean;
+};
 export interface CoreOperations {
     catalog: {
         args: EmptyArgs;
@@ -1481,6 +1513,18 @@ export interface CoreOperations {
     viewEmbed: {
         args: ViewEmbedArgs;
         result: ViewEmbed;
+    };
+    fetchWindowRows: {
+        args: WindowRowsArgs;
+        result: WindowRowsPage;
+    };
+    fetchWindowRow: {
+        args: WindowRowArgs;
+        result: WindowRowResult;
+    };
+    pinWindowRow: {
+        args: WindowPinArgs;
+        result: EmptyArgs;
     };
 }
 export type CoreMethod = keyof CoreOperations;

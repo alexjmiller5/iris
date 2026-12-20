@@ -31,6 +31,7 @@ import {
 } from './workspace-resources';
 import type { HubConnection } from './device-enrollment';
 import { duplicateFields } from './record-grid';
+import { hubQuery, windowLabel } from './window-merge';
 import { referenceKey, referenceLabels } from './reference-labels';
 
 type Column = {
@@ -220,6 +221,45 @@ export class CutoutWorkspace {
 
 	private lastTable = '';
 	private writes: Promise<void> = Promise.resolve();
+	// Recent-row windows: one hub merge per table query, then explicit "more from hub" pages.
+	private readonly hubMerges = new Map<
+		string,
+		{ cursor: string | null; fetching?: Promise<void> }
+	>();
+	private hubUnreachable = false;
+	private lastHubKey = '';
+
+	private async mergeFromHub(table: string, key: string, query: ReturnType<typeof hubQuery>) {
+		const connection = this.connection();
+		const state = this.hubMerges.get(key) ?? { cursor: null };
+		this.hubMerges.set(key, state);
+		if (!connection || state.fetching) return;
+		const previous = state.cursor;
+		state.fetching = this.database
+			.request('fetchWindowRows', {
+				...connection,
+				table,
+				...query,
+				limit: 200,
+				...(previous ? { cursor: previous } : {})
+			})
+			.then((page) => {
+				state.cursor = page.nextCursor;
+				this.hubUnreachable = false;
+			})
+			.catch(() => {
+				this.hubUnreachable = true;
+				this.hubMerges.delete(key);
+			})
+			.finally(() => (state.fetching = undefined));
+		await state.fetching;
+	}
+
+	/** The next hub page of the open windowed view; its rows land locally and the view refreshes. */
+	async loadMoreFromHub() {
+		const [table, query] = JSON.parse(this.lastHubKey || 'null') ?? [];
+		if (table) await this.mergeFromHub(table, this.lastHubKey, query);
+	}
 
 	constructor(
 		private readonly database: Pick<WorkspaceDatabase, 'request'>,
@@ -269,11 +309,12 @@ export class CutoutWorkspace {
 					(property) => property.tbl === preferenceTable && property.col === field
 				)
 			);
-		const [permissions, viewList, preferences, viewPermissions] = await Promise.all([
+		const [permissions, viewList, preferences, viewPermissions, status] = await Promise.all([
 			this.database.request('writeability', { table: id }),
 			this.database.request('listViews', { table: id }),
 			hasPreferences ? this.loadPreferences(id) : null,
-			this.database.request('writeability', { table: 'views' })
+			this.database.request('writeability', { table: 'views' }),
+			this.database.request('status').catch(() => null)
 		]);
 		const active = tables.find((entry) => entry.id === id);
 		if (active) active.readOnly ||= !permissions.writable;
@@ -381,6 +422,20 @@ export class CutoutWorkspace {
 		]);
 		this.lastTable = id;
 		this.columnsByTable.set(id, columns);
+		const windowed = status?.windowedTables?.find((entry) => entry.table === id);
+		let hubWindow;
+		if (windowed) {
+			const hub = hubQuery(query as Parameters<typeof hubQuery>[0]);
+			const key = JSON.stringify([id, hub]);
+			this.lastHubKey = key;
+			// Local rows show now; matching hub rows arrive through the change refresh.
+			if (!offset && !this.hubMerges.has(key)) void this.mergeFromHub(id, key, hub);
+			hubWindow = {
+				label: windowLabel(windowed),
+				more: Boolean(this.hubMerges.get(key)?.cursor),
+				unreachable: this.hubUnreachable || !this.connection()
+			};
+		}
 		const page = rows.slice(0, pageSize);
 		// New rows can be waiting for server defaults before they match the saved query.
 		const pageIds = new Set(page.map((row) => String(row.id)));
@@ -446,7 +501,8 @@ export class CutoutWorkspace {
 				(viewPermissions.writable
 					? ''
 					: viewPermissions.reason?.message || 'Saved views are read-only.'),
-			more: rows.length > page.length
+			more: rows.length > page.length,
+			window: hubWindow
 		};
 	}
 
@@ -1016,19 +1072,48 @@ export class CutoutWorkspace {
 		});
 	}
 
-	async loadRecord(table: string, id: string) {
+	async loadRecord(
+		table: string,
+		id: string,
+		fetched = false
+	): Promise<ReturnType<CutoutWorkspace['shapeResources']>> {
 		const columns = this.columnsByTable.get(table);
 		if (!columns) throw new Error('Open this table first.');
 		const [row] = await this.database.request('rows', {
 			view: { table, filters: [{ column: 'id', op: 'eq', value: id }], limit: 1 }
 		});
-		if (!row) throw new Error('This record is unavailable.');
+		if (!row) {
+			if (fetched) throw new Error('This record is unavailable.');
+			return this.loadHubRecord(table, id);
+		}
+		void this.database.request('pinWindowRow', { table, id }).catch(() => {});
 		this.revisions.get(table)?.set(id, row);
 		const [labels] = await Promise.all([
 			this.resourceLabels([row], columns),
 			this.loadReferenceTitles([row], columns)
 		]);
 		return this.shapeResources(row, columns, labels);
+	}
+
+	/** A deep link into a windowed table: fetch the one row from the hub, or say it is not here yet. */
+	private async loadHubRecord(
+		table: string,
+		id: string
+	): Promise<ReturnType<CutoutWorkspace['shapeResources']>> {
+		const status = await this.database.request('status').catch(() => null);
+		if (!status?.windowedTables?.some((entry) => entry.table === table))
+			throw new Error('This record is unavailable.');
+		const connection = this.connection();
+		const found = connection
+			? await this.database.request('fetchWindowRow', { ...connection, table, id }).then(
+					(r) => r.found,
+					() => null
+				)
+			: null;
+		if (found === null) throw new Error('Not on this device yet. Reconnect to the hub to open it.');
+		if (!found) throw new Error('This record is unavailable.');
+		await this.database.request('pinWindowRow', { table, id });
+		return this.loadRecord(table, id, true);
 	}
 
 	private async resourceLabels(rows: Row[], columns: Entry[]) {
@@ -1267,12 +1352,65 @@ export class CutoutWorkspace {
 			this.database.request('search', { text, limit: 30 })
 		]);
 		const names = new Map(catalog.tables.map((table) => [String(table.id), titleOf(table)]));
-		return rows.map((row) => ({
+		const local = rows.map((row) => ({
 			tableId: row.table,
 			id: row.id,
 			name: row.label,
 			tableTitle: names.get(row.table) ?? row.table
 		}));
+		const seen = new Set(local.map((row) => row.tableId + '/' + row.id));
+		return [
+			...local,
+			...(await this.searchHub(text, catalog)).filter(
+				(row) => !seen.has(row.tableId + '/' + row.id)
+			)
+		];
+	}
+
+	/** Display-column matches from windowed tables' hub rows; nothing when the hub is unreachable.
+	 * shortcut: the dialog waits for the hub (30 s timeout); stream results if that feels slow. */
+	private async searchHub(text: string, catalog: WorkspaceSnapshot['catalog']) {
+		const connection = this.connection();
+		if (!connection || text.trim().length < 2) return [];
+		const status = await this.database.request('status').catch(() => null);
+		const found = await Promise.all(
+			(status?.windowedTables ?? []).map(async ({ table }) => {
+				const entry = catalog.tables.find((t) => t.id === table);
+				const display = typeof entry?.display === 'string' ? entry.display : null;
+				if (!entry || !display) return [];
+				try {
+					const page = await this.database.request('fetchWindowRows', {
+						...connection,
+						table,
+						filter: { column: display, op: 'contains', value: text.trim() },
+						limit: 10
+					});
+					if (!page.ids.length) return [];
+					const rows = await this.database.request('rows', {
+						view: {
+							table,
+							groups: [
+								{
+									match: 'any',
+									filters: page.ids.map((value) => ({ column: 'id', op: 'eq', value }))
+								}
+							],
+							limit: page.ids.length
+						}
+					});
+					return rows.map((row) => ({
+						tableId: table,
+						id: String(row.id),
+						name: String(row[display] ?? ''),
+						tableTitle: titleOf(entry)
+					}));
+				} catch {
+					this.hubUnreachable = true;
+					return [];
+				}
+			})
+		);
+		return found.flat();
 	}
 
 	async write(table: string, values: Row) {

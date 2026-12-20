@@ -300,6 +300,7 @@
 				savedUndoShortcut,
 				search: workspace.search.bind(workspace),
 				loadRecord: workspace.loadRecord.bind(workspace),
+				loadMoreFromHub: workspace.loadMoreFromHub.bind(workspace),
 				loadReference: workspace.loadReference.bind(workspace),
 				linkGroups: workspace.linkGroups.bind(workspace),
 				referenceTitle: workspace.referenceTitle.bind(workspace),
