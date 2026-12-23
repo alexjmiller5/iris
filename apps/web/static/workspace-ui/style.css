@@ -3375,6 +3375,9 @@ button,
 	outline: none;
 	box-shadow: none;
 }
+#resource-editor .options-trigger {
+	display: none;
+}
 #resource-editor .ProseMirror {
 	min-height: 15rem;
 	padding-inline-start: 0;

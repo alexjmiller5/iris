@@ -236,6 +236,10 @@ async function openResource(anchor, row, column, id) {
 		if (!inside) void close();
 	};
 	discard.onclick = () => dialog.close();
+	// The rich editor consumes Escape, which would otherwise leave no keyboard way out of the note.
+	dialog.onkeydown = (event) => {
+		if (event.key === 'Escape' && event.defaultPrevented && !event.isComposing) void close();
+	};
 	dialog.oncancel = (event) => {
 		event.preventDefault();
 		void close();
@@ -247,6 +251,7 @@ async function openResource(anchor, row, column, id) {
 		destroyEditor?.();
 		form.onsubmit = null;
 		dialog.onclick = null;
+		dialog.onkeydown = null;
 		form.elements.search.oninput = null;
 		form.elements.upload.onchange = null;
 		form.elements.title.oninput = null;

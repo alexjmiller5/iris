@@ -106,9 +106,10 @@ try {
 	const addDoc = page.getByRole('button', { name: 'Add to Documents' });
 	const dialog = page.locator('#resource-dialog');
 	const body = dialog.getByRole('textbox', { name: 'Markdown', exact: true });
-	const sourceMode = async (mode: 'source' | 'write') => {
-		await dialog.getByRole('button', { name: 'Markdown options' }).click();
-		await dialog.getByRole('menuitem', { name: 'Markdown ' + mode }).click();
+	const rewrite = async (text: string) => {
+		await body.click();
+		await page.keyboard.press('ControlOrMeta+A');
+		await page.keyboard.type(text);
 	};
 	for (const title of ['First document', 'Second document']) {
 		await addDoc.click();
@@ -145,10 +146,9 @@ try {
 		expect(Math.abs(bounds.x * 2 + bounds.width - viewport.width)).toBeLessThanOrEqual(2);
 		expect(Math.abs(bounds.y * 2 + bounds.height - viewport.height)).toBeLessThanOrEqual(2);
 		await page.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
-		await sourceMode('source');
-		await body.fill('# ' + title);
-		await sourceMode('write');
+		await rewrite('# ' + title);
 		await expect(body.getByRole('heading', { level: 1, name: title })).toBeVisible();
+		await expect(dialog.getByRole('button', { name: 'Markdown options' })).toBeHidden();
 		await page.getByRole('button', { name: 'Create document' }).click();
 		await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible();
 	}
@@ -160,8 +160,7 @@ try {
 	await expect(dialog.getByRole('alert')).toHaveText('Enter a document title.');
 	await title.fill('Renamed document');
 	await expect(dialog.getByRole('status')).toHaveText('Saved on this device');
-	await sourceMode('source');
-	await body.fill('# Revised document');
+	await rewrite('# Revised document');
 	const oneLine = (await title.boundingBox())!.height;
 	await title.fill('Renamed document ' + 'with a long title '.repeat(8) + 'unbroken'.repeat(12));
 	expect((await title.boundingBox())!.height).toBeGreaterThan(oneLine * 1.9);
@@ -200,8 +199,7 @@ try {
 	const markdown = page.getByRole('button', { name: 'sample.md', exact: true });
 	await markdown.click();
 	await expect(body.getByRole('heading', { level: 1, name: 'Original' })).toBeVisible();
-	await sourceMode('source');
-	await body.fill('# Revised');
+	await rewrite('# Revised');
 	await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
