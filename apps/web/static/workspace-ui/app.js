@@ -555,7 +555,7 @@ function cell(col, row, inPeek = false) {
 		return action(
 			'toggle-property',
 			col.label + ' for ' + (row.name || 'Untitled'),
-			display(col, row) || icon('checkbox'),
+			icon(row[col.id] ? 'checkbox' : 'square'),
 			'cell check-cell',
 			attrs + ' aria-pressed="' + Boolean(row[col.id]) + '"'
 		);

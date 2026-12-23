@@ -33,9 +33,12 @@ if (process.env.IRIS_TEST_PAGE_DEFAULTS) {
  INSERT INTO catalog_date_defaults(id,tbl,col,time_zone,day_start_minutes,exclude_col,exclude_values,created_at,updated_at) VALUES ('rule','widgets','scheduled_on','UTC',180,'tags','["Fixed"]','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')`);
 }
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN retired_source TEXT');
+logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN fragile INTEGER');
 hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
 	VALUES ('widgets.scheduled_on','widgets','scheduled_on','Scheduled on',5,'date'),
-	('widgets.retired_source','widgets','retired_source','Retired source',6,'text');
+	('widgets.retired_source','widgets','retired_source','Retired source',6,'text'),
+	('widgets.fragile','widgets','fragile','Fragile',7,'bool');
+	UPDATE widgets SET fragile=1 WHERE id='fixture-record';
 	UPDATE catalog_properties SET deprecated=1 WHERE id='widgets.retired_source';
 	UPDATE widgets SET scheduled_on='2027-02-03' WHERE id='fixture-record';
 	UPDATE widgets SET scheduled_on='Undated' WHERE id='legacy-record';`);
@@ -122,7 +125,7 @@ try {
 			}
 		await pencil.click();
 		const defaults = page.locator('#menu');
-		await expect(defaults.locator('[data-default-field]')).toHaveCount(6);
+		await expect(defaults.locator('[data-default-field]')).toHaveCount(7);
 		await expect(defaults).not.toContainText('Retired source');
 		await expect(defaults.locator('[data-default-field=status]')).toContainText('To Do');
 		await expect(defaults.locator('[data-default-field=scheduled_on]')).toContainText('Today');
@@ -209,6 +212,8 @@ try {
 
 	await expect(row.locator('td[data-col="scheduled_on"]')).toHaveText('Feb 3, 2027');
 	await expect(page.locator('[data-record="legacy-record"] td[data-col="scheduled_on"]')).toHaveText('Undated');
+	await expect(row.locator('td[data-col="fragile"] svg')).toHaveAttribute('data-icon', 'checkbox');
+	await expect(page.locator('[data-record="legacy-record"] td[data-col="fragile"] svg')).toHaveAttribute('data-icon', 'square');
 	const legacy = page.locator('[data-record="legacy-record"]');
 	await legacy.locator('td[data-col="name"]').hover();
 	await legacy.getByRole('button', { name: 'Open ' + longTitle, exact: true }).click();
