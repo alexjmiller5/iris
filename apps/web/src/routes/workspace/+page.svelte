@@ -8,7 +8,11 @@
 	import { replicaSettings, runReplicaSync } from '$lib/cutout-sync';
 	import { WorkspaceDatabase } from '$lib/database';
 	import { sessionRequest, type HubConnection } from '$lib/device-enrollment';
-	import { browserSession, workspaceSyncIndicator } from '$lib/workspace-session';
+	import {
+		browserSession,
+		workspaceSyncIndicator,
+		type SyncActivity
+	} from '$lib/workspace-session';
 	import HubEnrollment from '$lib/HubEnrollment.svelte';
 	import RejectedEdits from '$lib/RejectedEdits.svelte';
 	import Skeleton from '$lib/Skeleton.svelte';
@@ -62,6 +66,7 @@
 	let syncSnapshot: SyncStatus | undefined;
 	let rejectionReview = $state<{ total: number; snapshot: RejectionSnapshot }>();
 	let syncing = false;
+	let progress: SyncActivity | undefined;
 	let syncError = '';
 	let sessionGeneration = 0;
 	let remembered = false;
@@ -87,6 +92,8 @@
 	function startConnection(worker: WorkspaceDatabase, next: HubConnection, expires?: number) {
 		replicaSync?.stop();
 		clearTimeout(expirationTimer);
+		syncing = false;
+		progress = undefined;
 		connection = next;
 		endpoint = boundEndpoint = next.endpoint;
 		remembered = expires !== undefined;
@@ -107,6 +114,7 @@
 			(error, active) => {
 				if (connection?.token !== next.token) return;
 				syncing = active;
+				progress = undefined;
 				syncError = error;
 				// Even a failed sync can commit a partial pull.
 				if (error) workspace.invalidateCatalog();
@@ -264,6 +272,12 @@
 			scheduleRefresh();
 			void updateSyncSnapshot(worker);
 		}
+		function syncProgress(event: Event) {
+			if (!syncing) return;
+			progress = (event as CustomEvent<SyncActivity>).detail;
+			updateConnection();
+		}
+		worker.addEventListener('syncprogress', syncProgress);
 		worker.addEventListener('change', changed);
 		function online() {
 			updateConnection();
@@ -349,6 +363,7 @@
 						bound: Boolean(boundEndpoint),
 						online: navigator.onLine,
 						syncing,
+						progress,
 						error: syncError,
 						snapshot: syncSnapshot
 					})
@@ -393,6 +408,7 @@
 			clearTimeout(refreshTimer);
 			sessionChannel?.close();
 			database = null;
+			worker.removeEventListener('syncprogress', syncProgress);
 			worker.removeEventListener('change', changed);
 			window.removeEventListener('online', online);
 			window.removeEventListener('offline', updateConnection);

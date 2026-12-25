@@ -142,6 +142,11 @@ try {
 		await expect(syncedRow).toContainText('First edit while online');
 		await expect.poll(() => held === undefined, { timeout: 5_000 }).toBe(true);
 		await sending.promise;
+		await sync.click();
+		await expect(panel).toContainText('Sending Widgets');
+		await expect(panel).toContainText(/\d+ of \d+ tables checked/);
+		await expect(panel).toContainText(/rows? received this sync/);
+		await page.keyboard.press('Escape');
 		await editTitle('First edit while online', 'Newer edit before acknowledgment');
 		await expect(syncedRow).toContainText('Newer edit before acknowledgment', { timeout: 2_500 });
 	} finally {
@@ -164,8 +169,13 @@ try {
 	try {
 		await expect.poll(() => held === undefined, { timeout: 5_000 }).toBe(true);
 		await pulling.promise;
+		await sync.click();
+		await expect(panel).toContainText('Receiving Widgets');
+		await expect(panel).toContainText('0 rows received this sync');
+		await page.keyboard.press('Escape');
 		await editTitle('Newer edit before acknowledgment','Saved while pulling');
 		await expect(syncedRow).toContainText('Saved while pulling', { timeout: 2_500 });
+		await sync.click();
 	} finally {
 		finishPull.resolve();
 	}
@@ -173,9 +183,12 @@ try {
 		timeout: 20_000
 	}).toEqual({ title: 'Saved while pulling', quantity: 51 });
 	await expect(sync).toHaveAccessibleName('Up to date');
+	await expect(panel).toBeVisible();
+	await expect(panel).toContainText('All changes are synced to Soma.');
+	await page.keyboard.press('Escape');
 	await context.setOffline(true);
 	await syncedRow.getByRole('button', {
-		name:'Related record for Saved while pulling'
+		name:'Add to Related record'
 	}).click();
 	await page.getByRole('textbox', {name:'Search Related record'}).fill('Second record');
 	await page.getByRole('button', {name:'Second record',exact:true}).click();
@@ -199,10 +212,10 @@ try {
 	const issue = page.getByText('The linked record was deleted or is unavailable.', {exact:true});
 	await expect(issue).toBeVisible();
 	await expect(page.getByRole('dialog', {name:'Record page'}).getByRole('button', {
-		name:'Related record for Title with deleted link'
+		name:'Add to Related record'
 	})).toHaveAccessibleDescription('The linked record was deleted or is unavailable.');
 	await page.getByRole('dialog', {name:'Record page'}).getByRole('button', {
-		name:'Related record for Title with deleted link'
+		name:'Add to Related record'
 	}).click();
 	await page.getByRole('textbox', {name:'Search Related record'}).fill('Legacy record');
 	await page.getByRole('button', {name:'Legacy record',exact:true}).click();

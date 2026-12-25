@@ -40,3 +40,34 @@ it('distinguishes setup, progress, retry, and clean states', () => {
 	expect(workspaceSyncIndicator({ ...connected, error: 'hub HTTP 503' }).tone).toBe('error');
 	expect(workspaceSyncIndicator(connected).label).toBe('Up to date');
 });
+
+it('shows the current operation and round totals only during active sync', () => {
+	const progress = {
+		activity: 'Receiving',
+		table: 'project_notes',
+		tablesDone: 8,
+		tablesTotal: 12,
+		rowsReceived: 1240
+	};
+	const active = { ...connected, syncing: true, progress };
+	expect(workspaceSyncIndicator(active)).toEqual({
+		tone: 'syncing',
+		label: 'Receiving Project notes',
+		detail: '8 of 12 tables checked\n1,240 rows received this sync'
+	});
+	expect(
+		workspaceSyncIndicator({
+			...active,
+			progress: { ...progress, activity: 'Sending', rowsReceived: 1 }
+		})
+	).toMatchObject({
+		label: 'Sending Project notes',
+		detail: '8 of 12 tables checked\n1 row received this sync'
+	});
+	expect(workspaceSyncIndicator({ ...active, syncing: false }).label).toBe('Up to date');
+	expect(workspaceSyncIndicator({ ...active, online: false }).tone).toBe('offline');
+	expect(workspaceSyncIndicator({ ...active, snapshot }).tone).toBe('review');
+	expect(
+		workspaceSyncIndicator({ ...active, progress: { activity: 'Checking schema' } }).detail
+	).toBe('Checking schema');
+});

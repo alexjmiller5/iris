@@ -3166,11 +3166,13 @@ button,
 	box-shadow: 0 8px 24px #0004;
 }
 #workspace-sync-heading {
+	overflow-wrap: anywhere;
 	margin: 0 0 4px;
 	font-weight: 650;
 	outline: none;
 }
 #workspace-sync-detail {
+	white-space: pre-line;
 	margin: 0;
 	font-size: 13px;
 	color: var(--muted);

@@ -23,12 +23,22 @@ import {
 	type BackupFiles,
 	type Row,
 	type SqlDriver,
+	type SyncProgress,
 	type SqlReadStatement,
 	type SqlReadContext,
 	type Value
 } from 'iris-core/client';
 import { prepareLocalViews, prepareLocalPins } from '../../../../scripts/local-views';
 import type { DatabaseRequest, WorkspaceSnapshot } from './database-contract';
+
+const syncActivities: Record<string, string> = {
+	'/v1/rows/push': 'Sending',
+	'/v1/rows/pull': 'Receiving',
+	'/v1/rows/query': 'Receiving',
+	'/v1/schema/push': 'Sending schema changes',
+	'/v1/schema/pull': 'Checking schema',
+	'/v1/stats': 'Checking table sizes'
+};
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const respond = (data: Record<string, unknown>) =>
@@ -888,13 +898,32 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 			const transport = createHttpHub(args.endpoint, args.token, (url, init) =>
 				fetch(url, { ...init, signal: AbortSignal.timeout(120_000) })
 			);
+			let counts: SyncProgress | undefined;
 			const hub = {
 				...transport,
-				post: (...input: Parameters<typeof transport.post>) =>
-					waitForHub!(() => transport.post(...input)),
-				progress: (state: unknown) => {
-					received = Number((state as { rowsReceived?: number }).rowsReceived) || 0;
-					respond({ syncProgress: state });
+				post: (route: string, body: Row) => {
+					// A batch starts with the requested table, followed by prefetched pages.
+					const table = Array.isArray(body.batch) ? body.batch[0]?.table : body.table;
+					const activity = syncActivities[route] ?? 'Checking Soma for updates';
+					respond({ syncProgress: { ...counts, activity, table } });
+					return waitForHub!(() => transport.post(route, body));
+				},
+				progress: (state: SyncProgress) => {
+					received = state.rowsReceived;
+					const finished = state.tablesDone === state.tablesTotal;
+					const activity = finished
+						? 'Finishing sync'
+						: state.table && state.tablesDone === counts?.tablesDone
+							? 'Receiving'
+							: 'Checking for updates';
+					counts = state;
+					respond({
+						syncProgress: {
+							...state,
+							activity,
+							table: activity === 'Receiving' ? state.table : null
+						}
+					});
 				}
 			};
 			return createCoreHandlers(db, () => hub, 'iris').sync(args);

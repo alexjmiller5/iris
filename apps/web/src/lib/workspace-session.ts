@@ -1,5 +1,5 @@
 import type { HubConnection } from './device-enrollment';
-import type { SyncStatus } from 'iris-core/client';
+import type { SyncProgress, SyncStatus } from 'iris-core/client';
 
 const route = '/api/soma-session';
 
@@ -35,11 +35,16 @@ export async function browserSession(
 	return { expires, connection: { endpoint, token } };
 }
 
+export type SyncActivity = { activity: string; table?: string | null } & Partial<
+	Pick<SyncProgress, 'tablesDone' | 'tablesTotal' | 'rowsReceived'>
+>;
+
 export function workspaceSyncIndicator({
 	connected,
 	bound,
 	online,
 	syncing,
+	progress,
 	error,
 	snapshot
 }: {
@@ -47,6 +52,7 @@ export function workspaceSyncIndicator({
 	bound: boolean;
 	online: boolean;
 	syncing: boolean;
+	progress?: SyncActivity;
 	error: string;
 	snapshot?: SyncStatus;
 }) {
@@ -80,12 +86,20 @@ export function workspaceSyncIndicator({
 			detail: review + (pending ? ' ' + count + ' queued.' : '')
 		};
 	}
-	if (syncing)
+	if (syncing) {
+		const { activity, table, tablesDone, tablesTotal, rowsReceived } = progress ?? {};
+		const name = table?.replaceAll('_', ' ').replace(/^./, (initial) => initial.toUpperCase());
+		const label = name ? activity + ' ' + name : activity;
+		if (tablesDone === undefined || tablesTotal === undefined || rowsReceived === undefined)
+			return { tone: 'syncing', label: 'Syncing…', detail: label ?? 'Checking Soma for updates.' };
+		const checked = `${tablesDone} of ${tablesTotal} ${tablesTotal === 1 ? 'table' : 'tables'} checked`;
+		const rows = rowsReceived.toLocaleString('en-US') + (rowsReceived === 1 ? ' row' : ' rows');
 		return {
 			tone: 'syncing',
-			label: 'Syncing…',
-			detail: pending ? 'Sending ' + count + '.' : 'Checking Soma for updates.'
+			label: label ?? 'Syncing…',
+			detail: checked + '\n' + rows + ' received this sync'
 		};
+	}
 	if (error)
 		return { tone: 'error', label: 'Sync issue', detail: saved || 'Iris couldn’t sync with Soma.' };
 	if (pending) return { tone: 'queued', label: count + ' queued', detail: saved };

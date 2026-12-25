@@ -1424,7 +1424,8 @@ async function showRecordSyncIssues(table, id, properties) {
 		note.className = 'record-sync-issue';
 		note.id = 'record-sync-issue-' + col;
 		note.textContent = message;
-		control.setAttribute('aria-describedby', note.id);
+		const editor = control.querySelector('[data-action="cell"]') ?? control;
+		editor.setAttribute('aria-describedby', note.id);
 		control.replaceWith(group);
 		group.append(control, note);
 	}
