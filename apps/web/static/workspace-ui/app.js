@@ -1630,6 +1630,17 @@ function closeAnchoredMenu(anchor) {
 	closeMenu();
 	return true;
 }
+// A redraw replaces the cell an open picker hangs from; follow it to the new cell.
+function reanchorMenu() {
+	if (!menuAnchor || menuAnchor.isConnected || $('#menu').hidden || !menuAnchor.dataset.field)
+		return;
+	const next = propertyAnchor(
+		{ id: menuAnchor.dataset.row ?? '' },
+		menuAnchor.dataset.field,
+		menuAnchor.hasAttribute('data-peek')
+	);
+	if (next) positionMenu(next);
+}
 function closeMenu() {
 	if (['page-defaults', 'more-views', 'property-visibility'].includes(menuAnchor?.dataset.action))
 		menuAnchor.setAttribute('aria-expanded', 'false');
@@ -1869,12 +1880,14 @@ async function writeValues(row, values, fromPeek) {
 	if (row === linkedPage?.row) {
 		if (!inlineEdit && !recordTitleDraft) peek();
 		database();
+		reanchorMenu();
 		flushDeferredRefresh();
 		return true;
 	}
 	if (activeTableId && (rows.includes(row) || remoteRecord === row)) {
 		if (fromPeek && peekId === row.id && !inlineEdit && !recordTitleDraft) peek();
 		database();
+		reanchorMenu();
 	}
 	flushDeferredRefresh();
 	return true;
