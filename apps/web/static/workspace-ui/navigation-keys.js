@@ -17,7 +17,10 @@ window.addEventListener(
 			else if (!event.shiftKey && /^[1-9]$/.test(key)) {
 				const tab = workspaceTabs[Number(key) - 1];
 				if (tab) run = () => selectWorkspaceTab(tab, false);
-			} else if (key === 'w' && !event.shiftKey) run = () => closeWorkspaceTab(activeWorkspaceTab);
+			}
+			// The last tab's Cmd+W is left to the app, which closes the window.
+			else if (key === 'w' && !event.shiftKey && workspaceTabs.length > 1)
+				run = () => closeWorkspaceTab(activeWorkspaceTab);
 		} else if (event.target.closest?.('#workspace-tabs [role="tab"]')) {
 			if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
 				const direction = event.key === 'ArrowRight' ? 1 : -1;

@@ -67,6 +67,16 @@ try {
 	await page.keyboard.press('Escape');
 	await expect(tabs.getByRole('tab')).toHaveCount(1);
 	await expect(active()).toHaveText('Widgets');
+	// True when the workspace kept the shortcut; false leaves it to the window.
+	const closeKey = () =>
+		page.evaluate(
+			() =>
+				!window.dispatchEvent(
+					new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', metaKey: true, cancelable: true })
+				)
+		);
+	expect(await closeKey(), 'Cmd+W on the last tab is left to close the window').toBe(false);
+	await expect(tabs.getByRole('tab')).toHaveCount(1);
 	await page.keyboard.press('Meta+t');
 	const instantResults = await page.locator('#global-query').evaluate((input: HTMLInputElement) => {
 		input.value = 'Projects fixture';
@@ -75,6 +85,11 @@ try {
 	});
 	expect(instantResults).toContain('Projects fixture');
 	await page.keyboard.press('Enter');
+	await expect(tabs.getByRole('tab')).toHaveCount(2);
+	await expect(active()).toHaveText('Projects fixture');
+	expect(await closeKey(), 'Cmd+W closes a tab while another remains').toBe(true);
+	await expect(tabs.getByRole('tab')).toHaveCount(1);
+	await page.keyboard.press('Meta+Shift+t');
 	await expect(tabs.getByRole('tab')).toHaveCount(2);
 	await expect(active()).toHaveText('Projects fixture');
 	const instantTab = await page.evaluate(() => {
