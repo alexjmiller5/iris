@@ -13,14 +13,30 @@
 	--hover: light-dark(#37352f0d, #fcfcfc0e);
 	--blue: light-dark(#2383e2, #246eba);
 	--chart-surface: light-dark(white, #191919);
-	--chart-1: light-dark(#2f7ed8, #5aa2ec);
-	--chart-2: light-dark(#e07b39, #f0975a);
-	--chart-3: light-dark(#3a9a5c, #5dbd80);
-	--chart-4: light-dark(#c9485b, #e56e80);
-	--chart-5: light-dark(#7d5fc4, #a48ce0);
-	--chart-6: light-dark(#b8912a, #d9b54e);
-	--chart-7: light-dark(#2a9d9d, #52c2c2);
-	--chart-8: light-dark(#8a8780, #aaa7a0);
+	--chart-1: light-dark(#2a78d6, #3987e5);
+	--chart-2: light-dark(#eb6834, #d95926);
+	--chart-3: light-dark(#1baf7a, #199e70);
+	--chart-4: light-dark(#eda100, #c98500);
+	--chart-5: light-dark(#e87ba4, #d55181);
+	--chart-6: light-dark(#008300, #008300);
+	--chart-7: light-dark(#4a3aa7, #9085e9);
+	--chart-8: light-dark(#e34948, #e66767);
+	--chart-9: light-dark(#06b6d4, #0aa3c2);
+	--chart-10: light-dark(#a16207, #b8860b);
+	--chart-11: light-dark(#9f1239, #c22550);
+	--chart-12: light-dark(#65a30d, #6b9e12);
+	--chart-13: light-dark(#6d28d9, #b58cf5);
+	--chart-14: light-dark(#be185d, #ee7bac);
+	--chart-15: light-dark(#047857, #54c79d);
+	--chart-16: light-dark(#0369a1, #5fbbdc);
+	--chart-17: light-dark(#b45309, #d6a450);
+	--chart-18: light-dark(#475569, #94a3b8);
+	--chart-19: light-dark(#7e22ce, #cb92e8);
+	--chart-20: light-dark(#be123c, #ef8890);
+	--chart-21: light-dark(#0f766e, #65c5be);
+	--chart-22: light-dark(#4338ca, #9e9ded);
+	--chart-23: light-dark(#a21caf, #dca0dc);
+	--chart-24: light-dark(#4d7c0f, #a7ca68);
 }
 * {
 	box-sizing: border-box;
@@ -3608,12 +3624,152 @@ button,
 }
 .chart-box {
 	position: relative;
-	height: 320px;
+	height: 300px;
+	margin-right: 4px;
 }
 @media (min-width: 640px) {
 	.chart-box {
 		height: 420px;
 	}
+}
+/* The range belongs to the horizontal axis: directly under it. */
+.chart-range {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 4px;
+	font-size: 12px;
+	color: var(--muted);
+}
+.chart-range > button {
+	padding: 5px 6px;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+.chart-track {
+	position: relative;
+	flex: 1;
+	height: 36px;
+	touch-action: none;
+	cursor: pointer;
+}
+.chart-track::before,
+.chart-span {
+	content: '';
+	position: absolute;
+	top: 16px;
+	height: 4px;
+	border-radius: 2px;
+}
+.chart-track::before {
+	inset-inline: 0;
+	background: var(--line);
+}
+.chart-span {
+	background: var(--blue);
+	cursor: grab;
+}
+.chart-handle {
+	position: absolute;
+	top: 11px;
+	width: 14px;
+	height: 14px;
+	margin-left: -7px;
+	border-radius: 50%;
+	border: 2px solid var(--blue);
+	background: var(--chart-surface);
+	cursor: ew-resize;
+}
+.chart-handle::after {
+	content: '';
+	position: absolute;
+	inset: -15px;
+}
+@media (max-width: 630px) {
+	.chart-range {
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0;
+	}
+	.chart-range > button {
+		min-height: 36px;
+	}
+	.chart-track {
+		order: -1;
+		flex: 0 0 calc(100% - 20px);
+		margin: 0 10px;
+	}
+	.chart-handle {
+		top: 8px;
+		width: 20px;
+		height: 20px;
+		margin-left: -10px;
+	}
+}
+.chart-key {
+	display: flex;
+	flex-wrap: wrap;
+	margin-top: 6px;
+	font-size: 12px;
+}
+.chart-key button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 8px;
+}
+.chart-key .is-hidden {
+	opacity: 0.45;
+	text-decoration: line-through;
+}
+.chart-swatch {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	background: var(--swatch);
+}
+.chart-swatch.striped {
+	background: repeating-linear-gradient(
+		135deg,
+		var(--swatch) 0 2px,
+		var(--chart-surface) 2px 3.5px
+	);
+}
+.chart-detail {
+	width: 100%;
+	font-size: 13px;
+}
+.chart-detail > div {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 8px;
+}
+.chart-detail > div:first-child {
+	font-weight: 600;
+	border-bottom: 1px solid var(--line);
+}
+.chart-detail span:last-child {
+	margin-left: auto;
+	font-variant-numeric: tabular-nums;
+}
+#menu:has(.chart-options) {
+	width: min(290px, 95vw);
+	max-height: min(560px, 80vh);
+}
+.chart-options .option-value {
+	margin-left: auto;
+	color: var(--muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.chart-options .date-option {
+	min-height: 30px;
+}
+.chart-options button:disabled {
+	opacity: 0.45;
 }
 #new-view-chart {
 	display: contents;

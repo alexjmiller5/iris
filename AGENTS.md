@@ -39,10 +39,13 @@ The project title is Iris and the slug is `iris`.
   lends its cataloged columns to that table. The core joins them by id, so they show,
   filter and sort beside the stored columns and stay read-only. Iris has no code for it.
 - A chart is a saved view layout beside table, calendar, gallery and board. Its
-  presentation names the axis, date bucket, measure, optional series and bar or line.
-  `chart-rows.ts` aggregates the loaded rows, the view loads every page before it
-  settles, and `chart-view.ts` draws with Chart.js using the `--chart-N` tokens in
-  `static/workspace-ui/style.css`.
+  presentation holds every setting: axis, date bucket, measure, series, bars, area or
+  line, date range, hidden values and the percent, running total, average and hidden
+  amounts toggles. Each change in Chart options (`static/workspace-ui/charts.js`)
+  draws at once and saves to the view. The view reads all its rows in one query,
+  `chart-rows.ts` aggregates them, and `chart-view.ts` draws with Chart.js using the
+  `--chart-N` tokens in `static/workspace-ui/style.css`. A color belongs to a value
+  of the whole view, so narrowing the range never repaints it.
 - Tables over the download limit sync as a recent-row window (`windowRows`
   in `cutout-sync.ts`: 5,000 on phones, 20,000 on Macs). The heading shows
   "N local of M"; each table query merges matching hub rows once through

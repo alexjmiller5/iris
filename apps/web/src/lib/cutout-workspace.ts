@@ -19,7 +19,7 @@ import {
 } from 'iris-core/client';
 import type { WorkspaceSnapshot } from './database-contract';
 import { calendarContext } from './calendar-context';
-import type { ChartConfig } from './chart-rows';
+import type { ChartSettings } from './chart-view';
 import type { WorkspaceDatabase } from './database';
 import {
 	readFile,
@@ -61,6 +61,7 @@ type ActionColumn = {
 };
 type LabeledFilter = Filter & { label: string; field?: string; deprecated?: true };
 type LabeledSort = Sort & { label: string; field?: string };
+const chartRowLimit = 50_000;
 type SavedFilters = { filters: Filter[]; groups: FilterGroup[] };
 type CutoutView = {
 	id?: string;
@@ -76,7 +77,7 @@ type CutoutView = {
 	dateField?: string;
 	endDateField?: string;
 	/** A chart view's settings, naming grid column ids. */
-	chart?: ChartConfig & { kind: 'bar' | 'line' };
+	chart?: ChartSettings;
 	icon?: string;
 	iconRecord?: string;
 };
@@ -400,7 +401,15 @@ export class CutoutWorkspace {
 								measure: presentation.measure ?? 'count',
 								value: keyFor(presentation.valueColumn),
 								series: keyFor(presentation.seriesColumn),
-								kind: presentation.chartKind ?? 'bar'
+								kind: presentation.chartKind ?? 'bar',
+								range: presentation.range,
+								start: presentation.rangeStart,
+								end: presentation.rangeEnd,
+								percent: presentation.percent,
+								running: presentation.runningTotal,
+								trailing: presentation.trailingAverage,
+								hideAmounts: presentation.hideAmounts,
+								hidden: presentation.hiddenSeries
 							}
 						}
 					: {})
@@ -414,10 +423,11 @@ export class CutoutWorkspace {
 		const calendar = policy
 			? calendarContext(policy.timeZone, undefined, policy.dayStartMinutes)
 			: query.calendar;
-		const pageSize = Math.max(
-			minimumRows,
-			(views.find((item) => item.id === view?.id)?.type ?? 'table') === 'table' ? 500 : 200
-		);
+		const viewType = views.find((item) => item.id === view?.id)?.type ?? 'table';
+		const charted = viewType === 'chart';
+		const pageSize = charted
+			? chartRowLimit
+			: Math.max(minimumRows, viewType === 'table' ? 500 : 200);
 		const [dateRules, rows, cellOptions] = await Promise.all([
 			!offset &&
 			catalog.tables.some((t) => t.id === 'catalog_date_defaults') &&
@@ -432,7 +442,13 @@ export class CutoutWorkspace {
 						})
 						.catch(() => [])
 				: [],
-			this.readPage({ ...query, calendar, table: id }, offset, pageSize),
+			// A chart of some of its rows is wrong, so it reads all of them in one query.
+			charted
+				? this.database.request('rows', {
+						view: { ...query, calendar, table: id, offset, limit: pageSize + 1 },
+						maximum: pageSize + 1
+					})
+				: this.readPage({ ...query, calendar, table: id }, offset, pageSize),
 			this.columnOptions(id, columns)
 		]);
 		this.lastTable = id;
@@ -468,8 +484,9 @@ export class CutoutWorkspace {
 				)
 			: [];
 		const [labels] = await Promise.all([
-			this.resourceLabels([...page, ...retained], columns),
-			this.loadReferenceTitles([...page, ...retained], columns)
+			// Charts never show reference titles.
+			this.resourceLabels(charted ? [] : [...page, ...retained], columns),
+			this.loadReferenceTitles(charted ? [] : [...page, ...retained], columns)
 		]);
 		const known = this.revisions.get(id);
 		const canonical = offset ? new Map(known) : new Map<string, Row>();
@@ -816,11 +833,49 @@ export class CutoutWorkspace {
 		return this.saveViewQuery(table, viewId, revision, { sort });
 	}
 
+	/** Save every setting of a chart view; settings that no longer apply are dropped. */
+	saveViewChart(table: string, viewId: string, revision: string, chart: ChartSettings) {
+		const propertyOf = (field?: string) =>
+			this.columnsByTable.get(table)?.find(({ column }) => column.id === field)?.property;
+		const x = propertyOf(chart.x);
+		if (!x) throw new Error('Choose a property for the horizontal axis.');
+		const dated = ['date', 'datetime', 'date_or_datetime'].includes(x.type ?? '');
+		const measure = !dated && chart.measure === 'closing' ? 'sum' : chart.measure;
+		const value = measure === 'count' ? undefined : propertyOf(chart.value)?.col;
+		if (measure !== 'count' && !value) throw new Error('Choose a number property to chart.');
+		const series = propertyOf(chart.series)?.col;
+		const adds = measure === 'count' || measure === 'sum';
+		const presentation: ViewPresentation = {
+			kind: 'chart',
+			xColumn: x.col,
+			measure,
+			chartKind: chart.kind,
+			...(value ? { valueColumn: value } : {}),
+			...(series ? { seriesColumn: series } : {}),
+			...(series && chart.hidden?.length ? { hiddenSeries: chart.hidden } : {}),
+			...(chart.percent ? { percent: true } : {}),
+			...(chart.hideAmounts ? { hideAmounts: true } : {}),
+			...(dated
+				? {
+						bucket: chart.bucket ?? 'month',
+						...(chart.range
+							? { range: chart.range }
+							: chart.start && chart.end
+								? { rangeStart: chart.start, rangeEnd: chart.end }
+								: {}),
+						...(chart.running && adds ? { runningTotal: true } : {}),
+						...(chart.trailing ? { trailingAverage: true } : {})
+					}
+				: {})
+		};
+		return this.saveViewQuery(table, viewId, revision, { presentation });
+	}
+
 	private saveViewQuery(
 		table: string,
 		viewId: string | undefined,
 		revision: string | undefined,
-		changes: Pick<SavedViewDefinition, 'filters' | 'groups' | 'sort'>
+		changes: Pick<SavedViewDefinition, 'filters' | 'groups' | 'sort' | 'presentation'>
 	) {
 		return this.queue(async () => {
 			const { views } = await this.database.request('listViews', { table });

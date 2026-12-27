@@ -417,7 +417,7 @@ function toolbar() {
 		) +
 		'</div><div class="tools">' +
 		glyph('filter', 'Filter', 'filter', 'tool') +
-		glyph('sort', 'Sort', 'sort', 'tool') +
+		(currentView()?.type === 'chart' ? '' : glyph('sort', 'Sort', 'sort', 'tool')) +
 		'<div class="table-search' +
 		(searchOpen ? ' open-search' : '') +
 		'">' +
@@ -444,7 +444,15 @@ function toolbar() {
 					'tool',
 					'aria-expanded="false" aria-controls="menu"'
 				)
-			: '') +
+			: currentView()?.chart
+				? action(
+						'chart-options',
+						'Chart options',
+						icon('sliders'),
+						'tool',
+						'aria-expanded="false" aria-controls="menu"'
+					)
+				: '') +
 		action(
 			'settings',
 			'View settings',
@@ -818,42 +826,6 @@ document.addEventListener('dragend', () => {
 	clearCalendarDrag();
 	flushDeferredRefresh();
 });
-const chartMeasures = { count: 'Pages', sum: 'Sum of ', average: 'Average of ' };
-function chartView(db, data) {
-	const chart = currentView().chart;
-	if (!chart) {
-		db.innerHTML = '<p class="chart-note">This chart\'s properties are unavailable.</p>';
-		return;
-	}
-	const label = (id) => columns.find((column) => column.id === id)?.label ?? id;
-	const measure = chartMeasures[chart.measure] + (chart.value ? label(chart.value) : '');
-	db.innerHTML =
-		'<div class="chart-view"><p class="chart-note" aria-live="polite"></p>' +
-		'<div class="chart-box"><canvas role="img" aria-label="' +
-		esc(measure + ' by ' + label(chart.x)) +
-		'"></canvas></div></div>';
-	const note = db.querySelector('.chart-note');
-	// A chart of some of the rows misleads, so it loads the rest before it settles.
-	if (moreRows)
-		setTimeout(() => {
-			if (moreRows && currentView()?.chart === chart)
-				void openLocalTable(activeTableId, currentView()?.id ?? current, { append: true });
-		}, 0);
-	void backend.renderChart(db.querySelector('canvas'), data, chart, measure).then(
-		(result) => {
-			if (!note.isConnected) return;
-			note.textContent =
-				measure +
-				' by ' +
-				label(chart.x) +
-				' · ' +
-				data.length +
-				(moreRows ? ' pages so far, loading more' : data.length === 1 ? ' page' : ' pages') +
-				(result.skipped ? ' · ' + result.skipped + ' without a date left out' : '');
-		},
-		(error) => note.isConnected && (note.textContent = 'Could not draw the chart. ' + error.message)
-	);
-}
 function gallery(data) {
 	return (
 		'<div class="gallery">' +
@@ -1685,7 +1657,11 @@ function reanchorMenu() {
 	if (next) positionMenu(next);
 }
 function closeMenu() {
-	if (['page-defaults', 'more-views', 'property-visibility'].includes(menuAnchor?.dataset.action))
+	if (
+		['page-defaults', 'more-views', 'property-visibility', 'chart-options'].includes(
+			menuAnchor?.dataset.action
+		)
+	)
 		menuAnchor.setAttribute('aria-expanded', 'false');
 	menuAnchor = null;
 	const menu = $('#menu');
@@ -2188,7 +2164,7 @@ function menuFor(kind, button) {
 			return (
 				menuLabel('View settings') +
 				item('filter', 'Filter', 'filter') +
-				item('sort', 'Sort', 'sort') +
+				(currentView()?.type === 'chart' ? '' : item('sort', 'Sort', 'sort')) +
 				'<div class="divider"></div>' +
 				'<div role="group" aria-label="Open rows in">' +
 				menuLabel('Open rows in') +
@@ -2208,12 +2184,19 @@ function menuFor(kind, button) {
 					)
 					.join('') +
 				'</div><div class="divider"></div>' +
-				action(
-					'property-visibility',
-					'Property visibility',
-					icon('eye') + 'Property visibility<span class="tick">' + icon('right') + '</span>',
-					'option'
-				)
+				(currentView()?.chart
+					? action(
+							'chart-options',
+							'Chart options',
+							icon('sliders') + 'Chart options<span class="tick">' + icon('right') + '</span>',
+							'option'
+						)
+					: action(
+							'property-visibility',
+							'Property visibility',
+							icon('eye') + 'Property visibility<span class="tick">' + icon('right') + '</span>',
+							'option'
+						))
 			);
 		case 'property-visibility':
 			return visibilityList();
@@ -2478,6 +2461,9 @@ document.addEventListener('click', (event) => {
 			recordOpeningMode = value;
 			writePreference('iris.workspace.record-layout', recordOpeningMode);
 			$('#toolbar [data-action=settings]').focus({ preventScroll: true });
+			break;
+		case 'chart-options':
+			openChartOptions($('#menu').contains(button) ? $('#toolbar [data-action=settings]') : button);
 			break;
 		case 'settings':
 		case 'property-visibility': {
@@ -2775,7 +2761,11 @@ document.addEventListener('keydown', (event) => {
 		} else if (!$('#menu').hidden) {
 			const anchor = menuAnchor;
 			closeMenu();
-			if (['page-defaults', 'more-views', 'property-visibility'].includes(anchor?.dataset.action))
+			if (
+				['page-defaults', 'more-views', 'property-visibility', 'chart-options'].includes(
+					anchor?.dataset.action
+				)
+			)
 				anchor.focus({ preventScroll: true });
 		} else if (peekId !== null) closePeek();
 		else if (narrowSidebar.matches && mobileSidebarOpen) setSidebar(false);

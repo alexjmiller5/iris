@@ -26,7 +26,8 @@ import {
 	type SyncProgress,
 	type SqlReadStatement,
 	type SqlReadContext,
-	type Value
+	type Value,
+	readRows
 } from 'iris-core/client';
 import { prepareLocalViews, prepareLocalPins } from '../../../../scripts/local-views';
 import type { DatabaseRequest, WorkspaceSnapshot } from './database-contract';
@@ -673,7 +674,9 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 				[args.table, args.id]
 			);
 		case 'rows':
-			return (await local.rows(args.view)).map((row) => row.record);
+			return (
+				await (args.maximum ? readRows(db, args.view, args.maximum) : local.rows(args.view))
+			).map((row) => row.record);
 		case 'referenceSources':
 			return local.referenceSources(args);
 		case 'referencedBy':

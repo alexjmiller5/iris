@@ -5,9 +5,11 @@ export type { Filter, View } from './contract.generated.ts';
  * (ASCII case-insensitive text, exact JSON array membership). Empty includes
  * NULL, empty strings and, for multi-value properties, empty JSON arrays.
  * Nonempty search requires the prepared local FTS index. Prefer readRows(),
- * which drains its queue and queries in the same transaction.
+ * which drains its queue and queries in the same transaction. A page holds at
+ * most 200 rows; a local caller that needs a whole view at once, such as a
+ * chart, passes a larger maximum.
  */
-export declare function compileView(view: View, properties: Property[]): {
+export declare function compileView(view: View, properties: Property[], maximum?: number): {
     sql: string;
     params: (string | number | null)[];
 };

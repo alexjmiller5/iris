@@ -67,7 +67,10 @@ export interface DatabaseOperations {
 		args: { table: string; id: string };
 		result: { col: string; message: string }[];
 	};
-	rows: { args: { view: CoreArgs<'rows'> }; result: CoreResult<'rows'>[number]['record'][] };
+	rows: {
+		args: { view: CoreArgs<'rows'>; maximum?: number };
+		result: CoreResult<'rows'>[number]['record'][];
+	};
 	referenceSources: { args: CoreArgs<'referenceSources'>; result: CoreResult<'referenceSources'> };
 	referencedBy: { args: CoreArgs<'referencedBy'>; result: CoreResult<'referencedBy'> };
 	resolveSourceLink: {

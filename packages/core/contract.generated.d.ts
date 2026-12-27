@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "e14c9924ef41bbff0d8b9f30579cdf7469c832c9c03d9bbd3961f891f26d61d3";
+export declare const CORE_CONTRACT_HASH = "4fc629131e6401c1907bc234fe320784cdae63b4053c2bc2171af00fce8bc88c";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -771,11 +771,19 @@ export type ResolveDerivedResult = {
 export type ViewPresentation = {
     kind: "table" | "calendar" | "gallery" | "board" | "chart";
     xColumn?: string;
-    bucket?: "day" | "week" | "month";
-    measure?: "count" | "sum" | "average";
+    bucket?: "day" | "week" | "month" | "year";
+    measure?: "count" | "sum" | "average" | "closing";
     valueColumn?: string;
     seriesColumn?: string;
-    chartKind?: "bar" | "line";
+    chartKind?: "bar" | "area" | "line";
+    range?: "last_7_days" | "last_30_days" | "last_90_days" | "last_year" | "month_to_date" | "year_to_date";
+    rangeStart?: string;
+    rangeEnd?: string;
+    percent?: boolean;
+    runningTotal?: boolean;
+    trailingAverage?: boolean;
+    hideAmounts?: boolean;
+    hiddenSeries?: string[];
     dateColumn?: string;
     endDateColumn?: string;
     coverColumn?: string;

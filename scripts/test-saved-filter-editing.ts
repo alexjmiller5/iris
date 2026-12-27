@@ -62,6 +62,7 @@ try {
 	const approval = page.getByRole('link', { name: 'Open approval page' });
 	await expect(approval).toBeVisible();
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
+	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click({ timeout: 45_000 });
 	await page.getByRole('complementary', { name: 'Workspace' }).getByRole('button', { name: 'Widgets', exact: true }).click({ timeout: 45_000 });
 	const second = page.locator('[data-record="second-record"]');
 	await expect(second).toBeVisible();
@@ -201,6 +202,8 @@ try {
 	const sortGrips = sorts.getByRole('button', { name: /^Reorder / });
 	const order = () => sortGrips.evaluateAll((grips) => grips.map((grip) => grip.getAttribute('aria-label')));
 	await expect.poll(order).toEqual(['Reorder Title sort', 'Reorder Due date sort']);
+	// The menu slides in, so its rows only hold still once that ends.
+	await sorts.evaluate((dialog) => Promise.all(dialog.getAnimations({ subtree: true }).map((a) => a.finished)));
 	const firstSort = (await sortGrips.first().boundingBox())!;
 	const lastSort = (await sortGrips.last().boundingBox())!;
 	await page.mouse.move(firstSort.x + firstSort.width / 2, firstSort.y + firstSort.height / 2);
