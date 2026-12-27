@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "804932b541c48d70a99a7de55ffd69eb6a28e37b8d846d3c22a309a1d34ff586";
+export declare const CORE_CONTRACT_HASH = "4cba2365ef743a5b98aa46e715e4d3c62a152ef74a7dfe21475508772102838c";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -87,7 +87,6 @@ export type SyncSettings = {
     maxRows?: Count;
     tables?: Record<string, boolean>;
     windowRows?: Count;
-    onDemand?: string[];
 };
 export type SyncResult = {
     pulled: Count;
@@ -183,7 +182,6 @@ export type SyncArgs = {
     maxRows?: Count;
     tables?: Record<string, boolean>;
     windowRows?: Count;
-    onDemand?: string[];
 };
 export type OptionsArgs = {
     table: string;

@@ -10,9 +10,6 @@ function deviceWindowRows() {
 		matchMedia('(pointer: coarse) and (max-width: 820px)').matches;
 	return phone ? WINDOW_ROWS.phone : WINDOW_ROWS.desktop;
 }
-/** Logs that change far more often than anyone reads them: after the first download
- * they sync only while open. */
-export const onDemandTables = ['history', 'provenance'];
 const count = (value: unknown, fallback: number) =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
 
@@ -25,7 +22,6 @@ export function replicaSettings(preference?: {
 		const { maxRows, tables } = preference ?? {};
 		return {
 			windowRows: count(preference?.windowRows, deviceWindowRows()),
-			onDemand: onDemandTables,
 			maxRows:
 				typeof maxRows === 'number' && Number.isSafeInteger(maxRows) && maxRows >= 0
 					? maxRows
@@ -40,7 +36,6 @@ export function replicaSettings(preference?: {
 		return {
 			maxRows: 50_000,
 			windowRows: deviceWindowRows(),
-			onDemand: onDemandTables,
 			tables: {}
 		};
 	}
@@ -50,11 +45,12 @@ export function replicaSettings(preference?: {
 export function runReplicaSync(
 	database: WorkspaceDatabase,
 	connection: HubConnection,
-	report: (error: string, syncing: boolean) => void,
+	report: (error: string, syncing: boolean, merging: boolean) => void,
 	preferences: () => ReturnType<typeof replicaSettings> = replicaSettings
 ) {
 	let leader = false;
 	let error = '';
+	let merging = false;
 	const online = () => leader && navigator.onLine && document.visibilityState === 'visible';
 	const scheduler = new SyncScheduler(
 		{
@@ -65,14 +61,15 @@ export function runReplicaSync(
 					error = '';
 					// The cursor predates our push. Fetch the authoritative merged rows
 					// promptly even when the connection's change signal is down.
-					if (result.pushed) scheduler.wake();
+					merging = Boolean(result.pushed);
+					if (merging) scheduler.wake();
 				} catch (cause) {
 					error = cause instanceof Error ? cause.message : String(cause);
 					throw cause;
 				}
 			}
 		},
-		() => report(error, scheduler.syncing)
+		() => report(error, scheduler.syncing, merging)
 	);
 	const socket = new ChangeSocket(connection.endpoint, connection.token, {
 		wake: () => scheduler.wake(),

@@ -44,6 +44,7 @@ export function workspaceSyncIndicator({
 	bound,
 	online,
 	syncing,
+	merging,
 	progress,
 	error,
 	snapshot
@@ -52,6 +53,8 @@ export function workspaceSyncIndicator({
 	bound: boolean;
 	online: boolean;
 	syncing: boolean;
+	/** This round fetches the merged result of edits the last one sent. */
+	merging?: boolean;
 	progress?: SyncActivity;
 	error: string;
 	snapshot?: SyncStatus;
@@ -86,7 +89,15 @@ export function workspaceSyncIndicator({
 			detail: review + (pending ? ' ' + count + ' queued.' : '')
 		};
 	}
-	if (syncing) {
+	// Asking the hub whether anything changed is not a sync: show one once something moves.
+	const quiet =
+		snapshot?.lastSuccessfulSync &&
+		!pending &&
+		!merging &&
+		!error &&
+		!progress?.rowsReceived &&
+		progress?.tablesDone === progress?.tablesTotal;
+	if (syncing && !quiet) {
 		const { activity, table, tablesDone, tablesTotal, rowsReceived } = progress ?? {};
 		const name = table?.replaceAll('_', ' ').replace(/^./, (initial) => initial.toUpperCase());
 		const label = name ? activity + ' ' + name : activity;

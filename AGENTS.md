@@ -62,7 +62,9 @@ The project title is Iris and the slug is `iris`.
   through the background sync loop. The worker reports each finished table as a
   change, so tables appear and open for edits as they arrive. `focus` tells the
   worker which table is on screen: rounds pull it first, then the pinned tables.
-  `onDemandTables` in `cutout-sync.ts` (History, Provenance) sync only while open.
+  After its first download, any table over the download limit syncs only while it,
+  or a view that reads it, is open. Ghost rows stand in for rows on their way, and
+  the sync indicator stays on "Up to date" while a round only asks for changes.
 - A record shows the rows of each link table (catalog `kind` `link`, ends
   in `catalog_tables.ends`) that point at it, below its properties: the far
   end as a chip and the link's own fields. The pencil opens the link row as a

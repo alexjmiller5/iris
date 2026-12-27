@@ -77,6 +77,14 @@ function animateSurface(node, keyframes, duration, easing = 'cubic-bezier(.2,.7,
 function skeletonRows(rows, columns) {
 	return ('<div aria-hidden="true">' + '<span></span>'.repeat(columns) + '</div>').repeat(rows);
 }
+/** Rows still on their way to this device, in the table's own columns. */
+function ghostRows(count, columns) {
+	return (
+		'<tr class="ghost-row" aria-hidden="true"><td class="selection-cell"></td>' +
+		'<td><span></span></td>'.repeat(columns) +
+		'<td></td></tr>'
+	).repeat(count);
+}
 function workspaceSkeleton(label, rows, columns) {
 	return (
 		'<div class="loading-skeleton" role="status" aria-label="' +
@@ -288,13 +296,11 @@ function heading() {
 		'</span><h1>' +
 		esc(title) +
 		'</h1>' +
-		(downloading
-			? '<span class="window-count" role="status">Downloading…</span>'
-			: hubWindow
-				? '<span class="window-count" title="Recent rows kept on this device">' +
-					esc(hubWindow.label) +
-					'</span>'
-				: '') +
+		(hubWindow && !downloading
+			? '<span class="window-count" title="Recent rows kept on this device">' +
+				esc(hubWindow.label) +
+				'</span>'
+			: '') +
 		tableMark(tableEntries.find((entry) => entry.id === activeTableId));
 }
 const viewStripObserver = new ResizeObserver(layoutViewTabs);
@@ -1034,7 +1040,9 @@ function database({ append = false } = {}) {
 	}
 	const data = visibleRows();
 	const type = currentView()?.type ?? 'table';
-	if (type === 'calendar') db.innerHTML = calendar(data);
+	if (downloading && !data.length && type !== 'table')
+		db.innerHTML = workspaceSkeleton('Loading rows', 6, 5);
+	else if (type === 'calendar') db.innerHTML = calendar(data);
 	else if (type === 'chart') chartView(db, data);
 	else if (type === 'gallery') {
 		db.innerHTML = gallery(data);
@@ -1208,13 +1216,15 @@ function database({ append = false } = {}) {
 						'</tr>'
 				)
 				.join('') +
-			(!data.length && !moreRows
-				? '<tr><td class="selection-cell"></td><td colspan="' +
-					(cols.length + 1) +
-					'" class="empty">' +
-					(downloading ? 'Rows appear here as they download.' : 'No matching pages') +
-					'</td></tr>'
-				: '') +
+			(downloading && !moreRows
+				? ghostRows(6, cols.length)
+				: !data.length && !moreRows
+					? '<tr><td class="selection-cell"></td><td colspan="' +
+						(cols.length + 1) +
+						'" class="empty">' +
+						'No matching pages' +
+						'</td></tr>'
+					: '') +
 			(!moreRows && canCreate()
 				? '<tr><td class="selection-cell"></td><td colspan="' +
 					(cols.length + 1) +
@@ -1224,12 +1234,14 @@ function database({ append = false } = {}) {
 				: '');
 		const tail = moreRows
 			? '<div class="table-continuation" aria-hidden="true"></div>'
-			: '<div class="count">Count ' +
-				data.length +
-				(hubWindow?.more && !hubWindow.unreachable
-					? ' ' + action('hub-more', '', 'More from hub', 'chip')
-					: '') +
-				'</div>';
+			: downloading
+				? '<div class="sr-only" role="status">Loading rows</div>'
+				: '<div class="count">Count ' +
+					data.length +
+					(hubWindow?.more && !hubWindow.unreachable
+						? ' ' + action('hub-more', '', 'More from hub', 'chip')
+						: '') +
+					'</div>';
 
 		if (extend) {
 			existing.insertAdjacentHTML('beforeend', markup);

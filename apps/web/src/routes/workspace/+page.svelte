@@ -5,7 +5,7 @@
 	import { createHttpHub, irisHref, type RejectedEdit, type SyncStatus } from 'iris-core/client';
 	import { CutoutWorkspace } from '$lib/cutout-workspace';
 	import { savedUndoShortcut } from '$lib/undo-shortcut';
-	import { onDemandTables, replicaSettings, runReplicaSync } from '$lib/cutout-sync';
+	import { replicaSettings, runReplicaSync } from '$lib/cutout-sync';
 	import { WorkspaceDatabase } from '$lib/database';
 	import { sessionRequest, type HubConnection } from '$lib/device-enrollment';
 	import {
@@ -67,6 +67,7 @@
 	let syncSnapshot: SyncStatus | undefined;
 	let rejectionReview = $state<{ total: number; snapshot: RejectionSnapshot }>();
 	let syncing = false;
+	let merging = false;
 	let progress: SyncActivity | undefined;
 	let syncError = '';
 	let focusedTable = '';
@@ -113,9 +114,10 @@
 		replicaSync = runReplicaSync(
 			worker,
 			next,
-			(error, active) => {
+			(error, active, following) => {
 				if (connection?.token !== next.token) return;
 				syncing = active;
+				merging = following;
 				progress = undefined;
 				syncError = error;
 				// Even a failed sync can commit a partial pull.
@@ -238,12 +240,12 @@
 		}
 	}
 
-	/** The open table downloads first; one that syncs on demand catches up now. */
+	/** The open table downloads first; a large one, which waits until it is opened, catches up now. */
 	async function focusTable(worker: WorkspaceDatabase, table: string) {
 		if (!table || table === focusedTable) return;
 		focusedTable = table;
 		await worker.request('focus', { table });
-		if (onDemandTables.includes(table)) replicaSync?.retry();
+		replicaSync?.retry();
 	}
 
 	function scheduleRefresh() {
@@ -379,6 +381,7 @@
 						bound: Boolean(boundEndpoint),
 						online: navigator.onLine,
 						syncing,
+						merging,
 						progress,
 						error: syncError,
 						snapshot: syncSnapshot

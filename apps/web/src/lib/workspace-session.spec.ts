@@ -41,6 +41,28 @@ it('distinguishes setup, progress, retry, and clean states', () => {
 	expect(workspaceSyncIndicator(connected).label).toBe('Up to date');
 });
 
+it('stays up to date while it only asks the hub whether anything changed', () => {
+	const synced = {
+		...snapshot,
+		lastSuccessfulSync: '2026-01-01T00:00:00.000Z',
+		rejected: 0,
+		pendingUiEdits: 0
+	};
+	const checking = { ...connected, syncing: true, snapshot: synced };
+	const quiet = { activity: 'Finishing sync', tablesDone: 12, tablesTotal: 12, rowsReceived: 0 };
+	expect(workspaceSyncIndicator(checking).tone).toBe('clean');
+	expect(workspaceSyncIndicator({ ...checking, progress: quiet }).tone).toBe('clean');
+	for (const busy of [
+		{ progress: { ...quiet, tablesDone: 11 } },
+		{ progress: { ...quiet, rowsReceived: 1 } },
+		{ error: 'hub HTTP 503' },
+		{ merging: true },
+		{ snapshot: { ...synced, pendingUiEdits: 1 } },
+		{ snapshot: { ...synced, lastSuccessfulSync: null } }
+	])
+		expect(workspaceSyncIndicator({ ...checking, ...busy }).tone).toBe('syncing');
+});
+
 it('shows the current operation and round totals only during active sync', () => {
 	const progress = {
 		activity: 'Receiving',

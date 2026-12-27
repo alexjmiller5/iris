@@ -3,7 +3,7 @@ import { enrollmentHub } from './enrollment-hub';
 import { installCoreSchemas, logDDL } from './workspace-regression-hub';
 
 // Approval closes at once, each table shows and edits as it arrives, a column change
-// pulls only changed rows, and the provenance log syncs only while open.
+// pulls only changed rows, and a table over the download limit syncs only while open.
 const origin = process.env.IRIS_TEST_ORIGIN ?? 'https://127.0.0.1:19621';
 const source = process.argv[2];
 if (!source || !['localhost', '127.0.0.1'].includes(new URL(origin).hostname))
@@ -19,11 +19,13 @@ const hub = await enrollmentHub(
 	},
 	async (request, response) => {
 		const { pathname } = new URL(request.url);
-		if (request.method !== 'POST' || !['/v1/cursor', '/v1/rows/pull'].includes(pathname))
+		if (request.method !== 'POST' || !['/v1/cursor', '/v1/rows/pull', '/v1/stats'].includes(pathname))
 			return response;
 		const data = await response.clone().json();
 		// One table per request, so a held table is the only thing waiting.
 		if (pathname === '/v1/cursor') delete data.pull_batch;
+		// The provenance log is over the download limit.
+		else if (pathname === '/v1/stats') data.tables.provenance = 60_000;
 		else {
 			const { table, since } = await request.json();
 			pulls.push({ table, since, rows: data.rows?.length });
@@ -89,12 +91,15 @@ try {
 	first.resolve();
 	const heading = page.locator('#heading');
 	await expect(heading).toContainText('Widgets');
-	await expect(heading).toContainText('Downloading…');
+	const ghosts = page.locator('#database .ghost-row');
+	await expect(ghosts).toHaveCount(6);
+	await expect(ghosts.first()).toBeVisible();
+	await expect(page.locator('body')).not.toContainText(/downloading|as they download/i);
 	await shot('2-downloading');
 	widgets.resolve();
 	const row = page.locator('[data-record="fixture-record"]');
 	await expect(row).toBeVisible();
-	await expect(heading).not.toContainText('Downloading…');
+	await expect(ghosts).toHaveCount(0);
 	await shot('3-arrived');
 	// Another table is still on its way, and this one already takes edits.
 	await expect(sync).toHaveAttribute('data-tone', 'syncing');
