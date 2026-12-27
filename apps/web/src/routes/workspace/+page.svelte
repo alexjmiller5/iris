@@ -476,9 +476,9 @@
 
 <style>
 	.workspace-connection {
-		--connection-paper: light-dark(#ffffff, #191919);
+		--connection-paper: light-dark(#ffffff, #292a27);
 		--connection-ink: light-dark(#191919, #f0efed);
-		--connection-rule: light-dark(#e9e9e7, #373737);
+		--connection-rule: light-dark(#dcdcd9, #4b4c48);
 		--connection-muted: light-dark(#625f5a, #bcbab6);
 		--connection-hover: color-mix(in srgb, var(--connection-paper), var(--connection-ink) 9%);
 		--connection-active: color-mix(in srgb, var(--connection-paper), var(--connection-ink) 16%);
@@ -492,9 +492,10 @@
 		border-radius: 12px;
 		background: var(--connection-paper);
 		color: var(--connection-ink);
+		box-shadow: 0 14px 48px light-dark(#0000004d, #000000b3);
 	}
 	.workspace-connection::backdrop {
-		background: #0006;
+		background: light-dark(#0006, #000000a6);
 	}
 	.workspace-connection header {
 		display: flex;
