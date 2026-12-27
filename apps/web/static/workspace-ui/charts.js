@@ -84,7 +84,7 @@ function chartView(db, data) {
 					.join('') +
 				'</div><button type="button" data-chart-day="end"></button></div>'
 			: '') +
-		'<ul class="chart-markers" aria-label="Markers"></ul><div class="chart-key"></div></div>';
+		'<div class="chart-key"></div><ul class="chart-markers" aria-label="Markers"></ul></div>';
 	void drawChart(data);
 }
 async function drawChart(data = visibleRows()) {
@@ -211,6 +211,15 @@ function showChartDetail(index) {
 			: '') +
 		'</div>';
 }
+
+// A canvas keeps the colors it was drawn with, so a theme change draws it again.
+const redrawChart = () => {
+	if (drawnChart && $('#database .chart-view')) void drawChart();
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawChart);
+new MutationObserver(redrawChart).observe(document.documentElement, {
+	attributeFilter: ['data-appearance']
+});
 
 // The range under the axis
 const chartDay = 864e5;
