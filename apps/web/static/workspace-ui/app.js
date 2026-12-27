@@ -29,7 +29,13 @@ let current = null;
 let views = [];
 let writable = false;
 let viewCreationError = 'Choose a table.';
-const viewIcons = { table: 'table', board: 'board', calendar: 'calendar', gallery: 'grid' };
+const viewIcons = {
+	table: 'table',
+	board: 'board',
+	calendar: 'calendar',
+	gallery: 'grid',
+	chart: 'chart'
+};
 const selectedRows = new Set();
 let selectionAnchor = null;
 let showMonth = new Date();
@@ -812,6 +818,42 @@ document.addEventListener('dragend', () => {
 	clearCalendarDrag();
 	flushDeferredRefresh();
 });
+const chartMeasures = { count: 'Pages', sum: 'Sum of ', average: 'Average of ' };
+function chartView(db, data) {
+	const chart = currentView().chart;
+	if (!chart) {
+		db.innerHTML = '<p class="chart-note">This chart\'s properties are unavailable.</p>';
+		return;
+	}
+	const label = (id) => columns.find((column) => column.id === id)?.label ?? id;
+	const measure = chartMeasures[chart.measure] + (chart.value ? label(chart.value) : '');
+	db.innerHTML =
+		'<div class="chart-view"><p class="chart-note" aria-live="polite"></p>' +
+		'<div class="chart-box"><canvas role="img" aria-label="' +
+		esc(measure + ' by ' + label(chart.x)) +
+		'"></canvas></div></div>';
+	const note = db.querySelector('.chart-note');
+	// A chart of some of the rows misleads, so it loads the rest before it settles.
+	if (moreRows)
+		setTimeout(() => {
+			if (moreRows && currentView()?.chart === chart)
+				void openLocalTable(activeTableId, currentView()?.id ?? current, { append: true });
+		}, 0);
+	void backend.renderChart(db.querySelector('canvas'), data, chart, measure).then(
+		(result) => {
+			if (!note.isConnected) return;
+			note.textContent =
+				measure +
+				' by ' +
+				label(chart.x) +
+				' · ' +
+				data.length +
+				(moreRows ? ' pages so far, loading more' : data.length === 1 ? ' page' : ' pages') +
+				(result.skipped ? ' · ' + result.skipped + ' without a date left out' : '');
+		},
+		(error) => note.isConnected && (note.textContent = 'Could not draw the chart. ' + error.message)
+	);
+}
 function gallery(data) {
 	return (
 		'<div class="gallery">' +
@@ -1019,6 +1061,7 @@ function database({ append = false } = {}) {
 	const data = visibleRows();
 	const type = currentView()?.type ?? 'table';
 	if (type === 'calendar') db.innerHTML = calendar(data);
+	else if (type === 'chart') chartView(db, data);
 	else if (type === 'gallery') {
 		db.innerHTML = gallery(data);
 		const panel = db.firstElementChild;
@@ -1225,7 +1268,7 @@ function database({ append = false } = {}) {
 		const continuation = db.querySelector('.table-continuation');
 		if (continuation) tableContinuationObserver.observe(continuation);
 	}
-	if (type !== 'table' && moreRows)
+	if (type !== 'table' && type !== 'chart' && moreRows)
 		db.insertAdjacentHTML(
 			'beforeend',
 			'<div class="count">' + action('load-more', '', 'Load more', 'chip') + '</div>'

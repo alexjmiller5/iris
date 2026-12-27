@@ -993,8 +993,15 @@ function installViewOptions() {
 	});
 }
 
+const calendarTypes = ['date', 'datetime', 'date_or_datetime'];
+const chartLabelTypes = ['select', 'text', 'bool'];
 function viewCreationFields(layout) {
-	const types = layout === 'board' ? ['select'] : ['date', 'datetime', 'date_or_datetime'];
+	const types =
+		layout === 'board'
+			? ['select']
+			: layout === 'chart'
+				? [...calendarTypes, ...chartLabelTypes]
+				: calendarTypes;
 	return columns.filter((column) => types.includes(column.type));
 }
 
@@ -1013,8 +1020,11 @@ function openViewCreator(anchor, rename = null) {
 		!viewCreationFields('board').length;
 	form.elements.layout.querySelector('[value=calendar]').disabled =
 		!viewCreationFields('calendar').length;
+	form.elements.layout.querySelector('[value=chart]').disabled =
+		!viewCreationFields('chart').length;
 	$('#new-view-field-label').hidden = true;
 	$('#new-view-end-label').hidden = true;
+	$('#new-view-chart').hidden = true;
 	$('#add-view-error').hidden = true;
 	showCreationPopover(panel, anchor);
 	form.elements.name.focus({ preventScroll: true });
@@ -1025,8 +1035,16 @@ function installViewCreator() {
 	const panel = $('#add-view-dialog');
 	const form = $('#add-view-form');
 	const fields = form.querySelector('fieldset');
-	const { layout, field, endField, name } = form.elements;
+	const { layout, field, endField, name, bucket, measure, valueField, seriesField, chartKind } =
+		form.elements;
+	function updateChartFields() {
+		const start = columns.find((column) => column.id === field.value);
+		bucket.closest('label').hidden = !calendarTypes.includes(start?.type);
+		$('#new-view-value-label').hidden = measure.value === 'count';
+	}
+	measure.addEventListener('change', updateChartFields);
 	function updateEndFields() {
+		updateChartFields();
 		$('#new-view-end-label').hidden = layout.value !== 'calendar';
 		const start = columns.find((column) => column.id === field.value);
 		endField.replaceChildren(
@@ -1039,9 +1057,23 @@ function installViewCreator() {
 	field.addEventListener('change', updateEndFields);
 	layout.addEventListener('change', () => {
 		const label = $('#new-view-field-label');
-		label.hidden = !['board', 'calendar'].includes(layout.value);
+		label.hidden = !['board', 'calendar', 'chart'].includes(layout.value);
+		$('#new-view-chart').hidden = layout.value !== 'chart';
+		if (layout.value === 'chart') {
+			const numbers = columns.filter((column) => ['number', 'int'].includes(column.type));
+			valueField.replaceChildren(...numbers.map((column) => new Option(column.label, column.id)));
+			for (const option of measure.options)
+				option.disabled = option.value !== 'count' && !numbers.length;
+			seriesField.replaceChildren(
+				new Option('None', ''),
+				...columns
+					.filter((column) => chartLabelTypes.includes(column.type))
+					.map((column) => new Option(column.label, column.id))
+			);
+		}
 		if (!label.hidden) {
-			const fieldLabel = layout.value === 'board' ? 'Group by' : 'Date property';
+			const fieldLabel =
+				{ board: 'Group by', chart: 'Horizontal axis' }[layout.value] ?? 'Date property';
 			label.firstElementChild.textContent = fieldLabel;
 			field.setAttribute('aria-label', fieldLabel);
 			field.replaceChildren(
@@ -1072,7 +1104,14 @@ function installViewCreator() {
 						name: name.value,
 						kind: layout.value,
 						field: field.value,
-						endField: endField.value
+						endField: endField.value,
+						chart: {
+							bucket: bucket.value,
+							measure: measure.value,
+							valueField: valueField.value,
+							seriesField: seriesField.value,
+							chartKind: chartKind.value
+						}
 					});
 		} catch (failure) {
 			error.textContent =

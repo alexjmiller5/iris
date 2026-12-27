@@ -35,6 +35,14 @@ The project title is Iris and the slug is `iris`.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.
+- A SQL view cataloged with `catalog_tables.extends` (Soma's `soma table extend`)
+  lends its cataloged columns to that table. The core joins them by id, so they show,
+  filter and sort beside the stored columns and stay read-only. Iris has no code for it.
+- A chart is a saved view layout beside table, calendar, gallery and board. Its
+  presentation names the axis, date bucket, measure, optional series and bar or line.
+  `chart-rows.ts` aggregates the loaded rows, the view loads every page before it
+  settles, and `chart-view.ts` draws with Chart.js using the `--chart-N` tokens in
+  `static/workspace-ui/style.css`.
 - Tables over the download limit sync as a recent-row window (`windowRows`
   in `cutout-sync.ts`: 5,000 on phones, 20,000 on Macs). The heading shows
   "N local of M"; each table query merges matching hub rows once through

@@ -12,6 +12,15 @@
 	--line: light-dark(#e9e9e7, #303030);
 	--hover: light-dark(#37352f0d, #fcfcfc0e);
 	--blue: light-dark(#2383e2, #246eba);
+	--chart-surface: light-dark(white, #191919);
+	--chart-1: light-dark(#2f7ed8, #5aa2ec);
+	--chart-2: light-dark(#e07b39, #f0975a);
+	--chart-3: light-dark(#3a9a5c, #5dbd80);
+	--chart-4: light-dark(#c9485b, #e56e80);
+	--chart-5: light-dark(#7d5fc4, #a48ce0);
+	--chart-6: light-dark(#b8912a, #d9b54e);
+	--chart-7: light-dark(#2a9d9d, #52c2c2);
+	--chart-8: light-dark(#8a8780, #aaa7a0);
 }
 * {
 	box-sizing: border-box;
@@ -3587,4 +3596,28 @@ button,
 	font-size: 13px;
 	white-space: nowrap;
 	align-self: center;
+}
+
+.chart-view {
+	padding: 12px 0;
+}
+.chart-note {
+	margin: 0 0 8px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.chart-box {
+	position: relative;
+	height: 320px;
+}
+@media (min-width: 640px) {
+	.chart-box {
+		height: 420px;
+	}
+}
+#new-view-chart {
+	display: contents;
+}
+#new-view-chart[hidden] {
+	display: none;
 }

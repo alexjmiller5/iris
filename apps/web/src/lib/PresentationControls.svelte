@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Property, ViewPresentation } from 'iris-core/client';
 	import {
+		IconChartBar,
 		IconCalendar,
 		IconCalendarDue,
 		IconCalendarMonth,
@@ -35,7 +36,8 @@
 			table: IconTable,
 			calendar: IconCalendarMonth,
 			gallery: IconLayoutGrid,
-			board: IconLayoutColumns
+			board: IconLayoutColumns,
+			chart: IconChartBar
 		}[value.kind]
 	);
 	function kind(kind: ViewPresentation['kind']) {

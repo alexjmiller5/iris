@@ -231,6 +231,7 @@
 						<option value="board">Board</option>
 						<option value="calendar">Calendar</option>
 						<option value="gallery">Gallery</option>
+						<option value="chart">Chart</option>
 					</select></label
 				>
 				<label hidden id="new-view-field-label"
@@ -240,6 +241,32 @@
 				<label hidden id="new-view-end-label"
 					>End date property<select name="endField" aria-label="End date property"></select
 				></label>
+				<div id="new-view-chart" hidden>
+					<label
+						>Group dates by<select name="bucket" aria-label="Group dates by">
+							<option value="day">Day</option>
+							<option value="week">Week</option>
+							<option value="month" selected>Month</option>
+						</select></label
+					>
+					<label
+						>Show<select name="measure" aria-label="Show">
+							<option value="count">Number of pages</option>
+							<option value="sum">Sum of a number</option>
+							<option value="average">Average of a number</option>
+						</select></label
+					>
+					<label hidden id="new-view-value-label"
+						>Number property<select name="valueField" aria-label="Number property"></select
+					></label>
+					<label>Split by<select name="seriesField" aria-label="Split by"></select></label>
+					<label
+						>Draw as<select name="chartKind" aria-label="Draw as">
+							<option value="bar">Bars</option>
+							<option value="line">Line</option>
+						</select></label
+					>
+				</div>
 				<div class="add-property-actions">
 					<button type="button" id="cancel-add-view">Cancel</button>
 					<button type="submit" class="add-property-submit">Create view</button>

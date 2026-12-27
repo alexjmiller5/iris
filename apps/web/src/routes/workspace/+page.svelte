@@ -328,6 +328,8 @@
 				columnDescriptionRepair: workspace.columnDescriptionRepair.bind(workspace),
 				repairColumnDescription: workspace.repairColumnDescription.bind(workspace),
 				createView: workspace.createView.bind(workspace),
+				renderChart: async (...args: Parameters<typeof import('$lib/chart-view').renderChart>) =>
+					(await import('$lib/chart-view')).renderChart(...args),
 				renameView: workspace.renameView.bind(workspace),
 				previewViewFilters: workspace.previewViewFilters.bind(workspace),
 				saveViewFilters: workspace.saveViewFilters.bind(workspace),

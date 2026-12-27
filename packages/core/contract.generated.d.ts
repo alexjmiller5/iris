@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "973df174485bde9349b442e95a163c231169a8d19dc41040af40d980f26ef883";
+export declare const CORE_CONTRACT_HASH = "e14c9924ef41bbff0d8b9f30579cdf7469c832c9c03d9bbd3961f891f26d61d3";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -769,7 +769,13 @@ export type ResolveDerivedResult = {
     failed: DerivationFailure[];
 };
 export type ViewPresentation = {
-    kind: "table" | "calendar" | "gallery" | "board";
+    kind: "table" | "calendar" | "gallery" | "board" | "chart";
+    xColumn?: string;
+    bucket?: "day" | "week" | "month";
+    measure?: "count" | "sum" | "average";
+    valueColumn?: string;
+    seriesColumn?: string;
+    chartKind?: "bar" | "line";
     dateColumn?: string;
     endDateColumn?: string;
     coverColumn?: string;

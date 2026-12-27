@@ -19,6 +19,7 @@ import {
 } from 'iris-core/client';
 import type { WorkspaceSnapshot } from './database-contract';
 import { calendarContext } from './calendar-context';
+import type { ChartConfig } from './chart-rows';
 import type { WorkspaceDatabase } from './database';
 import {
 	readFile,
@@ -74,6 +75,8 @@ type CutoutView = {
 	groupBy?: string;
 	dateField?: string;
 	endDateField?: string;
+	/** A chart view's settings, naming grid column ids. */
+	chart?: ChartConfig & { kind: 'bar' | 'line' };
 	icon?: string;
 	iconRecord?: string;
 };
@@ -388,7 +391,19 @@ export class CutoutWorkspace {
 				type: presentation?.kind ?? 'table',
 				groupBy: keyFor(presentation?.groupColumn),
 				dateField: keyFor(presentation?.dateColumn),
-				endDateField: keyFor(presentation?.endDateColumn)
+				endDateField: keyFor(presentation?.endDateColumn),
+				...(presentation?.kind === 'chart' && keyFor(presentation.xColumn)
+					? {
+							chart: {
+								x: keyFor(presentation.xColumn)!,
+								bucket: presentation.bucket,
+								measure: presentation.measure ?? 'count',
+								value: keyFor(presentation.valueColumn),
+								series: keyFor(presentation.seriesColumn),
+								kind: presentation.chartKind ?? 'bar'
+							}
+						}
+					: {})
 			};
 		});
 		if (!views.length) views.push({ name: 'All pages', type: 'table' });
@@ -855,18 +870,41 @@ export class CutoutWorkspace {
 
 	async createView(
 		table: string,
-		input: { name: string; kind: ViewPresentation['kind']; field?: string; endField?: string }
+		input: {
+			name: string;
+			kind: ViewPresentation['kind'];
+			field?: string;
+			endField?: string;
+			chart?: Pick<ViewPresentation, 'measure' | 'bucket' | 'chartKind'> & {
+				valueField?: string;
+				seriesField?: string;
+			};
+		}
 	) {
 		const name = input.name.trim();
 		if (!name || name.length > 100) throw new Error('Enter a view name up to 100 characters.');
 		const presentation: ViewPresentation = { kind: input.kind };
-		if (input.kind === 'board' || input.kind === 'calendar') {
-			const property = this.columnsByTable
-				.get(table)
-				?.find(({ column }) => column.id === input.field)?.property;
+		if (input.kind === 'board' || input.kind === 'calendar' || input.kind === 'chart') {
+			const propertyOf = (field?: string) =>
+				this.columnsByTable.get(table)?.find(({ column }) => column.id === field)?.property;
+			const property = propertyOf(input.field);
 			if (!property) throw new Error('Choose a property for this view.');
 			if (input.kind === 'board') presentation.groupColumn = property.col;
-			else {
+			else if (input.kind === 'chart') {
+				const dated = ['date', 'datetime', 'date_or_datetime'].includes(property.type ?? '');
+				const measure = input.chart?.measure ?? 'count';
+				const value = measure === 'count' ? undefined : propertyOf(input.chart?.valueField)?.col;
+				if (measure !== 'count' && !value) throw new Error('Choose a number property to chart.');
+				const series = propertyOf(input.chart?.seriesField || undefined)?.col;
+				Object.assign(presentation, {
+					xColumn: property.col,
+					measure,
+					chartKind: input.chart?.chartKind ?? 'bar',
+					...(dated ? { bucket: input.chart?.bucket ?? 'month' } : {}),
+					...(value ? { valueColumn: value } : {}),
+					...(series ? { seriesColumn: series } : {})
+				});
+			} else {
 				presentation.dateColumn = property.col;
 				if (input.endField) {
 					const end = this.columnsByTable
