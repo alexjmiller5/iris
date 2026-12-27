@@ -1,10 +1,30 @@
 import type { Chart, ChartDataset } from 'chart.js';
-import { chartRows, type ChartConfig } from './chart-rows';
+import { chartRows, markerSpan, type ChartConfig } from './chart-rows';
 
 export type ChartSettings = ChartConfig & {
 	kind: 'bar' | 'area' | 'line';
 	percent?: boolean;
 	hideAmounts?: boolean;
+	/** Topics of the markers to show. */
+	topics?: string[];
+};
+export type ChartMarker = {
+	id: string;
+	title: string | null;
+	starts_on: string | null;
+	ends_on?: string | null;
+	color?: string | null;
+	topics?: string | null;
+};
+/** Marker colors are the option color names; each borrows the nearest chart token. */
+const markerTokens: Record<string, string> = {
+	blue: '--chart-1',
+	orange: '--chart-2',
+	green: '--chart-3',
+	yellow: '--chart-4',
+	pink: '--chart-5',
+	purple: '--chart-7',
+	red: '--chart-8'
 };
 const charts = new WeakMap<HTMLCanvasElement, Chart>();
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
@@ -18,7 +38,8 @@ export async function renderChart(
 	config: ChartSettings,
 	measureLabel: string,
 	/** A narrow chart lists the touched bucket below instead of covering itself. */
-	onPick?: (index: number) => void
+	onPick?: (index: number) => void,
+	markers: ChartMarker[] = []
 ) {
 	const data = chartRows(rows, config);
 	// A color belongs to a value of the whole view, so a shorter range never repaints it.
@@ -34,7 +55,17 @@ export async function renderChart(
 	const percent = Boolean(config.percent && config.measure !== 'average');
 	const amount = (n: number) => (config.hideAmounts ? '•••' : whole.format(n));
 	const share = (n: number, i: number) => (totals[i] ? (100 * n) / totals[i] : 0);
-	const result = { ...data, visible, totals, slot, amount, share };
+	const shown = markers.flatMap((marker) => {
+		const span =
+			config.bucket && marker.starts_on
+				? markerSpan(data, config.bucket, marker.starts_on, marker.ends_on ?? undefined)
+				: null;
+		const topics: string[] = JSON.parse(marker.topics || '[]');
+		return span && topics.some((topic) => config.topics?.includes(topic))
+			? [{ ...marker, title: config.hideAmounts ? '•••' : (marker.title ?? ''), span }]
+			: [];
+	});
+	const result = { ...data, visible, totals, slot, amount, share, markers: shown };
 	const { Chart } = await import('chart.js/auto');
 	if (!canvas.isConnected) return result;
 	charts.get(canvas)?.destroy();
@@ -107,14 +138,58 @@ export async function renderChart(
 			stack: 'average',
 			order: -1
 		} as ChartDataset<'bar' | 'line'>);
+	const markerColors = shown.map(({ color }) => token(markerTokens[color ?? ''] ?? '--muted'));
+	const markerLayer = {
+		id: 'markers',
+		afterDatasetsDraw({ ctx, chartArea, scales }: Chart) {
+			const step =
+				data.labels.length > 1
+					? scales.x.getPixelForValue(1) - scales.x.getPixelForValue(0)
+					: chartArea.width;
+			// Bars are centered on their bucket; a line's point stands at its start.
+			const zero = scales.x.getPixelForValue(0) - (bars || data.labels.length === 1 ? step / 2 : 0);
+			const at = (n: number) =>
+				Math.max(chartArea.left, Math.min(chartArea.right, zero + n * step));
+			ctx.save();
+			ctx.font = '11px ' + getComputedStyle(canvas).fontFamily;
+			ctx.textBaseline = 'top';
+			const taken: number[] = [];
+			shown.forEach(({ title, span, ends_on }, i) => {
+				const left = at(span.from),
+					right = at(span.to);
+				ctx.fillStyle = ctx.strokeStyle = markerColors[i];
+				if (ends_on) {
+					ctx.globalAlpha = 0.18;
+					ctx.fillRect(left, chartArea.top, Math.max(2, right - left), chartArea.height);
+					ctx.globalAlpha = 1;
+				}
+				ctx.setLineDash([4, 3]);
+				ctx.beginPath();
+				ctx.moveTo(left, chartArea.top);
+				ctx.lineTo(left, chartArea.bottom);
+				ctx.stroke();
+				// A name shows where it fits; every name is listed under the chart.
+				const width = ctx.measureText(title).width + 8;
+				const x = Math.min(left + 4, chartArea.right - width);
+				const line = [0, 1, 2].find((n) => (taken[n] ?? -Infinity) < x);
+				if (line === undefined) return;
+				taken[line] = x + width;
+				ctx.fillStyle = text;
+				ctx.fillText(title, x, chartArea.top - (line + 1) * 15);
+			});
+			ctx.restore();
+		}
+	};
 	charts.set(
 		canvas,
 		new Chart(canvas, {
+			plugins: shown.length ? [markerLayer] : [],
 			type: bars ? 'bar' : 'line',
 			data: { labels: data.labels, datasets },
 			options: {
 				animation: false,
 				maintainAspectRatio: false,
+				layout: { padding: { top: Math.min(shown.length, 3) * 15 } },
 				interaction: { mode: 'index', intersect: false },
 				scales: {
 					x: {

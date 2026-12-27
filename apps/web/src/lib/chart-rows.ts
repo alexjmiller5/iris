@@ -1,13 +1,21 @@
 export type ChartConfig = {
 	x: string;
 	bucket?: 'day' | 'week' | 'month' | 'year';
-	measure: 'count' | 'sum' | 'average' | 'closing';
+	/** Closing sums a bucket's last recorded day; open counts rows open on its last day. */
+	measure: 'count' | 'sum' | 'average' | 'closing' | 'open';
 	value?: string;
 	series?: string;
+	/** When each row ends, for the open measure; empty means still open. */
+	ends?: string;
+	/** The zone and start of a day for timed values; the device's midnight without them. */
+	timeZone?: string;
+	dayStart?: number;
 	range?: ChartRange;
 	start?: string;
 	end?: string;
 	running?: boolean;
+	/** A running total counts from the first record, not from the range start. */
+	fromFirst?: boolean;
 	/** Draw the 14-day trailing average. */
 	trailing?: boolean;
 	hidden?: string[];
@@ -16,6 +24,8 @@ export type ChartRange =
 	'last_7_days' | 'last_30_days' | 'last_90_days' | 'last_year' | 'month_to_date' | 'year_to_date';
 export type ChartRows = {
 	labels: string[];
+	/** The first day of each bucket on a date axis. */
+	starts?: string[];
 	series: { name: string; values: (number | null)[] }[];
 	/** Rows left out because their date is empty or unreadable. */
 	skipped: number;
@@ -36,13 +46,36 @@ const dayLabel = new Intl.DateTimeFormat('en-US', {
 });
 const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
 
-/** The local calendar day a stored date, floating local time or instant falls on. */
-function localDay(value: unknown): Date | null {
-	if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
-	const date = value.length === 10 ? new Date(value + 'T12:00:00') : new Date(value);
-	return Number.isFinite(+date)
-		? new Date(date.getFullYear(), date.getMonth(), date.getDate())
-		: null;
+/** Reads the calendar day a stored date, floating local time or instant falls on. */
+function dayReader({ timeZone, dayStart = 0 }: ChartConfig) {
+	const clock = new Intl.DateTimeFormat('en-CA', {
+		timeZone,
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		hourCycle: 'h23'
+	});
+	return (value: unknown): string | null => {
+		if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
+		const date = new Date(value.length === 10 ? value + 'T12:00:00' : value);
+		if (!Number.isFinite(+date)) return null;
+		if (value.length === 10) return value;
+		let day, minutes;
+		if (/(Z|[+-]\d{2}:?\d{2})$/.test(value)) {
+			const part = Object.fromEntries(
+				clock.formatToParts(date).map(({ type, value }) => [type, value])
+			);
+			day = `${part.year}-${part.month}-${part.day}`;
+			minutes = Number(part.hour) * 60 + Number(part.minute);
+		} else {
+			// A floating time is already wall-clock time where it happened.
+			day = value.slice(0, 10);
+			minutes = Number(value.slice(11, 13)) * 60 + Number(value.slice(14, 16));
+		}
+		return minutes < dayStart ? addDays(day, -1) : day;
+	};
 }
 function bucketStart(day: Date, bucket: NonNullable<ChartConfig['bucket']>) {
 	if (bucket === 'year') return new Date(day.getFullYear(), 0, 1);
@@ -90,26 +123,88 @@ export function chartDays(config: ChartConfig, min: string, max: string) {
 	return { min, max, start: clamp(start), end: clamp(config.range ? max : (config.end ?? max)) };
 }
 
-type Cell = { sum: number; n: number };
-/** Aggregate loaded rows for a chart: one value per x bucket and series. */
-export function chartRows(rows: Record<string, unknown>[], config: ChartConfig): ChartRows {
-	const { bucket, measure } = config;
-	const closing = measure === 'closing';
-	const points: { x: string; name: string; number: number | null }[] = [];
-	let skipped = 0;
+type Point = { x: string; name: string; number: number | null };
+/** The rows open on every day from the first start to today, one point per day and series. */
+function openPoints(
+	rows: Record<string, unknown>[],
+	config: ChartConfig,
+	read: (value: unknown) => string | null,
+	now: Date
+) {
+	const changes = new Map<string, Map<string, number>>();
+	const today = read(now.toISOString())!;
+	let first = today,
+		skipped = 0;
 	for (const row of rows) {
-		const day = bucket ? localDay(row[config.x]) : null;
-		if (bucket && !day) {
+		const start = read(row[config.x]);
+		if (!start) {
 			skipped++;
 			continue;
 		}
-		const raw = row[config.value ?? ''];
-		points.push({
-			x: day ? key(day) : label(row[config.x]),
-			name: config.series ? label(row[config.series]) : '',
-			number: measure === 'count' ? 1 : Number.isFinite(raw) ? (raw as number) : null
-		});
+		const end = read(row[config.ends ?? '']);
+		// Opened and closed within a day, or not started yet: never open at a day's end.
+		if (start > today || (end && end <= start)) continue;
+		if (start < first) first = start;
+		const name = config.series ? label(row[config.series]) : '';
+		const series = changes.get(name) ?? new Map<string, number>();
+		changes.set(name, series);
+		series.set(start, (series.get(start) ?? 0) + 1);
+		if (end && end <= today) series.set(end, (series.get(end) ?? 0) - 1);
 	}
+	const points: Point[] = [];
+	for (const [name, series] of changes)
+		for (let day = first, open = 0; day <= today; day = addDays(day, 1)) {
+			open += series.get(day) ?? 0;
+			points.push({ x: day, name, number: open });
+		}
+	return { points, skipped };
+}
+
+/** Where a marker sits on a date axis, in buckets from the left; null outside the days drawn. */
+export function markerSpan(
+	{ starts, days }: Pick<ChartRows, 'starts' | 'days'>,
+	bucket: NonNullable<ChartConfig['bucket']>,
+	date: string,
+	end = date
+) {
+	if (!starts?.length || !days || date > days.end || end < days.start) return null;
+	const at = (day: string) => {
+		let i = starts.length - 1;
+		while (i > 0 && starts[i] > day) i--;
+		const from = +midnight(starts[i]);
+		return i + (+midnight(day) - from) / (+nextBucket(midnight(starts[i]), bucket) - from);
+	};
+	const from = at(date < days.start ? days.start : date);
+	return { from, to: Math.max(from, at(addDays(end > days.end ? days.end : end, 1))) };
+}
+
+type Cell = { sum: number; n: number };
+/** Aggregate loaded rows for a chart: one value per x bucket and series. */
+export function chartRows(
+	rows: Record<string, unknown>[],
+	config: ChartConfig,
+	now = new Date()
+): ChartRows {
+	const { bucket, measure } = config;
+	const closing = measure === 'closing' || measure === 'open';
+	const read = dayReader(config);
+	let points: Point[] = [];
+	let skipped = 0;
+	if (measure === 'open') ({ points, skipped } = openPoints(rows, config, read, now));
+	else
+		for (const row of rows) {
+			const day = bucket ? read(row[config.x]) : null;
+			if (bucket && !day) {
+				skipped++;
+				continue;
+			}
+			const raw = row[config.value ?? ''];
+			points.push({
+				x: day ?? label(row[config.x]),
+				name: config.series ? label(row[config.series]) : '',
+				number: measure === 'count' ? 1 : Number.isFinite(raw) ? (raw as number) : null
+			});
+		}
 	let days: ChartRows['days'];
 	if (bucket && points.length) {
 		let min = points[0].x,
@@ -164,9 +259,16 @@ export function chartRows(rows: Record<string, unknown>[], config: ChartConfig):
 		if (closing) return cells.has(at) ? (cell?.sum ?? 0) : null;
 		return cell?.n ? cell.sum / cell.n : null;
 	};
+	const earlier = new Map<string, number>();
+	if (config.running && config.fromFirst && adds && days)
+		for (const { x, name, number } of points)
+			if (x < days.start && number !== null) {
+				earlier.set(name, (earlier.get(name) ?? 0) + number);
+				seriesNames.add(name);
+			}
 	const series = [...seriesNames].sort(named).map((name) => {
 		const values = keys.map((at) => value(at, name));
-		let total = 0;
+		let total = earlier.get(name) ?? 0;
 		return {
 			name,
 			values: config.running && adds ? values.map((n) => (total += n ?? 0)) : values
@@ -207,6 +309,7 @@ export function chartRows(rows: Record<string, unknown>[], config: ChartConfig):
 		),
 		series,
 		skipped,
+		...(bucket ? { starts: keys } : {}),
 		...(days ? { days } : {}),
 		...(average ? { average } : {})
 	};

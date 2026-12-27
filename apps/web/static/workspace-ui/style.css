@@ -3706,6 +3706,21 @@ button,
 		margin-left: -10px;
 	}
 }
+.chart-markers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 14px;
+	margin: 6px 8px 0;
+	padding: 0;
+	list-style: none;
+	font-size: 12px;
+}
+.chart-markers:empty {
+	display: none;
+}
+.chart-markers span {
+	color: var(--muted);
+}
 .chart-key {
 	display: flex;
 	flex-wrap: wrap;

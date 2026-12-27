@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartRows, type ChartRange } from './chart-rows';
+import { chartRows, markerSpan, type ChartRange } from './chart-rows';
 
 const rows = [
 	{ day: '2026-03-02', amount: 10, kind: 'Food' },
@@ -15,6 +15,7 @@ describe('chartRows', () => {
 		expect(chartRows(rows, { x: 'day', bucket: 'month', measure: 'sum', value: 'amount' })).toEqual(
 			{
 				labels: ['Mar 2026', 'Apr 2026', 'May 2026'],
+				starts: ['2026-03-01', '2026-04-01', '2026-05-01'],
 				series: [{ name: '', values: [17, 0, 4] }],
 				skipped: 2,
 				days: { min: '2026-03-02', max: '2026-05-01', start: '2026-03-02', end: '2026-05-01' }
@@ -137,5 +138,85 @@ describe('chartRows', () => {
 				start: '2026-02-28'
 			}).average
 		).toEqual([1]);
+	});
+
+	it('counts the rows open at the end of each day, from their start to the day before they end', () => {
+		const open = (extra = {}) =>
+			chartRows(
+				[
+					{ from: '2026-01-05', to: '2026-01-07', lane: 'A' },
+					{ from: '2026-01-06', to: null, lane: 'B' },
+					{ from: '2026-01-06', to: '2026-01-06', lane: 'A' },
+					{ from: null, to: null, lane: 'A' },
+					{ from: '2026-03-01', to: null, lane: 'A' }
+				],
+				{ x: 'from', ends: 'to', measure: 'open', bucket: 'day', timeZone: 'UTC', ...extra },
+				new Date('2026-01-08T12:00:00Z')
+			);
+		expect(open()).toMatchObject({
+			series: [{ name: '', values: [1, 2, 1, 1] }],
+			skipped: 1,
+			days: { min: '2026-01-05', max: '2026-01-08' }
+		});
+		expect(open({ series: 'lane' }).series).toEqual([
+			{ name: 'A', values: [1, 1, 0, 0] },
+			{ name: 'B', values: [0, 1, 1, 1] }
+		]);
+		expect(open({ bucket: 'month' }).series[0].values).toEqual([1]);
+	});
+
+	it('puts a time before the day boundary on the day before, in the chosen zone', () => {
+		const day = (when: string, extra = {}) =>
+			chartRows([{ when }], {
+				x: 'when',
+				measure: 'count',
+				bucket: 'day',
+				timeZone: 'America/New_York',
+				dayStart: 180,
+				...extra
+			}).starts;
+		expect(day('2026-07-02T06:59:00.000Z')).toEqual(['2026-07-01']);
+		expect(day('2026-07-02T07:00:00.000Z')).toEqual(['2026-07-02']);
+		// The clocks went forward that night; 03:30 is still after the boundary.
+		expect(day('2026-03-08T07:30:00.000Z')).toEqual(['2026-03-08']);
+		expect(day('2026-07-02T06:59:00.000Z', { dayStart: undefined })).toEqual(['2026-07-02']);
+		expect(day('2026-07-02T02:30')).toEqual(['2026-07-01']);
+		expect(day('2026-07-02')).toEqual(['2026-07-02']);
+	});
+
+	it('can count a running total from the first record', () => {
+		const rows = [
+			{ on: '2026-01-10', n: 5, who: 'A' },
+			{ on: '2026-02-10', n: 2, who: 'B' }
+		];
+		const config = {
+			x: 'on',
+			value: 'n',
+			measure: 'sum',
+			bucket: 'month',
+			series: 'who',
+			running: true,
+			start: '2026-02-01',
+			end: '2026-02-10'
+		} as const;
+		expect(chartRows(rows, config).series).toEqual([{ name: 'B', values: [2] }]);
+		expect(chartRows(rows, { ...config, fromFirst: true }).series).toEqual([
+			{ name: 'A', values: [5] },
+			{ name: 'B', values: [2] }
+		]);
+	});
+
+	it('places a marker at its date inside a bucket and clips it to the days drawn', () => {
+		const chart = {
+			starts: ['2026-01-01', '2026-02-01'],
+			days: { min: '2026-01-10', max: '2026-02-20', start: '2026-01-10', end: '2026-02-20' }
+		};
+		expect(markerSpan(chart, 'month', '2026-02-15')).toEqual({ from: 1.5, to: 1 + 15 / 28 });
+		expect(markerSpan(chart, 'month', '2025-12-01', '2026-02-14')).toEqual({
+			from: 9 / 31,
+			to: 1.5
+		});
+		expect(markerSpan(chart, 'month', '2025-12-01')).toBeNull();
+		expect(markerSpan(chart, 'month', '2026-02-21')).toBeNull();
 	});
 });

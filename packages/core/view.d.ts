@@ -1,6 +1,6 @@
 import { type Property, type Row } from "./validate.ts";
 import type { View, CalendarContext, ReadPlanKind, ReadPlanParameter } from './contract.generated.ts';
-export type { Filter, View } from './contract.generated.ts';
+export type { Filter, FilterGroup, View } from './contract.generated.ts';
 /** Compile a catalog-scoped view. Equality is null-safe; contains is literal
  * (ASCII case-insensitive text, exact JSON array membership). Empty includes
  * NULL, empty strings and, for multi-value properties, empty JSON arrays.

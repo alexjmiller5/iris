@@ -3,8 +3,12 @@ const chartMeasures = {
 	count: 'Number of pages',
 	sum: 'Sum',
 	average: 'Average',
-	closing: 'Last day of each period'
+	closing: 'Last day of each period',
+	open: 'Open on each day'
 };
+const chartCounts = (chart) => ['count', 'open'].includes(chart.measure);
+// The chart_markers rows and topics, when the workspace has that table.
+let chartMarkers = null;
 const chartRanges = {
 	last_7_days: 'Last 7 days',
 	last_30_days: 'Last 30 days',
@@ -23,9 +27,22 @@ const chartDated = (chart) => calendarTypes.includes(chartColumn(chart.x)?.type)
 const chartAdds = (chart) => chart.measure === 'count' || chart.measure === 'sum';
 function chartMeasureLabel(chart) {
 	if (chart.measure === 'count') return 'Pages';
+	if (chart.measure === 'open') return 'Open pages';
 	if (chart.measure === 'closing') return chartLabel(chart.value);
 	return chartMeasures[chart.measure] + ' of ' + chartLabel(chart.value);
 }
+const chartTimed = (chart) =>
+	['datetime', 'date_or_datetime'].some((type) =>
+		[chart.x, chart.ends].some((id) => chartColumn(id)?.type === type)
+	);
+const chartZone = (zone) => zone.split('/').at(-1).replaceAll('_', ' ');
+const chartDayStart = (minutes = 0) =>
+	minutes
+		? new Date(2000, 0, 1, 0, minutes).toLocaleTimeString('en-US', {
+				hour: 'numeric',
+				minute: '2-digit'
+			})
+		: 'Midnight';
 function chartRangeLabel(chart, days) {
 	if (chart.range) return chartRanges[chart.range];
 	return chart.start && days
@@ -67,7 +84,7 @@ function chartView(db, data) {
 					.join('') +
 				'</div><button type="button" data-chart-day="end"></button></div>'
 			: '') +
-		'<div class="chart-key"></div></div>';
+		'<ul class="chart-markers" aria-label="Markers"></ul><div class="chart-key"></div></div>';
 	void drawChart(data);
 }
 async function drawChart(data = visibleRows()) {
@@ -85,7 +102,8 @@ async function drawChart(data = visibleRows()) {
 			data,
 			chart,
 			measure,
-			matchMedia('(max-width: 630px)').matches ? showChartDetail : undefined
+			matchMedia('(max-width: 630px)').matches ? showChartDetail : undefined,
+			chartMarkers?.rows
 		);
 	} catch (error) {
 		note.textContent = 'Could not draw the chart. ' + error.message;
@@ -100,7 +118,7 @@ async function drawChart(data = visibleRows()) {
 		measure + ' by ' + chartLabel(chart.x),
 		chart.measure === 'average'
 			? ''
-			: chart.measure === 'closing' || chart.running
+			: ['closing', 'open'].includes(chart.measure) || chart.running
 				? 'Now ' + result.amount(last)
 				: 'Total ' + result.amount(sum),
 		chart.bucket && chartAdds(chart) && !chart.running && result.labels.length > 1
@@ -114,6 +132,17 @@ async function drawChart(data = visibleRows()) {
 	if (picked < result.labels.length) showChartDetail(picked);
 	else drawChartKey();
 	drawChartRange(result.days);
+	box.querySelector('.chart-markers').innerHTML = result.markers
+		.map(
+			({ title, starts_on, ends_on }) =>
+				'<li>' +
+				esc(title || 'Untitled') +
+				' <span>' +
+				formatDateCell(starts_on) +
+				(ends_on ? ' to ' + formatDateCell(ends_on) : '') +
+				'</span></li>'
+		)
+		.join('');
 }
 function drawChartKey() {
 	const { chart, result } = drawnChart;
@@ -337,10 +366,24 @@ function chartOptionRows() {
 			? row('bucket', 'Group by', chartBuckets[chart.bucket], icon('grid')) +
 				row('range', 'Range', chartRangeLabel(chart, result.days), icon('minus'))
 			: '') +
+		(dated && chartTimed(chart)
+			? row(
+					'dayStart',
+					'Day starts',
+					chartDayStart(chart.dayStart) + (chart.timeZone ? ', ' + chartZone(chart.timeZone) : ''),
+					icon('clock')
+				)
+			: '') +
+		(dated && chartMarkers?.topics.length
+			? row('topics', 'Markers', chart.topics?.join(', ') || 'None', icon('map-pin'))
+			: '') +
 		'<div class="divider"></div>' +
 		menuLabel('Vertical axis') +
 		row('measure', 'Show', chartMeasures[chart.measure], icon('bullet')) +
-		(chart.measure === 'count'
+		(chart.measure === 'open'
+			? row('ends', 'Ends', chartLabel(chart.ends), propIcon(chartColumn(chart.ends)))
+			: '') +
+		(chartCounts(chart)
 			? ''
 			: row('value', 'Property', chartLabel(chart.value), propIcon(chartColumn(chart.value)))) +
 		row('series', 'Split by', chart.series ? chartLabel(chart.series) : 'None', icon('layers')) +
@@ -355,6 +398,9 @@ function chartOptionRows() {
 		'<div class="divider"></div>' +
 		toggle('percent', 'Percent of total', chart.measure !== 'average') +
 		toggle('running', 'Running total', dated && chartAdds(chart)) +
+		(dated && chartAdds(chart) && chart.running
+			? toggle('fromFirst', 'Count from the first record')
+			: '') +
 		toggle('trailing', '14-day average', dated && chart.measure !== 'average' && !chart.running) +
 		toggle('hideAmounts', 'Hide amounts') +
 		'</div>'
@@ -398,7 +444,34 @@ function chartChoices(section) {
 				.join('') +
 			'</div>'
 		);
+	if (section === 'topics')
+		return (
+			'<div class="chart-options">' +
+			back('Markers') +
+			chartMarkers.topics
+				.map((v) => {
+					const shown = chart.topics?.includes(v) ?? false;
+					return (
+						'<button type="button" class="option" data-chart-topic="' +
+						esc(v) +
+						'" aria-pressed="' +
+						shown +
+						'"><span class="visibility-label">' +
+						esc(v) +
+						'</span><span class="tick">' +
+						icon(shown ? 'eye' : 'eye-off') +
+						'</span></button>'
+					);
+				})
+				.join('') +
+			'<div class="divider"></div>' +
+			'<button type="button" class="option" data-action="open-table" data-id="chart_markers">' +
+			icon('table') +
+			'<span>Edit markers</span></button></div>'
+		);
 	const numbers = names(['number', 'int']);
+	const ends = names(calendarTypes);
+	delete ends[chart.x];
 	const [title, choices, selected] = {
 		kind: ['Draw as', chartKinds, chart.kind],
 		x: ['Horizontal axis', names([...calendarTypes, ...chartLabelTypes]), chart.x],
@@ -410,12 +483,25 @@ function chartChoices(section) {
 				Object.entries(chartMeasures).filter(
 					([key]) =>
 						key === 'count' ||
-						(Object.keys(numbers).length && (key !== 'closing' || chartDated(chart)))
+						(key === 'open'
+							? chartDated(chart) && Object.keys(ends).length
+							: Object.keys(numbers).length && (key !== 'closing' || chartDated(chart)))
 				)
 			),
 			chart.measure
 		],
 		value: ['Number property', numbers, chart.value],
+		ends: ['Ends', ends, chart.ends],
+		dayStart: [
+			'Day starts',
+			Object.fromEntries(
+				[...new Set([0, 60, 120, 180, 240, 300, 360, chart.dayStart ?? 0])].map((minutes) => [
+					minutes,
+					chartDayStart(minutes)
+				])
+			),
+			String(chart.dayStart ?? 0)
+		],
 		series: ['Split by', { '': 'None', ...names(chartLabelTypes) }, chart.series ?? '']
 	}[section];
 	return (
@@ -431,7 +517,7 @@ function chartChoices(section) {
 					'" aria-pressed="' +
 					(value === selected) +
 					'">' +
-					(['x', 'value', 'series'].includes(section) && value
+					(['x', 'value', 'series', 'ends'].includes(section) && value
 						? propIcon(chartColumn(value))
 						: '') +
 					'<span>' +
@@ -457,17 +543,30 @@ function chooseChartOption(section, value) {
 	if (section === 'measure')
 		return {
 			measure: value,
-			value:
-				value === 'count'
-					? undefined
-					: (chart.value ?? columns.find(({ type }) => ['number', 'int'].includes(type))?.id)
+			ends:
+				value === 'open'
+					? (chart.ends ??
+						columns.find(({ id, type }) => id !== chart.x && calendarTypes.includes(type))?.id)
+					: undefined,
+			value: chartCounts({ measure: value })
+				? undefined
+				: (chart.value ?? columns.find(({ type }) => ['number', 'int'].includes(type))?.id)
+		};
+	if (section === 'dayStart')
+		return {
+			dayStart: Number(value) || undefined,
+			// A day boundary belongs to one place; without it the chart would move with the device.
+			timeZone: chart.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
 		};
 	if (section === 'x') {
 		const dated = calendarTypes.includes(chartColumn(value)?.type);
 		return {
 			x: value,
 			bucket: dated ? (chart.bucket ?? 'month') : undefined,
-			measure: !dated && chart.measure === 'closing' ? 'sum' : chart.measure,
+			measure: dated
+				? chart.measure
+				: ({ closing: 'sum', open: 'count' }[chart.measure] ?? chart.measure),
+			topics: dated ? chart.topics : undefined,
 			range: undefined,
 			start: undefined,
 			end: undefined
@@ -477,14 +576,21 @@ function chooseChartOption(section, value) {
 }
 document.addEventListener('click', (event) => {
 	const button = event.target.closest?.(
-		'[data-chart-section], [data-chart-choice], [data-chart-toggle], [data-chart-series], [data-chart-key], [data-chart-day]'
+		'[data-chart-section], [data-chart-choice], [data-chart-toggle], [data-chart-series], [data-chart-topic], [data-chart-key], [data-chart-day]'
 	);
 	if (!button || !drawnChart || button.disabled) return;
 	// The workspace click handler would close the menu this click is about to open.
 	event.stopImmediatePropagation();
 	const inMenu = $('#menu').contains(button);
 	const anchor = menuAnchor;
-	const { chartSection, chartChoice, chartToggle, chartSeries, chartDay: edge } = button.dataset;
+	const {
+		chartSection,
+		chartChoice,
+		chartToggle,
+		chartSeries,
+		chartTopic,
+		chartDay: edge
+	} = button.dataset;
 	if (chartSection !== undefined) {
 		openChartOptions(anchor, chartSection);
 		return;
@@ -520,11 +626,25 @@ document.addEventListener('click', (event) => {
 				? hidden.filter((name) => name !== chartSeries)
 				: [...hidden, chartSeries]
 		});
+	} else if (chartTopic) {
+		const topics = chart.topics ?? [];
+		drawing = changeChart({
+			topics: topics.includes(chartTopic)
+				? topics.filter((topic) => topic !== chartTopic)
+				: [...topics, chartTopic]
+		});
 	} else if (chartToggle) drawing = changeChart({ [chartToggle]: !chart[chartToggle] });
 	else if (chartChoice) drawing = changeChart(chooseChartOption(chartChoice, button.dataset.value));
 	if (!inMenu) return;
 	// The menu shows the new state once the chart has drawn it.
-	const section = chartSeries === undefined ? '' : 'hidden';
+	const section = chartTopic
+		? 'topics'
+		: chartSeries !== undefined
+			? 'hidden'
+			: // Which date ends a page is a guess until it is chosen.
+				chartChoice === 'measure' && button.dataset.value === 'open'
+				? 'ends'
+				: '';
 	const scroll = $('#menu').scrollTop;
 	void drawing?.then(() => {
 		if ($('#menu').hidden || !anchor?.isConnected) return;

@@ -58,12 +58,12 @@ function getViewQuery(view) {
 		relative: saved.relative,
 		saved
 	});
+	const editableGroup = ({ match, filters, groups = [] }) =>
+		group(match === 'any' ? 'or' : 'and', [...filters.map(editable), ...groups.map(editableGroup)]);
 	return {
 		filter: group('and', [
 			...(view?.savedFilters ?? []).map(editable),
-			...(view?.savedFilterGroups ?? []).map(({ match, filters }) =>
-				group(match === 'any' ? 'or' : 'and', filters.map(editable))
-			)
+			...(view?.savedFilterGroups ?? []).map(editableGroup)
 		]),
 		sorts:
 			view?.queryDefinition?.sorts ??
@@ -101,27 +101,32 @@ function hiddenFilter(node) {
 	return node.saved?.deprecated === true;
 }
 function savedFilterDraft(root, includeDeprecated = true) {
-	function clauses(node) {
-		if (!includeDeprecated && hiddenFilter(node)) return [];
+	// A condition becomes a filter; a group keeps its shape, without empty or single-item groups.
+	function clause(node) {
+		if (!includeDeprecated && hiddenFilter(node)) return null;
 		if (Array.isArray(node.rules)) {
-			const children = node.rules.map(clauses).filter((child) => child.length);
-			if (node.join !== 'or') return children.flat();
-			return children
-				.reduce(
-					(left, right) => {
-						if (left.length * right.length > 16) throw new Error('Use fewer nested filter groups.');
-						return left.flatMap((a) => right.map((b) => [...a, ...b]));
-					},
-					[[]]
-				)
-				.filter((clause) => clause.length);
+			const match = node.join === 'or' ? 'any' : 'all';
+			const seen = new Set();
+			const children = node.rules
+				.map(clause)
+				.filter(Boolean)
+				// A group that joins its items the same way as its parent adds nothing.
+				.flatMap((child) => (child.match === match ? childrenOf(child) : [child]))
+				.filter((child) => !seen.has(JSON.stringify(child)) && seen.add(JSON.stringify(child)));
+			if (children.length < 2) return children[0] ?? null;
+			const groups = children.filter((child) => child.match);
+			return {
+				match,
+				filters: children.filter((child) => !child.match),
+				...(groups.length ? { groups } : {})
+			};
 		}
 		if (node.saved) {
 			const { field, label, deprecated, ...filter } = node.saved;
-			return [[filter]];
+			return filter;
 		}
 		const spec = queryField(node.field);
-		if (!spec?.col.source || !validCondition(node, spec)) return [];
+		if (!spec?.col.source || !validCondition(node, spec)) return null;
 		const filter = { column: spec.col.source, op: node.op === 'present' ? 'not_empty' : node.op };
 		if (node.relative) filter.relative = node.relative;
 		else if (!Object.hasOwn(emptyRules, node.op)) {
@@ -133,19 +138,22 @@ function savedFilterDraft(root, includeDeprecated = true) {
 						? Number(value === 'true')
 						: value;
 		}
-		return [[filter]];
+		return filter;
 	}
-	const unique = (items) => [
-		...new Map(items.map((item) => [JSON.stringify(item), item])).values()
-	];
-	const normalized = unique(clauses(root).map(unique));
-	const filters = normalized.filter((items) => items.length === 1).map(([item]) => item);
-	const groups = normalized
-		.filter((items) => items.length > 1)
-		.map((items) => ({ match: 'any', filters: items }));
-	if (groups.length > 16 || normalized.flat().length > 128)
+	const childrenOf = ({ filters, groups = [] }) => [...filters, ...groups];
+	const depth = ({ groups = [] }) => 1 + Math.max(0, ...groups.map(depth));
+	const count = ({ filters, groups = [] }) =>
+		groups.reduce((total, inner) => total + count(inner), filters.length);
+	const top = clause(root);
+	const all = !top ? [] : top.match === 'all' ? childrenOf(top) : [top];
+	const draft = {
+		filters: all.filter((child) => !child.match),
+		groups: all.filter((child) => child.match)
+	};
+	if (depth(draft) > 4) throw new Error('Filter groups can be nested up to three deep.');
+	if (draft.groups.length > 16 || count(draft) > 128)
 		throw new Error('This view has too many filter conditions.');
-	return { filters, groups };
+	return draft;
 }
 function validCondition(node, spec) {
 	if (!spec || !Object.hasOwn(spec.ops, node.op)) return false;

@@ -61,6 +61,10 @@ type ActionColumn = {
 };
 type LabeledFilter = Filter & { label: string; field?: string; deprecated?: true };
 type LabeledSort = Sort & { label: string; field?: string };
+type LabeledGroup = Omit<FilterGroup, 'filters' | 'groups'> & {
+	filters: LabeledFilter[];
+	groups?: LabeledGroup[];
+};
 const chartRowLimit = 50_000;
 type SavedFilters = { filters: Filter[]; groups: FilterGroup[] };
 type CutoutView = {
@@ -71,7 +75,7 @@ type CutoutView = {
 	filterCalendar?: CalendarPolicy;
 	savedFilters?: LabeledFilter[];
 	savedSorts?: LabeledSort[];
-	savedFilterGroups?: Array<{ match: FilterGroup['match']; filters: LabeledFilter[] }>;
+	savedFilterGroups?: LabeledGroup[];
 	actionColumns?: ActionColumn[];
 	groupBy?: string;
 	dateField?: string;
@@ -353,6 +357,11 @@ export class CutoutWorkspace {
 			field: filterColumns.get(filter.column)?.id,
 			...(deprecated.has(filter.column) ? { deprecated: true } : {})
 		});
+		const labelGroup = ({ match, filters, groups }: FilterGroup): LabeledGroup => ({
+			match,
+			filters: filters.map(labelFilter),
+			...(groups ? { groups: groups.map(labelGroup) } : {})
+		});
 		const views: CutoutView[] = usable.map((item) => {
 			const presentation = item.definition?.presentation;
 			const revision = item.updated_at;
@@ -381,10 +390,7 @@ export class CutoutWorkspace {
 						filterColumns.get(sort.column)?.label ?? systemSortLabels[sort.column] ?? sort.column,
 					field: filterColumns.get(sort.column)?.id
 				})),
-				savedFilterGroups: definition?.groups?.map(({ match, filters }) => ({
-					match,
-					filters: filters.map(labelFilter)
-				})),
+				savedFilterGroups: definition?.groups?.map(labelGroup),
 				actionColumns: actionable ? actionColumns(definition, columns.length) : [],
 				name: item.name,
 				icon: icons.get(item.id)?.name,
@@ -409,7 +415,12 @@ export class CutoutWorkspace {
 								running: presentation.runningTotal,
 								trailing: presentation.trailingAverage,
 								hideAmounts: presentation.hideAmounts,
-								hidden: presentation.hiddenSeries
+								hidden: presentation.hiddenSeries,
+								ends: keyFor(presentation.endColumn),
+								fromFirst: presentation.runningFromFirst,
+								topics: presentation.markerTopics,
+								timeZone: definition?.timeZone,
+								dayStart: definition?.dayStartMinutes
 							}
 						}
 					: {})
@@ -428,7 +439,8 @@ export class CutoutWorkspace {
 		const pageSize = charted
 			? chartRowLimit
 			: Math.max(minimumRows, viewType === 'table' ? 500 : 200);
-		const [dateRules, rows, cellOptions] = await Promise.all([
+		const hasMarkers = charted && catalog.tables.some((entry) => entry.id === 'chart_markers');
+		const [dateRules, rows, cellOptions, markers, markerTopics] = await Promise.all([
 			!offset &&
 			catalog.tables.some((t) => t.id === 'catalog_date_defaults') &&
 			properties.some((p) => p.type === 'date' || p.type === 'date_or_datetime')
@@ -449,7 +461,17 @@ export class CutoutWorkspace {
 						maximum: pageSize + 1
 					})
 				: this.readPage({ ...query, calendar, table: id }, offset, pageSize),
-			this.columnOptions(id, columns)
+			this.columnOptions(id, columns),
+			hasMarkers
+				? this.readPage(
+						{ table: 'chart_markers', sort: [{ column: 'starts_on', direction: 'asc' }] },
+						0,
+						1000
+					)
+				: [],
+			hasMarkers
+				? this.database.request('options', { table: 'chart_markers', column: 'topics' })
+				: []
 		]);
 		this.lastTable = id;
 		this.columnsByTable.set(id, columns);
@@ -526,6 +548,7 @@ export class CutoutWorkspace {
 			views,
 			activeView: view?.name ?? views[0].name,
 			hasViewIcons,
+			...(hasMarkers ? { chartMarkers: { rows: markers, topics: markerTopics } } : {}),
 			preferences,
 			readOnly: !permissions.writable,
 			viewCreationError:
@@ -840,9 +863,18 @@ export class CutoutWorkspace {
 		const x = propertyOf(chart.x);
 		if (!x) throw new Error('Choose a property for the horizontal axis.');
 		const dated = ['date', 'datetime', 'date_or_datetime'].includes(x.type ?? '');
-		const measure = !dated && chart.measure === 'closing' ? 'sum' : chart.measure;
-		const value = measure === 'count' ? undefined : propertyOf(chart.value)?.col;
-		if (measure !== 'count' && !value) throw new Error('Choose a number property to chart.');
+		const measure = dated
+			? chart.measure
+			: chart.measure === 'closing'
+				? 'sum'
+				: chart.measure === 'open'
+					? 'count'
+					: chart.measure;
+		const counting = measure === 'count' || measure === 'open';
+		const value = counting ? undefined : propertyOf(chart.value)?.col;
+		if (!counting && !value) throw new Error('Choose a number property to chart.');
+		const ends = measure === 'open' ? propertyOf(chart.ends)?.col : undefined;
+		if (measure === 'open' && !ends) throw new Error('Choose the property that ends each page.');
 		const series = propertyOf(chart.series)?.col;
 		const adds = measure === 'count' || measure === 'sum';
 		const presentation: ViewPresentation = {
@@ -863,19 +895,30 @@ export class CutoutWorkspace {
 							: chart.start && chart.end
 								? { rangeStart: chart.start, rangeEnd: chart.end }
 								: {}),
-						...(chart.running && adds ? { runningTotal: true } : {}),
+						...(ends ? { endColumn: ends } : {}),
+						...(chart.running && adds
+							? { runningTotal: true, ...(chart.fromFirst ? { runningFromFirst: true } : {}) }
+							: {}),
+						...(chart.topics?.length ? { markerTopics: chart.topics } : {}),
 						...(chart.trailing ? { trailingAverage: true } : {})
 					}
 				: {})
 		};
-		return this.saveViewQuery(table, viewId, revision, { presentation });
+		return this.saveViewQuery(table, viewId, revision, {
+			presentation,
+			timeZone: chart.timeZone,
+			dayStartMinutes: chart.dayStart
+		});
 	}
 
 	private saveViewQuery(
 		table: string,
 		viewId: string | undefined,
 		revision: string | undefined,
-		changes: Pick<SavedViewDefinition, 'filters' | 'groups' | 'sort' | 'presentation'>
+		changes: Pick<
+			SavedViewDefinition,
+			'filters' | 'groups' | 'sort' | 'presentation' | 'timeZone' | 'dayStartMinutes'
+		>
 	) {
 		return this.queue(async () => {
 			const { views } = await this.database.request('listViews', { table });

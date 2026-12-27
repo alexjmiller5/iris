@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "4fc629131e6401c1907bc234fe320784cdae63b4053c2bc2171af00fce8bc88c";
+export declare const CORE_CONTRACT_HASH = "4cba2365ef743a5b98aa46e715e4d3c62a152ef74a7dfe21475508772102838c";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -451,6 +451,7 @@ export type FilterRelative = "today" | "tomorrow" | "now";
 export type FilterGroup = {
     match: "all" | "any";
     filters: Filter[];
+    groups?: FilterGroup[];
 };
 export type CalendarContext = {
     today: string;
@@ -772,18 +773,21 @@ export type ViewPresentation = {
     kind: "table" | "calendar" | "gallery" | "board" | "chart";
     xColumn?: string;
     bucket?: "day" | "week" | "month" | "year";
-    measure?: "count" | "sum" | "average" | "closing";
+    measure?: "count" | "sum" | "average" | "closing" | "open";
     valueColumn?: string;
     seriesColumn?: string;
+    endColumn?: string;
     chartKind?: "bar" | "area" | "line";
     range?: "last_7_days" | "last_30_days" | "last_90_days" | "last_year" | "month_to_date" | "year_to_date";
     rangeStart?: string;
     rangeEnd?: string;
     percent?: boolean;
     runningTotal?: boolean;
+    runningFromFirst?: boolean;
     trailingAverage?: boolean;
     hideAmounts?: boolean;
     hiddenSeries?: string[];
+    markerTopics?: string[];
     dateColumn?: string;
     endDateColumn?: string;
     coverColumn?: string;

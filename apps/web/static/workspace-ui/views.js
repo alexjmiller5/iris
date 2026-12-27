@@ -242,14 +242,17 @@ function savedFilterLabels(view) {
 		const operator = operators[op] ?? matchOperators[op] ?? (op === 'contains' ? 'Contains' : op);
 		return label + ' ' + operator.toLowerCase() + ' ' + target;
 	};
+	const describeGroup = ({ filters, groups = [], match }) =>
+		[
+			...filters.filter((filter) => !filter.deprecated).map(describe),
+			...groups
+				.map((inner) => describeGroup(inner))
+				.filter(Boolean)
+				.map((text) => '(' + text + ')')
+		].join(match === 'any' ? ' or ' : ' and ');
 	return [
 		...(view?.savedFilters ?? []).filter((filter) => !filter.deprecated).map(describe),
-		...(view?.savedFilterGroups ?? []).map(({ filters, match }) =>
-			filters
-				.filter((filter) => !filter.deprecated)
-				.map(describe)
-				.join(match === 'any' ? ' or ' : ' and ')
-		)
+		...(view?.savedFilterGroups ?? []).map((group) => describeGroup(group))
 	].filter(Boolean);
 }
 function renderViewEditor() {

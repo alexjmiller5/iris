@@ -282,6 +282,7 @@ function installTable(payload, refreshing) {
 	activeTableId = payload.table || null;
 	applyTableFavorites();
 	hasViewIcons = Boolean(payload.hasViewIcons);
+	chartMarkers = payload.chartMarkers ?? null;
 	title = payload.title || 'Iris workspace';
 	writable = Boolean(activeTableId) && !payload.readOnly;
 	viewCreationError = payload.viewCreationError ?? 'Choose a table.';
