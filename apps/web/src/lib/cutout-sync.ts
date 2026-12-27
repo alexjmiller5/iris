@@ -10,6 +10,9 @@ function deviceWindowRows() {
 		matchMedia('(pointer: coarse) and (max-width: 820px)').matches;
 	return phone ? WINDOW_ROWS.phone : WINDOW_ROWS.desktop;
 }
+/** Logs that change far more often than anyone reads them: after the first download
+ * they sync only while open. */
+export const onDemandTables = ['history', 'provenance'];
 const count = (value: unknown, fallback: number) =>
 	typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
 
@@ -22,6 +25,7 @@ export function replicaSettings(preference?: {
 		const { maxRows, tables } = preference ?? {};
 		return {
 			windowRows: count(preference?.windowRows, deviceWindowRows()),
+			onDemand: onDemandTables,
 			maxRows:
 				typeof maxRows === 'number' && Number.isSafeInteger(maxRows) && maxRows >= 0
 					? maxRows
@@ -33,7 +37,12 @@ export function replicaSettings(preference?: {
 			)
 		};
 	} catch {
-		return { maxRows: 50_000, windowRows: deviceWindowRows(), tables: {} };
+		return {
+			maxRows: 50_000,
+			windowRows: deviceWindowRows(),
+			onDemand: onDemandTables,
+			tables: {}
+		};
 	}
 }
 

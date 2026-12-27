@@ -291,8 +291,19 @@ export class CutoutWorkspace {
 			readOnly: Boolean(table.readOnly),
 			sqlView: Boolean(table.sqlView)
 		}));
+		const wanted = tableId || this.lastTable;
+		// Without a table to return to, start on the first pinned one.
+		const pins = wanted
+			? []
+			: await this.database.request('listSidebarPins', {}).then(
+					({ pins }) => pins,
+					() => []
+				);
 		const table =
-			availableTables.find((entry) => entry.id === (tableId || this.lastTable)) ??
+			availableTables.find((entry) => entry.id === wanted) ??
+			pins
+				.map((pin) => availableTables.find((entry) => entry.id === pin.tbl))
+				.find((entry) => entry) ??
 			availableTables.find((entry) => !entry.readOnly) ??
 			availableTables[0];
 		if (!table) {
@@ -324,6 +335,7 @@ export class CutoutWorkspace {
 			this.database.request('writeability', { table: 'views' }),
 			this.database.request('status').catch(() => null)
 		]);
+		const downloading = permissions.reason?.rule === 'coverage' && Boolean(this.connection());
 		const active = tables.find((entry) => entry.id === id);
 		if (active) active.readOnly ||= !permissions.writable;
 		const display = typeof table.display === 'string' ? table.display : undefined;
@@ -557,7 +569,8 @@ export class CutoutWorkspace {
 					? ''
 					: viewPermissions.reason?.message || 'Saved views are read-only.'),
 			more: rows.length > page.length,
-			window: hubWindow
+			window: hubWindow,
+			downloading
 		};
 	}
 

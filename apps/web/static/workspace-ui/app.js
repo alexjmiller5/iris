@@ -288,11 +288,13 @@ function heading() {
 		'</span><h1>' +
 		esc(title) +
 		'</h1>' +
-		(hubWindow
-			? '<span class="window-count" title="Recent rows kept on this device">' +
-				esc(hubWindow.label) +
-				'</span>'
-			: '') +
+		(downloading
+			? '<span class="window-count" role="status">Downloading…</span>'
+			: hubWindow
+				? '<span class="window-count" title="Recent rows kept on this device">' +
+					esc(hubWindow.label) +
+					'</span>'
+				: '') +
 		tableMark(tableEntries.find((entry) => entry.id === activeTableId));
 }
 const viewStripObserver = new ResizeObserver(layoutViewTabs);
@@ -1209,7 +1211,9 @@ function database({ append = false } = {}) {
 			(!data.length && !moreRows
 				? '<tr><td class="selection-cell"></td><td colspan="' +
 					(cols.length + 1) +
-					'" class="empty">No matching pages</td></tr>'
+					'" class="empty">' +
+					(downloading ? 'Rows appear here as they download.' : 'No matching pages') +
+					'</td></tr>'
 				: '') +
 			(!moreRows && canCreate()
 				? '<tr><td class="selection-cell"></td><td colspan="' +

@@ -9,6 +9,7 @@ let hasViewIcons = false;
 let moreRows = false;
 /** A recent-row window's label, hub cursor and reachability, or null for a fully synced table. */
 let hubWindow = null;
+let downloading = false;
 const hubOfflineMessage =
 	'Showing recent rows only (hub unreachable). Hub search is off until it reconnects.';
 let loadedOffset = 0;
@@ -290,6 +291,7 @@ function installTable(payload, refreshing) {
 	rows = payload.rows ?? [];
 	moreRows = Boolean(payload.more);
 	hubWindow = payload.window ?? null;
+	downloading = Boolean(payload.downloading);
 	if (hubWindow?.unreachable) showWorkspaceStatus(hubOfflineMessage);
 	else if ($('#workspace-status')?.textContent === hubOfflineMessage) showWorkspaceStatus('');
 	loadedOffset = rows.length;

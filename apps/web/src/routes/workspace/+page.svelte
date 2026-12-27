@@ -5,7 +5,7 @@
 	import { createHttpHub, irisHref, type RejectedEdit, type SyncStatus } from 'iris-core/client';
 	import { CutoutWorkspace } from '$lib/cutout-workspace';
 	import { savedUndoShortcut } from '$lib/undo-shortcut';
-	import { replicaSettings, runReplicaSync } from '$lib/cutout-sync';
+	import { onDemandTables, replicaSettings, runReplicaSync } from '$lib/cutout-sync';
 	import { WorkspaceDatabase } from '$lib/database';
 	import { sessionRequest, type HubConnection } from '$lib/device-enrollment';
 	import {
@@ -69,6 +69,7 @@
 	let syncing = false;
 	let progress: SyncActivity | undefined;
 	let syncError = '';
+	let focusedTable = '';
 	let sessionGeneration = 0;
 	let remembered = false;
 	let boundEndpoint = '';
@@ -227,8 +228,7 @@
 		try {
 			const result = createHttpHub(candidate.endpoint, candidate.token, fetch);
 			const next = { endpoint: result.endpoint, token: candidate.token };
-			await worker.request('sync', { ...next, ...replicaSettings() });
-			if (database !== worker || !current()) return;
+			// The approval is done here. Its download runs and retries in the background.
 			const saved = await browserSession('PUT', next).catch(() => null);
 			if (database !== worker || !current()) return;
 			startConnection(worker, next, saved?.expires);
@@ -236,6 +236,14 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	/** The open table downloads first; one that syncs on demand catches up now. */
+	async function focusTable(worker: WorkspaceDatabase, table: string) {
+		if (!table || table === focusedTable) return;
+		focusedTable = table;
+		await worker.request('focus', { table });
+		if (onDemandTables.includes(table)) replicaSync?.retry();
 	}
 
 	function scheduleRefresh() {
@@ -292,13 +300,17 @@
 			endpoint = boundEndpoint = opened.hubEndpoint ?? '';
 			syncSnapshot = opened.status;
 			surface.irisWorkspaceBackend = {
-				load: (
+				load: async (
 					table?: string,
 					view?: string,
 					offset?: number,
 					minimumRows?: number,
 					retainedIds?: string[]
-				) => workspace.load(table, view, offset, minimumRows, retainedIds),
+				) => {
+					const payload = await workspace.load(table, view, offset, minimumRows, retainedIds);
+					void focusTable(worker, payload.table).catch(() => {});
+					return payload;
+				},
 				logicalDay: (zone?: string, start?: number) =>
 					calendarContext(zone, new Date(), start).today,
 				write: workspace.write.bind(workspace),
@@ -476,9 +488,9 @@
 
 <style>
 	.workspace-connection {
-		--connection-paper: light-dark(#ffffff, #292a27);
+		--connection-paper: light-dark(#ffffff, #191919);
 		--connection-ink: light-dark(#191919, #f0efed);
-		--connection-rule: light-dark(#dcdcd9, #4b4c48);
+		--connection-rule: light-dark(#e9e9e7, #373737);
 		--connection-muted: light-dark(#625f5a, #bcbab6);
 		--connection-hover: color-mix(in srgb, var(--connection-paper), var(--connection-ink) 9%);
 		--connection-active: color-mix(in srgb, var(--connection-paper), var(--connection-ink) 16%);
@@ -492,10 +504,9 @@
 		border-radius: 12px;
 		background: var(--connection-paper);
 		color: var(--connection-ink);
-		box-shadow: 0 14px 48px light-dark(#0000004d, #000000b3);
 	}
 	.workspace-connection::backdrop {
-		background: light-dark(#0006, #000000a6);
+		background: #0006;
 	}
 	.workspace-connection header {
 		display: flex;

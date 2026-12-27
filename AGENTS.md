@@ -58,6 +58,11 @@ The project title is Iris and the slug is `iris`.
   `fetchWindowRows` (`window-merge.ts` widens the view query, never narrows it),
   and "More from hub" fetches the next page. Search adds display-column hub
   matches, deep links fetch the one row, and an unreachable hub shows a banner.
+- Approving a device closes the connection window at once; the first download runs
+  through the background sync loop. The worker reports each finished table as a
+  change, so tables appear and open for edits as they arrive. `focus` tells the
+  worker which table is on screen: rounds pull it first, then the pinned tables.
+  `onDemandTables` in `cutout-sync.ts` (History, Provenance) sync only while open.
 - A record shows the rows of each link table (catalog `kind` `link`, ends
   in `catalog_tables.ends`) that point at it, below its properties: the far
   end as a chip and the link's own fields. The pencil opens the link row as a
@@ -123,7 +128,9 @@ UI fixtures must use explicitly owned disposable origins.
 
 Run `bun run check`, `bun run test`, and `bun run build` for web changes.
 Check the desktop with `cargo test --locked --manifest-path apps/desktop/Cargo.toml`
-and `nix flake check` on macOS. The Nix check validates module configuration and
+and `nix flake check` on macOS. `scripts/test-background-download.ts` and
+`scripts/test-persistent-session.ts` take a Soma checkout and drive a built app served by
+`wrangler dev --local-protocol https --port 19621` (`IRIS_CHROME` names the browser). The Nix check validates module configuration and
 a built app bundle. CI verifies web and desktop separately and deploys the web
 Worker on pushes to main. `.env.tpl` holds bootstrap references for the Iris CI
 Cloudflare credentials.

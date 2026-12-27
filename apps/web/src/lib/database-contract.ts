@@ -61,6 +61,8 @@ export interface DatabaseOperations {
 	};
 	forgetReadOnlyCache: { args: Record<string, never>; result: null };
 	close: { args: Record<string, never>; result: null };
+	/** The table on screen: sync rounds pull it before the others. */
+	focus: { args: { table: string }; result: null };
 	snapshot: { args: Record<string, never>; result: WorkspaceSnapshot };
 	rejections: { args: CoreArgs<'rejections'>; result: CoreResult<'rejections'> };
 	recordSyncIssues: {

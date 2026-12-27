@@ -44,6 +44,15 @@ const syncActivities: Record<string, string> = {
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const respond = (data: Record<string, unknown>) =>
 	scope.postMessage({ ...data, contractHash: CORE_CONTRACT_HASH });
+/** What any table needs on screen, then the open table. */
+const interfaceTables = [
+	'views',
+	'view_defaults',
+	'view_icons',
+	'iris_preferences',
+	'sidebar_pins'
+];
+let focused = '';
 let sqlite: ReturnType<typeof SQLite.Factory>;
 let connection: number | undefined;
 let databaseName: string | undefined;
@@ -664,6 +673,9 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 		case 'sessionRevocationResult':
 			return local.sessionRevocationResult(args);
 
+		case 'focus':
+			focused = args.table;
+			return null;
 		case 'snapshot':
 			return snapshot();
 		case 'rejections':
@@ -902,8 +914,23 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 				fetch(url, { ...init, signal: AbortSignal.timeout(120_000) })
 			);
 			let counts: SyncProgress | undefined;
+			let shown = { rows: 0, at: Date.now() };
+			const focus = () => [...interfaceTables, ...(focused ? [focused] : [])];
+			/** Each finished table is committed: show it without waiting for the round. */
+			const tableArrived = (state: SyncProgress) => {
+				const table = state.table ?? '';
+				// The first look waits for the pins: they choose the table it opens on.
+				if (table.startsWith('catalog_') || interfaceTables.slice(0, -1).includes(table)) return;
+				const urgent = focus().includes(table);
+				if (state.rowsReceived === shown.rows && state.rowsExpected === null) return;
+				if (!urgent && Date.now() - shown.at < 1000) return;
+				shown = { rows: state.rowsReceived, at: Date.now() };
+				channel?.postMessage({ changed: 'sync' });
+				respond({ changed: 'sync' });
+			};
 			const hub = {
 				...transport,
+				focus,
 				post: (route: string, body: Row) => {
 					// A batch starts with the requested table, followed by prefetched pages.
 					const table = Array.isArray(body.batch) ? body.batch[0]?.table : body.table;
@@ -919,6 +946,7 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 						: state.table && state.tablesDone === counts?.tablesDone
 							? 'Receiving'
 							: 'Checking for updates';
+					if (counts && state.tablesDone > counts.tablesDone) tableArrived(state);
 					counts = state;
 					respond({
 						syncProgress: {
