@@ -105,6 +105,7 @@ function fixture(
 	};
 	return {
 		calls,
+		request,
 		workspace: new CutoutWorkspace({ request } as Pick<WorkspaceDatabase, 'request'>)
 	};
 }
@@ -125,6 +126,37 @@ describe('replacement workspace database adapter', () => {
 		workspace.invalidateCatalog();
 		await workspace.load('widgets');
 		expect(calls.filter(([method]) => method === 'snapshot')).toHaveLength(2);
+	});
+	it('reads every row of a calendar, so an older month is never silently empty', async () => {
+		const { request } = fixture();
+		const rows = Array.from({ length: 450 }, (_, i) => ({
+			id: 'row-' + i,
+			title: 'Row ' + i,
+			due: '2020-01-01',
+			updated_at: revision
+		}));
+		const database = {
+			request: async (method: string, args: unknown) => {
+				if (method === 'listViews')
+					return {
+						views: [
+							{
+								id: 'saved',
+								name: 'Schedule',
+								updated_at: viewRevision,
+								view: { table: 'widgets' },
+								definition: { version: 2, presentation: { kind: 'calendar', dateColumn: 'due' } }
+							}
+						]
+					};
+				if (method !== 'rows') return request(method, args);
+				const { view, maximum } = args as { view: View; maximum?: number };
+				const offset = view.offset ?? 0;
+				return rows.slice(offset, offset + Math.min(view.limit ?? 200, maximum ?? 200));
+			}
+		} as Pick<WorkspaceDatabase, 'request'>;
+		const loaded = await new CutoutWorkspace(database).load('widgets', 'saved');
+		expect(loaded.rows).toHaveLength(450);
 	});
 	it('queries the first ordered view on table entry and preserves an explicit view', async () => {
 		const { calls, workspace } = fixture(false, true, revision, ['removed', 'alternate', 'saved']);

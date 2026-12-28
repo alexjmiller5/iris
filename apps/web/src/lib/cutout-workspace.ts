@@ -65,7 +65,7 @@ type LabeledGroup = Omit<FilterGroup, 'filters' | 'groups'> & {
 	filters: LabeledFilter[];
 	groups?: LabeledGroup[];
 };
-const chartRowLimit = 50_000;
+const wholeViewRowLimit = 50_000;
 type SavedFilters = { filters: Filter[]; groups: FilterGroup[] };
 type CutoutView = {
 	id?: string;
@@ -448,8 +448,10 @@ export class CutoutWorkspace {
 			: query.calendar;
 		const viewType = views.find((item) => item.id === view?.id)?.type ?? 'table';
 		const charted = viewType === 'chart';
-		const pageSize = charted
-			? chartRowLimit
+		// A chart of some of its rows is wrong, and a calendar of some shows busy days as empty.
+		const whole = charted || viewType === 'calendar';
+		const pageSize = whole
+			? wholeViewRowLimit
 			: Math.max(minimumRows, viewType === 'table' ? 500 : 200);
 		const hasMarkers = charted && catalog.tables.some((entry) => entry.id === 'chart_markers');
 		const [dateRules, rows, cellOptions, markers, markerTopics] = await Promise.all([
@@ -466,8 +468,7 @@ export class CutoutWorkspace {
 						})
 						.catch(() => [])
 				: [],
-			// A chart of some of its rows is wrong, so it reads all of them in one query.
-			charted
+			whole
 				? this.database.request('rows', {
 						view: { ...query, calendar, table: id, offset, limit: pageSize + 1 },
 						maximum: pageSize + 1

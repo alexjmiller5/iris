@@ -47,6 +47,7 @@ The project title is Iris and the slug is `iris`.
   `chart-rows.ts` aggregates them, and `chart-view.ts` draws with Chart.js using the
   `--chart-N` tokens in `static/workspace-ui/style.css`. A color belongs to a value
   of the whole view, so narrowing the range never repaints it.
+- A calendar also reads all its rows in one query, so every month it can show is complete.
 - Chart markers are rows of an optional `chart_markers` table (`title`, `starts_on`,
   `ends_on`, `color`, `topics`), read like `view_icons` when the workspace has it. A
   chart names the topics it shows; markers are edited as ordinary rows.
