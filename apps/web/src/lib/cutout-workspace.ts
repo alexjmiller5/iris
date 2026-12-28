@@ -316,6 +316,7 @@ export class CutoutWorkspace {
 				options: {},
 				views: [],
 				activeView: '',
+				defaultView: undefined,
 				readOnly: true,
 				more: false
 			};
@@ -328,13 +329,15 @@ export class CutoutWorkspace {
 					(property) => property.tbl === preferenceTable && property.col === field
 				)
 			);
-		const [permissions, viewList, preferences, viewPermissions, status] = await Promise.all([
-			this.database.request('writeability', { table: id }),
-			this.database.request('listViews', { table: id }),
-			hasPreferences ? this.loadPreferences(id) : null,
-			this.database.request('writeability', { table: 'views' }),
-			this.database.request('status').catch(() => null)
-		]);
+		const [permissions, viewList, storedDefault, preferences, viewPermissions, status] =
+			await Promise.all([
+				this.database.request('writeability', { table: id }),
+				this.database.request('listViews', { table: id }),
+				this.database.request('getViewDefault', { table: id }).catch(() => null),
+				hasPreferences ? this.loadPreferences(id) : null,
+				this.database.request('writeability', { table: 'views' }),
+				this.database.request('status').catch(() => null)
+			]);
 		const downloading = permissions.reason?.rule === 'coverage' && Boolean(this.connection());
 		const active = tables.find((entry) => entry.id === id);
 		if (active) active.readOnly ||= !permissions.writable;
@@ -351,8 +354,10 @@ export class CutoutWorkspace {
 		const firstOrderedView = Array.isArray(order)
 			? order.map((viewId) => usable.find((item) => item.id === viewId)).find(Boolean)
 			: undefined;
+		const defaultView = usable.find((item) => item.id === storedDefault?.viewId);
 		const view =
 			usable.find((item) => item.id === viewName || item.name === viewName) ??
+			defaultView ??
 			firstOrderedView ??
 			usable[0];
 		const hasViewIcons = catalog.tables.some((entry) => entry.id === 'view_icons');
@@ -524,7 +529,8 @@ export class CutoutWorkspace {
 			this.loadReferenceTitles(charted ? [] : [...page, ...retained], columns)
 		]);
 		const known = this.revisions.get(id);
-		const canonical = offset ? new Map(known) : new Map<string, Row>();
+		// Pages opened by search, a link or a kept tab stay on screen outside this page of rows.
+		const canonical = new Map(known);
 		const shapeCurrentRow = (row: Row) => {
 			const rowId = String(row.id);
 			const recent = known?.get(rowId);
@@ -560,6 +566,7 @@ export class CutoutWorkspace {
 			options: cellOptions,
 			views,
 			activeView: view?.name ?? views[0].name,
+			defaultView: defaultView?.id,
 			hasViewIcons,
 			...(hasMarkers ? { chartMarkers: { rows: markers, topics: markerTopics } } : {}),
 			preferences,
@@ -971,6 +978,17 @@ export class CutoutWorkspace {
 				expectedUpdatedAt: revision
 			});
 			return saved.id;
+		});
+	}
+
+	setDefaultView(table: string, id: string) {
+		return this.queue(async () => {
+			const { updated_at } = await this.database.request('getViewDefault', { table });
+			await this.database.request('setViewDefault', {
+				table,
+				viewId: id,
+				expectedUpdatedAt: updated_at
+			});
 		});
 	}
 

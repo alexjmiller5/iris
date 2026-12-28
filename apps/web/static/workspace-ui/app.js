@@ -27,6 +27,7 @@ let rows = [];
 let title = 'Iris workspace';
 let current = null;
 let views = [];
+let defaultViewId = null;
 let writable = false;
 let viewCreationError = 'Choose a table.';
 const viewIcons = {
@@ -444,23 +445,15 @@ function toolbar() {
 		'value="' +
 		esc(query) +
 		'"></div>' +
-		(currentView()?.type === 'table'
+		(currentView()?.chart
 			? action(
-					'property-visibility',
-					'Property visibility',
-					icon('eye'),
+					'chart-options',
+					'Chart options',
+					icon('sliders'),
 					'tool',
 					'aria-expanded="false" aria-controls="menu"'
 				)
-			: currentView()?.chart
-				? action(
-						'chart-options',
-						'Chart options',
-						icon('sliders'),
-						'tool',
-						'aria-expanded="false" aria-controls="menu"'
-					)
-				: '') +
+			: '') +
 		action(
 			'settings',
 			'View settings',
@@ -1673,11 +1666,7 @@ function reanchorMenu() {
 	if (next) positionMenu(next);
 }
 function closeMenu() {
-	if (
-		['page-defaults', 'more-views', 'property-visibility', 'chart-options'].includes(
-			menuAnchor?.dataset.action
-		)
-	)
+	if (['page-defaults', 'more-views', 'chart-options'].includes(menuAnchor?.dataset.action))
 		menuAnchor.setAttribute('aria-expanded', 'false');
 	menuAnchor = null;
 	const menu = $('#menu');
@@ -2173,7 +2162,8 @@ function menuFor(kind, button) {
 									'wrap',
 									field
 								)) +
-						(col.id === 'name' ? '' : item('hide-column', 'Hide in view', 'close', field))
+						(col.id === 'name' ? '' : item('hide-column', 'Hide in view', 'close', field)) +
+						visibilityItem(field)
 				)
 			);
 		case 'settings':
@@ -2199,23 +2189,17 @@ function menuFor(kind, button) {
 						)
 					)
 					.join('') +
-				'</div><div class="divider"></div>' +
+				'</div>' +
 				(currentView()?.chart
-					? action(
+					? '<div class="divider"></div>' +
+						action(
 							'chart-options',
 							'Chart options',
 							icon('sliders') + 'Chart options<span class="tick">' + icon('right') + '</span>',
 							'option'
 						)
-					: action(
-							'property-visibility',
-							'Property visibility',
-							icon('eye') + 'Property visibility<span class="tick">' + icon('right') + '</span>',
-							'option'
-						))
+					: '')
 			);
-		case 'property-visibility':
-			return visibilityList();
 		case 'peek-menu':
 			return row === newRecord
 				? item('discard-new', 'Discard new page', 'close')
@@ -2248,6 +2232,11 @@ function menuFor(kind, button) {
 		default:
 			return '';
 	}
+}
+function openColumnMenu(button) {
+	showMenu(button, menuFor('column', button));
+	$('#menu').dataset.column = button.dataset.field;
+	button.setAttribute('aria-expanded', 'true');
 }
 function changeColumnVisibility(field) {
 	if (hiddenColumns.has(field)) hiddenColumns.delete(field);
@@ -2348,7 +2337,8 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'home':
 			if (narrowSidebar.matches && mobileSidebarOpen) setSidebar(false, false);
-			if (views[0]) void changeView(views[0].name);
+			if (views[0])
+				void changeView((views.find(({ id }) => id === defaultViewId) ?? views[0]).name);
 			break;
 		case 'favorite':
 			void toggleFavorite(button);
@@ -2361,6 +2351,9 @@ document.addEventListener('click', (event) => {
 			}
 			break;
 		}
+		case 'default-view':
+			void makeDefaultView(button.dataset.savedView);
+			break;
 		case 'delete-view':
 			void removeView(button.dataset.savedView);
 			break;
@@ -2482,17 +2475,13 @@ document.addEventListener('click', (event) => {
 			openChartOptions($('#menu').contains(button) ? $('#toolbar [data-action=settings]') : button);
 			break;
 		case 'settings':
-		case 'property-visibility': {
-			const trigger = $('#menu').contains(button) ? $('#toolbar [data-action=settings]') : button;
-			showMenu(
-				trigger,
-				menuFor(type, button),
-				type === 'property-visibility' ? '[data-action=toggle-column]' : undefined
-			);
-			trigger.setAttribute('aria-expanded', 'true');
-			if (trigger.dataset.action === 'settings') $('#menu').dataset.settings = 'true';
+			showMenu(button, menuFor(type, button));
+			button.setAttribute('aria-expanded', 'true');
+			$('#menu').dataset.settings = 'true';
 			break;
-		}
+		case 'property-visibility':
+			void openPropertyVisibility(button.dataset);
+			break;
 		case 'global-search':
 			openWorkspaceSearch();
 			break;
@@ -2524,13 +2513,8 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'column': {
 			const menu = $('#menu');
-			if (!menu.hidden && menu.dataset.column === col.id) {
-				closeMenu();
-				break;
-			}
-			showMenu(button, menuFor('column', button));
-			menu.dataset.column = col.id;
-			button.setAttribute('aria-expanded', 'true');
+			if (!menu.hidden && menu.dataset.column === col.id) closeMenu();
+			else openColumnMenu(button);
 			break;
 		}
 		case 'column-filter':
@@ -2570,7 +2554,8 @@ document.addEventListener('click', (event) => {
 		case 'toggle-column': {
 			changeColumnVisibility(col.id);
 			const menu = $('#menu');
-			menu.innerHTML = menuFor('property-visibility', button);
+			menu.innerHTML = visibilityList();
+			followVisibilityAnchor();
 			menu
 				.querySelector('[data-action="toggle-column"][data-field="' + CSS.escape(col.id) + '"]')
 				?.focus();
@@ -2595,6 +2580,13 @@ document.addEventListener('click', (event) => {
 			if (html) showMenu(anchor, html);
 		}
 	}
+});
+$('#database').addEventListener('contextmenu', (event) => {
+	const head = event.target.closest('th[data-col] .head-cell');
+	if (!head) return;
+	event.preventDefault();
+	if (head.dataset.action === 'column') openColumnMenu(head);
+	else showVisibilityList(head);
 });
 $('#database').addEventListener('click', (event) => {
 	const input = event.target;
@@ -2778,7 +2770,7 @@ document.addEventListener('keydown', (event) => {
 			const anchor = menuAnchor;
 			closeMenu();
 			if (
-				['page-defaults', 'more-views', 'property-visibility', 'chart-options'].includes(
+				['page-defaults', 'more-views', 'chart-options', 'view', 'column'].includes(
 					anchor?.dataset.action
 				)
 			)

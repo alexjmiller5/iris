@@ -10,7 +10,8 @@ function fixture(
 	relative = false,
 	writable = true,
 	writtenRevision = revision,
-	viewOrder?: string[]
+	viewOrder?: string[],
+	defaultView: string | null = null
 ) {
 	const groups = relative
 		? [{ match: 'all', filters: [{ column: 'due', op: 'eq', relative: 'today' }] }]
@@ -83,7 +84,9 @@ function fixture(
 					]
 				};
 			case 'getViewDefault':
-				return { viewId: 'saved' };
+				return { viewId: defaultView, updated_at: defaultView && viewRevision };
+			case 'setViewDefault':
+				return {};
 			case 'rows':
 				if ((args as { view: View }).view.table === 'iris_preferences')
 					return [{ key: 'iris.workspace.view-order.widgets', value: JSON.stringify(viewOrder) }];
@@ -126,6 +129,29 @@ describe('replacement workspace database adapter', () => {
 		workspace.invalidateCatalog();
 		await workspace.load('widgets');
 		expect(calls.filter(([method]) => method === 'snapshot')).toHaveLength(2);
+	});
+	it('opens a table on its default view ahead of the tab order', async () => {
+		const { workspace } = fixture(false, true, revision, ['saved', 'alternate'], 'alternate');
+		const loaded = await workspace.load('widgets');
+		expect(loaded).toMatchObject({ activeView: 'Undated', defaultView: 'alternate' });
+		expect((await workspace.load('widgets', 'saved')).activeView).toBe('Ready');
+	});
+	it('falls back to the first tab when the default view is gone', async () => {
+		const { workspace } = fixture(false, true, revision, ['alternate', 'saved'], 'deleted');
+		const loaded = await workspace.load('widgets');
+		expect(loaded.activeView).toBe('Undated');
+		expect(loaded).toHaveProperty('defaultView', undefined);
+	});
+	it.each([
+		['alternate', viewRevision],
+		[null, null]
+	])('replaces a default view of %s at its stored revision', async (stored, expected) => {
+		const { calls, workspace } = fixture(false, true, revision, ['saved'], stored);
+		await workspace.setDefaultView('widgets', 'saved');
+		expect(calls.at(-1)).toEqual([
+			'setViewDefault',
+			{ table: 'widgets', viewId: 'saved', expectedUpdatedAt: expected }
+		]);
 	});
 	it('reads every row of a calendar, so an older month is never silently empty', async () => {
 		const { request } = fixture();
@@ -260,6 +286,28 @@ describe('replacement workspace database adapter', () => {
 		await workspace.write('widgets', { id: 'opaque-id', name: 'Updated again' });
 		expect(calls.filter(([method]) => method === 'write').at(-1)?.[1]).toMatchObject({
 			expectedUpdatedAt: written
+		});
+	});
+
+	it('keeps an open record editable after its table reloads without that row', async () => {
+		const { calls, request } = fixture();
+		const row = { id: 'elsewhere', title: 'Outside the view', updated_at: revision };
+		const workspace = new CutoutWorkspace({
+			request: async (method: string, args: unknown) => {
+				const filters = (args as { view?: View })?.view?.filters;
+				if (method === 'mentionLabels') return [];
+				if (method === 'pinWindowRow') return {};
+				if (method === 'rows' && filters?.some(({ value }) => value === row.id)) return [row];
+				return request(method, args);
+			}
+		} as Pick<WorkspaceDatabase, 'request'>);
+		await workspace.load('widgets');
+		await workspace.loadRecord('widgets', row.id);
+		await workspace.load('widgets');
+		await workspace.write('widgets', { id: row.id, name: 'Updated' });
+		expect(calls.find(([method]) => method === 'write')?.[1]).toMatchObject({
+			patch: { id: row.id },
+			expectedUpdatedAt: revision
 		});
 	});
 

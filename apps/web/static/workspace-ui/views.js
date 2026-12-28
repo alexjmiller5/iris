@@ -1139,20 +1139,39 @@ function installViewCreator() {
 
 function openViewTabMenu(tab) {
 	if (!tab) return false;
-	const view = views.find(({ id }) => id === tab.dataset.viewId);
-	if (!view?.revision) return false;
-	const editIcon = hasViewIcons
-		? item(
-				'view-icon-settings',
-				'Open icon in Soma',
-				'open',
-				'data-icon-record="' + esc(view.iconRecord) + '"'
+	const view = views.find((entry) => viewIdentity(entry) === tab.dataset.viewId);
+	if (!view) return false;
+	const visibility =
+		view.type === 'chart' ? '' : visibilityItem('data-view="' + esc(view.name) + '"');
+	const saved = Boolean(view.revision);
+	const editIcon =
+		saved && hasViewIcons
+			? item(
+					'view-icon-settings',
+					'Open icon in Soma',
+					'open',
+					'data-icon-record="' + esc(view.iconRecord) + '"'
+				)
+			: '';
+	const editable = saved && !viewCreationError;
+	const isDefault = view.id === defaultViewId;
+	const makeDefault = editable
+		? action(
+				'default-view',
+				'',
+				icon('home') +
+					(isDefault
+						? 'Default view<span class="tick">' + icon('check') + '</span>'
+						: 'Make default view'),
+				'option',
+				'data-saved-view="' + esc(view.id) + '"' + (isDefault ? ' disabled' : ''),
+				isDefault ? 'This table opens on this view' : 'Open this table on this view'
 			)
 		: '';
-	const rename = viewCreationError
+	const rename = !editable
 		? ''
 		: item('rename-view', 'Rename view', 'pencil', 'data-saved-view="' + esc(view.id) + '"');
-	const trash = viewCreationError
+	const trash = !editable
 		? ''
 		: item(
 				'delete-view',
@@ -1161,9 +1180,32 @@ function openViewTabMenu(tab) {
 				'data-saved-view="' + esc(view.id) + '"',
 				'danger'
 			);
-	if (!editIcon && !trash) return false;
-	showMenu(tab, rename + editIcon + trash, 'button');
+	const markup = visibility + makeDefault + rename + editIcon + trash;
+	if (!markup) return false;
+	showMenu(tab, markup, 'button');
 	return true;
+}
+
+async function makeDefaultView(id) {
+	const view = views.find((entry) => entry.id === id);
+	if (!view || pendingWrites) return;
+	const table = activeTableId;
+	pendingWrites++;
+	clearWriteError();
+	try {
+		await backend.setDefaultView(table, id);
+		if (activeTableId === table) defaultViewId = id;
+		announce(view.name + ' is now the default view.');
+	} catch (error) {
+		showWriteError(
+			error?.violations?.map((violation) => violation.message).join(' ') ||
+				error?.message ||
+				'Could not change the default view.'
+		);
+	} finally {
+		pendingWrites--;
+		flushDeferredRefresh();
+	}
 }
 
 async function removeView(id) {

@@ -348,6 +348,35 @@ function installPropertyCreator() {
 	});
 }
 
+const visibilityItem = (target) =>
+	action(
+		'property-visibility',
+		'Property visibility',
+		icon('eye') + 'Property visibility<span class="tick">' + icon('right') + '</span>',
+		'option',
+		target
+	);
+function showVisibilityList(anchor) {
+	showMenu(anchor, visibilityList(), '[data-action=toggle-column]');
+}
+/** Visibility belongs to a view, so asking for it on another view's tab opens that view first. */
+async function openPropertyVisibility({ field, view }) {
+	if (field) {
+		const button = columnButton(field);
+		showVisibilityList(button);
+		$('#menu').dataset.column = field;
+		button.setAttribute('aria-expanded', 'true');
+		return;
+	}
+	await changeView(view);
+	if (current === view) showVisibilityList($('#toolbar [aria-selected=true]'));
+}
+/** A redraw replaces the header the list hangs from, or hides it. */
+function followVisibilityAnchor() {
+	if (!menuAnchor.isConnected)
+		menuAnchor =
+			columnButton($('#menu').dataset.column ?? '') ?? $('#toolbar [aria-selected=true]');
+}
 function visibilityList() {
 	return (
 		menuLabel('Property visibility') +
@@ -399,6 +428,7 @@ function installPropertyOrder() {
 		moveGridColumn(id, items[to].querySelector('[data-grip]').dataset.grip, to > from);
 		database();
 		menu.innerHTML = visibilityList();
+		followVisibilityAnchor();
 		menu.querySelectorAll('[data-grip]')[to].focus();
 	}
 	menu.addEventListener('pointerdown', (e) => {

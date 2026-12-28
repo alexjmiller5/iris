@@ -40,7 +40,11 @@ records and queued edits in SQLite and resumes sync when connected.
 The sync icon reflects the current state. Open it for details about queued
 changes, offline edits, or a sync issue, and for connection settings.
 
-Open the eye beside Settings to show or hide table columns. Drag a six-dot
+Right-click a view tab and choose **Make default view** to open the table on that
+view. Without one, a table opens on its first tab.
+
+Right-click a view tab or a column and choose **Property visibility** to show or
+hide that view's properties. Drag a six-dot
 handle to rearrange the list, or focus it and use Up or Down. Escape cancels
 a drag. The table updates on drop and keeps the order of hidden properties.
 

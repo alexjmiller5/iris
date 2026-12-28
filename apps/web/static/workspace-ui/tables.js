@@ -283,6 +283,7 @@ function installTable(payload, refreshing) {
 	activeTableId = payload.table || null;
 	applyTableFavorites();
 	hasViewIcons = Boolean(payload.hasViewIcons);
+	defaultViewId = payload.defaultView ?? null;
 	chartMarkers = payload.chartMarkers ?? null;
 	title = payload.title || 'Iris workspace';
 	writable = Boolean(activeTableId) && !payload.readOnly;
@@ -337,7 +338,10 @@ function installTable(payload, refreshing) {
 	}
 	if (peekId !== null) {
 		if (linkedPage) void refreshLinkedPage();
-		else if (findRecord(peekId)) peek();
+		else if (refreshing && remoteRecord?.id === peekId && findRecord(peekId) === remoteRecord) {
+			peek();
+			void refreshRemoteRecord();
+		} else if (findRecord(peekId)) peek();
 		else closePeek(false);
 	}
 	refresh();
@@ -357,6 +361,18 @@ async function refreshLinkedPage() {
 	if (!fresh) return closePeek(false);
 	if (writingOrEditing()) return;
 	linkedPage = fresh;
+	peek();
+}
+/** An open page outside the loaded rows: the table refresh does not bring its new values. */
+async function refreshRemoteRecord() {
+	const page = remoteRecord;
+	const fresh = await backend.loadRecord(activeTableId, page.id).catch(() => null);
+	if (!fresh || remoteRecord !== page || peekId !== page.id) return;
+	if (writingOrEditing()) {
+		deferredRefresh = true;
+		return;
+	}
+	remoteRecord = fresh;
 	peek();
 }
 const workspaceTableSnapshots = new Map();

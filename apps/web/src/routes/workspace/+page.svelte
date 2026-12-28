@@ -350,6 +350,7 @@
 				saveViewFilters: workspace.saveViewFilters.bind(workspace),
 				saveViewSorts: workspace.saveViewSorts.bind(workspace),
 				saveViewChart: workspace.saveViewChart.bind(workspace),
+				setDefaultView: workspace.setDefaultView.bind(workspace),
 				deleteView: workspace.deleteView.bind(workspace),
 				loadFavorites: workspace.loadFavorites.bind(workspace),
 				saveFavorite: workspace.saveFavorite.bind(workspace),

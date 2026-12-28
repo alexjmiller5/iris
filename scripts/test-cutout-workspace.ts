@@ -7,7 +7,7 @@ if (new URL(origin).hostname !== '127.0.0.1') throw new Error('Use the disposabl
 const source = process.argv[2];
 if (!source) throw new Error('Provide a Soma checkout for the isolated Worker fixture.');
 const hub = await enrollmentHub(source, origin);
-await installCoreSchemas(hub.db, source, ['saved-views']);
+await installCoreSchemas(hub.db, source, ['saved-views', 'view-defaults']);
 logDDL(hub.db, `CREATE TABLE iris_preferences (
 	id TEXT PRIMARY KEY NOT NULL, key TEXT NOT NULL DEFAULT '', scope TEXT, value TEXT,
 	created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -331,8 +331,52 @@ try {
 	await page.getByRole('tab', { name: 'Ready', exact: true }).click();
 	await expect(quantityHeader, 'Quantity stays hidden on returning to Ready').toHaveCount(0);
 	await expect(page.locator('#database')).toHaveAttribute('aria-busy', 'false');
-	await page.locator('#toolbar [data-action=property-visibility] + [data-action=settings]').waitFor();
-	await page.locator('#toolbar [data-action=property-visibility]').click();
+	const visibility = menu.getByRole('button', { name: 'Property visibility', exact: true });
+	await expect(page.locator('#toolbar [data-action=property-visibility]')).toHaveCount(0);
+	await page.getByRole('button', { name: 'View settings', exact: true }).click();
+	await expect(menu.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
+	await expect(visibility).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	// The list belongs to the view that was right-clicked, so that view opens first.
+	const renamedTab = page.getByRole('tab', { name: 'Renamed', exact: true });
+	await renamedTab.click({ button: 'right' });
+	await visibility.click();
+	await expect(renamedTab).toHaveAttribute('aria-selected', 'true');
+	await expect(menu.getByRole('button', { name: 'Hide Quantity', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(renamedTab).toBeFocused();
+	await readyTab.click();
+	await expect(readyTab).toHaveAttribute('aria-selected', 'true');
+	// Hiding the column the list was opened from keeps the list open.
+	await titleHeader.click({ button: 'right' });
+	await visibility.click();
+	await menu.getByRole('button', { name: 'Show Quantity', exact: true }).click();
+	await quantityHeader.click({ button: 'right' });
+	await visibility.click();
+	await menu.getByRole('button', { name: 'Hide Quantity', exact: true }).click();
+	await expect(quantityHeader).toHaveCount(0);
+	await expect(menu.getByRole('button', { name: 'Show Quantity', exact: true })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	const defaultItem = menu.getByRole('button', { name: 'Make default view', exact: true });
+	const storedDefault = () => (hub.db.db.query(
+		"SELECT view_id FROM view_defaults WHERE tbl='widgets' AND deleted_at IS NULL"
+	).get() as { view_id: string } | null)?.view_id;
+	await readyTab.click({ button: 'right' });
+	await defaultItem.click();
+	await expect.poll(storedDefault, { timeout: 20_000 }).toBe('fixture-view');
+	await readyTab.click({ button: 'right' });
+	await expect(menu.getByRole('button', { name: 'Default view', exact: true })).toBeDisabled();
+	await expect(defaultItem).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await renamedTab.click();
+	await expect(renamedTab).toHaveAttribute('aria-selected', 'true');
+	// Renamed is the first tab, so only the saved default can bring Ready back.
+	await page.locator('#sidebar').getByRole('button', { name: 'Widgets', exact: true }).first().click();
+	await expect(readyTab).toHaveAttribute('aria-selected', 'true');
+	console.log('A view made default from its menu opens with its table, ahead of the first tab.');
+	await readyTab.click({ button: 'right' });
+	await visibility.click();
 	await menu.getByRole('button', { name: 'Show Quantity', exact: true }).click();
 	await expect(menu.getByRole('button', { name: 'Hide Quantity', exact: true })).toBeFocused();
 	const grips = menu.locator('[data-grip]');
