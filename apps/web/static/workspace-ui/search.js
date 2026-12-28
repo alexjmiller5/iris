@@ -31,7 +31,7 @@ function collectWorkspaceSearch() {
 		heading: searchField(row.name || 'Untitled'),
 		meta: title,
 		details: columns
-			.filter((col) => col.id !== 'name')
+			.filter((col) => col.id !== 'name' && !col.system)
 			.map((col) =>
 				searchField(Array.isArray(row[col.id]) ? row[col.id].join(', ') : row[col.id], col.label)
 			)

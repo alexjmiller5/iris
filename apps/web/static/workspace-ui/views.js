@@ -37,6 +37,10 @@ function applyViewLayout(view) {
 			(order.get(b.id) ?? order.size + (defaults.get(b.id) ?? 999))
 	);
 	hiddenColumns = new Set(layout?.hidden ?? []);
+	// A built-in column stays off until this view asks for it or its saved layout includes it.
+	for (const { id, system } of columns)
+		if (system && !layout?.order?.includes(id) && !view?.shownSystem?.includes(id))
+			hiddenColumns.add(id);
 	wrappedColumns = new Set(layout?.wrapped ?? []);
 }
 function selectMarkup(values, selected, empty = 'None') {

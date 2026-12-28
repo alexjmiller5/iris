@@ -311,6 +311,155 @@ describe('replacement workspace database adapter', () => {
 		});
 	});
 
+	describe('built-in columns', () => {
+		const builtIn = ['created_at', 'updated_at', 'id'];
+		const withViews = (views: unknown[]) => {
+			const { calls, request } = fixture();
+			return {
+				calls,
+				workspace: new CutoutWorkspace({
+					request: async (method: string, args: unknown) => {
+						if (method === 'listViews') return { views };
+						if (method === 'saveView') calls.push([method, args]);
+						if (method === 'saveView') return { id: 'new', updated_at: viewRevision };
+						return request(method, args);
+					}
+				} as Pick<WorkspaceDatabase, 'request'>)
+			};
+		};
+
+		it('ends a table with read-only Created, Last edited and ID, but not a SQL view', async () => {
+			const { workspace } = fixture();
+			const loaded = await workspace.load('widgets');
+			expect(loaded.columns.slice(-3)).toMatchObject([
+				{ id: 'created_at', source: 'created_at', label: 'Created', type: 'datetime' },
+				{ id: 'updated_at', source: 'updated_at', label: 'Last edited', type: 'datetime' },
+				{ id: 'id', source: 'id', label: 'ID', type: 'id' }
+			]);
+			for (const column of loaded.columns.slice(-3)) {
+				expect(column).toMatchObject({ system: true, readOnly: true });
+				expect(column).not.toHaveProperty('initial');
+			}
+			expect(loaded.rows[0]).toMatchObject({ id: 'opaque-id', updated_at: revision });
+			await expect(
+				workspace.write('widgets', { id: 'opaque-id', created_at: revision })
+			).rejects.toThrow('read-only');
+			const report = await workspace.load('report');
+			expect(report.columns.map(({ id }) => id)).toEqual(['name']);
+		});
+
+		it('shows them on a linked page', async () => {
+			const { workspace } = fixture();
+			const linked = await workspace.loadReference('widgets', 'opaque-id');
+			expect(linked.columns.slice(-3).map(({ id }) => id)).toEqual(builtIn);
+		});
+
+		it('names the ones a saved view lists as columns, and labels its sorts', async () => {
+			const { workspace } = withViews([
+				{
+					id: 'v',
+					name: 'V',
+					updated_at: viewRevision,
+					view: { table: 'widgets', columns: ['title', 'created_at'] },
+					definition: {
+						version: 2,
+						columns: ['title', 'created_at'],
+						sort: [{ column: 'updated_at', direction: 'desc' }]
+					}
+				}
+			]);
+			const [view] = (await workspace.load('widgets')).views;
+			expect(view.shownSystem).toEqual(['created_at']);
+			expect(view.savedSorts).toMatchObject([{ label: 'Last edited', field: 'updated_at' }]);
+		});
+
+		it('creates a calendar on Created', async () => {
+			const { calls, workspace } = withViews([]);
+			await workspace.load('widgets');
+			await workspace.createView('widgets', { name: 'C', kind: 'calendar', field: 'created_at' });
+			expect(calls.at(-1)?.[1]).toMatchObject({
+				definition: { presentation: { kind: 'calendar', dateColumn: 'created_at' } }
+			});
+		});
+
+		it('reads a day in a timed filter as the whole local day, without changing the view', async () => {
+			const day = (op: string) => ({ column: 'created_at', op, value: '2026-03-08' });
+			// New York loses an hour that day.
+			const [start, end] = ['2026-03-08T05:00:00.000Z', '2026-03-09T04:00:00.000Z'];
+			const filters = ['eq', 'ne', 'gt', 'gte', 'lt', 'lte'].map(day);
+			const { calls, workspace } = withViews([
+				{
+					id: 'v',
+					name: 'V',
+					updated_at: viewRevision,
+					view: {
+						table: 'widgets',
+						filters: [...filters, { column: 'due', op: 'eq', value: '2026-03-08' }],
+						groups: [
+							{ match: 'any', filters: [day('lte')] },
+							{ match: 'any', filters: [day('eq')] },
+							{
+								match: 'all',
+								filters: [],
+								groups: [
+									{ match: 'all', filters: [], groups: [{ match: 'any', filters: [day('eq')] }] }
+								]
+							}
+						]
+					},
+					definition: { version: 2, timeZone: 'America/New_York', filters }
+				}
+			]);
+			const loaded = await workspace.load('widgets');
+			expect(loaded.views[0].savedFilters?.[0]).toMatchObject(day('eq'));
+			const { view } = calls.find(([method]) => method === 'rows')![1] as { view: View };
+			const { sql, params } = compileView(view, [{ tbl: 'widgets', col: 'due', type: 'date' }]);
+			expect(sql).toBeTruthy();
+			expect(params.slice(0, -2).filter((value) => value !== '')).toEqual(
+				expect.arrayContaining([start, end, '2026-03-08'])
+			);
+			expect(view.filters).toEqual([
+				{ column: 'created_at', op: 'gte', value: start },
+				{ column: 'created_at', op: 'lt', value: end },
+				{ column: 'created_at', op: 'gte', value: end },
+				{ column: 'created_at', op: 'gte', value: start },
+				{ column: 'created_at', op: 'lt', value: start },
+				{ column: 'created_at', op: 'lt', value: end },
+				{ column: 'due', op: 'eq', value: '2026-03-08' }
+			]);
+			expect(view.groups).toEqual([
+				{ match: 'any', filters: [{ column: 'created_at', op: 'lt', value: end }] },
+				{
+					match: 'any',
+					filters: [],
+					groups: [
+						{
+							match: 'all',
+							filters: [
+								{ column: 'created_at', op: 'gte', value: start },
+								{ column: 'created_at', op: 'lt', value: end }
+							]
+						}
+					]
+				},
+				// Too deep to nest again: the core would refuse the whole view.
+				{
+					match: 'all',
+					filters: [],
+					groups: [{ match: 'all', filters: [], groups: [{ match: 'any', filters: [day('eq')] }] }]
+				},
+				{
+					match: 'any',
+					filters: [
+						{ column: 'created_at', op: 'lt', value: start },
+						{ column: 'created_at', op: 'gte', value: end },
+						{ column: 'created_at', op: 'empty' }
+					]
+				}
+			]);
+		});
+	});
+
 	it('sends an optimistic canonical patch and refuses writes to derived properties', async () => {
 		const { calls, workspace } = fixture();
 		await workspace.load();

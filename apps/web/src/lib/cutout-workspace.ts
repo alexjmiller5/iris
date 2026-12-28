@@ -18,7 +18,7 @@ import {
 	type Row
 } from 'iris-core/client';
 import type { WorkspaceSnapshot } from './database-contract';
-import { calendarContext } from './calendar-context';
+import { calendarContext, localTimeInstant } from './calendar-context';
 import type { ChartSettings } from './chart-view';
 import type { WorkspaceDatabase } from './database';
 import {
@@ -47,6 +47,8 @@ type Column = {
 	maxItems?: number;
 	/** The id order of this reference list is data the user can rearrange. */
 	ordered?: boolean;
+	/** Kept by Soma on every stored row; a view hides it until someone shows it. */
+	system?: boolean;
 	readOnly: boolean;
 };
 type Entry = { column: Column; property: Property | null };
@@ -80,6 +82,8 @@ type CutoutView = {
 	groupBy?: string;
 	dateField?: string;
 	endDateField?: string;
+	/** Built-in columns the saved definition asks for. */
+	shownSystem?: string[];
 	/** A chart view's settings, naming grid column ids. */
 	chart?: ChartSettings;
 	icon?: string;
@@ -109,11 +113,28 @@ const creatableTypes = new Set([
 	'document',
 	'attachment'
 ]);
-const systemSortLabels: Record<string, string> = {
-	created_at: 'Created at',
-	updated_at: 'Updated at',
-	id: 'ID'
-};
+const systemEntries: Entry[] = [
+	['created_at', 'Created', 'datetime', 'When this row was added.'],
+	[
+		'updated_at',
+		'Last edited',
+		'datetime',
+		'When any value in this row last changed, bulk updates included.'
+	],
+	['id', 'ID', 'id', 'The permanent ID of this row.']
+].map(([id, label, type, description]) => ({
+	property: { col: id, type: type === 'id' ? 'text' : type },
+	column: {
+		id,
+		source: id,
+		label,
+		type,
+		width: id === 'id' ? 145 : 170,
+		description,
+		system: true,
+		readOnly: true
+	}
+}));
 const systemColumns = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'hub_at']);
 function actionColumns(definition: SavedViewDefinition, columnCount: number): ActionColumn[] {
 	const actions = definition.actions ?? [];
@@ -149,7 +170,62 @@ function titleOf(table: Row) {
 		.replace(/^./, (initial) => initial.toUpperCase());
 }
 
-function entries(properties: Property[], display: string | undefined, writable: boolean): Entry[] {
+/** A day chosen for a timed column means that whole local day, not its text. */
+function wholeDays(
+	query: { filters?: Filter[]; groups?: FilterGroup[] },
+	properties: (Property | null)[],
+	policy: CalendarPolicy | null
+) {
+	const timed = new Set(properties.flatMap((p) => (p?.type === 'datetime' ? [p.col] : [])));
+	const expand = (filter: Filter): Filter | FilterGroup => {
+		const { column, op, value } = filter;
+		if (!timed.has(column) || typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+			return filter;
+		const minutes = policy?.dayStartMinutes ?? 0;
+		const clock = [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0'));
+		const instant = localTimeInstant(value + 'T' + clock.join(':'), policy?.timeZone);
+		if (instant === null) return filter;
+		const { start, end } = calendarContext(policy?.timeZone, new Date(instant), minutes);
+		const from = { column, op: 'gte' as const, value: start };
+		const until = { column, op: 'lt' as const, value: end };
+		const before = { ...until, value: start };
+		const after = { ...from, value: end };
+		if (op === 'eq') return { match: 'all', filters: [from, until] };
+		if (op === 'ne') return { match: 'any', filters: [before, after, { column, op: 'empty' }] };
+		return (
+			{ gt: after, gte: from, lt: before, lte: until }[op as 'gt' | 'gte' | 'lt' | 'lte'] ?? filter
+		);
+	};
+	const split = (
+		match: FilterGroup['match'],
+		filters: Filter[] = [],
+		groups: FilterGroup[] = [],
+		depth = 0
+	) => {
+		const flat: Filter[] = [];
+		const nested = groups.map((group): FilterGroup => {
+			const { filters, groups } = split(group.match, group.filters, group.groups, depth + 1);
+			return { match: group.match, filters, ...(groups.length ? { groups } : {}) };
+		});
+		for (const filter of filters) {
+			const item = expand(filter);
+			if ('column' in item) flat.push(item);
+			else if (item.match === match) flat.push(...item.filters);
+			// The core compiles three levels of groups; a deeper day keeps its text comparison.
+			else if (depth === 3) flat.push(filter);
+			else nested.push(item);
+		}
+		return { filters: flat, groups: nested };
+	};
+	return split('all', query.filters, query.groups);
+}
+
+function entries(
+	properties: Property[],
+	display: string | undefined,
+	writable: boolean,
+	stored: boolean
+): Entry[] {
 	const displayProperty = properties.find((property) => property.col === display) ?? null;
 	const title: Entry = {
 		column: {
@@ -194,7 +270,9 @@ function entries(properties: Property[], display: string | undefined, writable: 
 						readOnly: !writable || Boolean(property.immutable || property.derived_by)
 					}
 				};
-			})
+			}),
+		// A SQL view has no times of its own.
+		...(stored ? systemEntries.filter(({ column }) => column.id !== display) : [])
 	];
 }
 
@@ -343,7 +421,7 @@ export class CutoutWorkspace {
 		if (active) active.readOnly ||= !permissions.writable;
 		const display = typeof table.display === 'string' ? table.display : undefined;
 		const properties = catalog.properties.filter((property) => property.tbl === id);
-		const columns = entries(properties, display, permissions.writable);
+		const columns = entries(properties, display, permissions.writable, !table.sqlView);
 		const deprecated = new Set(
 			properties.filter((property) => property.deprecated).map(({ col }) => col)
 		);
@@ -403,8 +481,7 @@ export class CutoutWorkspace {
 				savedFilters: definition?.filters?.map(labelFilter),
 				savedSorts: definition?.sort?.map((sort) => ({
 					...sort,
-					label:
-						filterColumns.get(sort.column)?.label ?? systemSortLabels[sort.column] ?? sort.column,
+					label: filterColumns.get(sort.column)?.label ?? sort.column,
 					field: filterColumns.get(sort.column)?.id
 				})),
 				savedFilterGroups: definition?.groups?.map(labelGroup),
@@ -414,6 +491,7 @@ export class CutoutWorkspace {
 				iconRecord: icons.get(item.id)?.id,
 				type: presentation?.kind ?? 'table',
 				groupBy: keyFor(presentation?.groupColumn),
+				shownSystem: definition?.columns?.filter((column) => systemColumns.has(column)),
 				dateField: keyFor(presentation?.dateColumn),
 				endDateField: keyFor(presentation?.endDateColumn),
 				...(presentation?.kind === 'chart' && keyFor(presentation.xColumn)
@@ -444,10 +522,18 @@ export class CutoutWorkspace {
 			};
 		});
 		if (!views.length) views.push({ name: 'All pages', type: 'table' });
-		const { columns: _projection, ...query } = view?.view ?? { table: id };
+		const { columns: _projection, ...saved } = view?.view ?? { table: id };
 		const policy = view?.definition
-			? calendarPolicy({ ...view.definition, filters: query.filters, groups: query.groups })
+			? calendarPolicy({ ...view.definition, filters: saved.filters, groups: saved.groups })
 			: null;
+		const query = {
+			...saved,
+			...wholeDays(
+				saved,
+				columns.map(({ property }) => property),
+				policy
+			)
+		};
 		const calendar = policy
 			? calendarContext(policy.timeZone, undefined, policy.dayStartMinutes)
 			: query.calendar;
@@ -636,7 +722,8 @@ export class CutoutWorkspace {
 		const columns = entries(
 			catalog.properties.filter((property) => property.tbl === table),
 			typeof target.display === 'string' ? target.display : undefined,
-			writable
+			writable,
+			!target.sqlView
 		);
 		this.columnsByTable.set(table, columns);
 		if (!this.revisions.has(table)) this.revisions.set(table, new Map());
@@ -852,7 +939,7 @@ export class CutoutWorkspace {
 		return compileView(
 			{
 				table,
-				...filters,
+				...wholeDays(filters, properties, policy ?? null),
 				calendar: calendarContext(policy?.timeZone, undefined, policy?.dayStartMinutes)
 			},
 			properties

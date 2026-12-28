@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test';
 import { enrollmentHub } from './enrollment-hub';
 import { installCoreSchemas, logDDL } from './workspace-regression-hub';
 
-const origin = process.env.IRIS_TEST_ORIGIN ?? 'http://127.0.0.1:19614';
+const origin = process.env.IRIS_TEST_ORIGIN ?? 'https://127.0.0.1:19623';
 if (new URL(origin).hostname !== '127.0.0.1') throw new Error('Use the disposable local workspace.');
 const source = process.argv[2];
 if (!source) throw new Error('Provide a Soma checkout for the isolated Worker fixture.');
@@ -87,7 +87,8 @@ const setOffline = (offline: boolean) => tab.send('Network.emulateNetworkConditi
 try {
 	await tab.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
 	const errors: string[] = [];
-	page.on('pageerror', (error) => errors.push(error.message));
+	// The self-signed fixture origin cannot register the service worker.
+	page.on('pageerror', (error) => /ServiceWorker/.test(error.message) || errors.push(error.message));
 	// Exercise the page-only connection fallback as well as the signed-in build's test.
 	await page.route(origin + '/api/soma-session', (route) => route.fulfill({ status: 503 }));
 	await page.goto(origin);
@@ -382,18 +383,20 @@ try {
 	const grips = menu.locator('[data-grip]');
 	const ids = () => page.locator('#database th[data-col]').evaluateAll(cells => cells.map(cell => cell.getAttribute('data-col')));
 	const beforeDrag = await ids();
-	await expect.poll(() => grips.evaluateAll(items => items.map(item => item.getAttribute('data-grip')))).toEqual(beforeDrag);
+	// Hidden here, yet listed so they can be shown.
+	const builtIn = ['created_at', 'updated_at', 'id'];
+	await expect.poll(() => grips.evaluateAll(items => items.map(item => item.getAttribute('data-grip')))).toEqual([...beforeDrag, ...builtIn]);
 	await grips.nth(1).dragTo(grips.first());
 	await expect.poll(ids).toEqual([beforeDrag[1], beforeDrag[0], ...beforeDrag.slice(2)]);
 	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').order, { timeout: 20_000 })
-		.toEqual([beforeDrag[1], beforeDrag[0], ...beforeDrag.slice(2)]);
+		.toEqual([beforeDrag[1], beforeDrag[0], ...beforeDrag.slice(2), ...builtIn]);
 	await grips.first().press('ArrowDown');
 	await expect.poll(ids).toEqual(beforeDrag);
 	console.log('Property visibility restored Quantity in the Ready view with keyboard focus retained.');
 	await expect(quantityHeader).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
-	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').hidden, { timeout: 20_000 }).toEqual([]);
+	await expect.poll(() => JSON.parse(savedViewLayout()?.value ?? '{}').hidden, { timeout: 20_000 }).toEqual(builtIn);
 	await expect(page.locator('#database')).toHaveAttribute('aria-busy', 'false');
 	const secondRow = page.locator('[data-record="second-record"]');
 	// A sync refresh can replace the focused grid action before its write starts.

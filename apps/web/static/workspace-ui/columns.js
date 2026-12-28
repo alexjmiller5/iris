@@ -24,9 +24,11 @@ function tableMark(table) {
 function columnMark(col) {
 	if (!writable || !col.readOnly) return '';
 	return readOnlyMark(
-		col.derived
-			? 'This value is calculated from other data. Edit the source values to change it.'
-			: 'This property cannot be edited directly.'
+		col.system
+			? 'Soma keeps this value itself.'
+			: col.derived
+				? 'This value is calculated from other data. Edit the source values to change it.'
+				: 'This property cannot be edited directly.'
 	);
 }
 function columnInfoMarkup(col) {
@@ -67,7 +69,7 @@ function showPropertyHint(button, label, description) {
 }
 const columnDescription = (col) => col.description ?? '';
 const describable = (col) =>
-	writable && Boolean(col.source) && Boolean(backend.saveColumnDescription);
+	writable && !col.system && Boolean(col.source) && Boolean(backend.saveColumnDescription);
 // Notion-style: the info button reveals the description, editable where the table is.
 function toggleColumnDescription(button, col) {
 	const open = $('#column-description');
