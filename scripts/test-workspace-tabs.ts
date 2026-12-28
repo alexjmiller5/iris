@@ -47,13 +47,17 @@ try {
 	await page
 		.getByRole('button', { name: 'Expand sidebar', exact: true })
 		.click({ timeout: 45_000 });
+	await expect(sync).toHaveAccessibleName('Up to date', { timeout: 45_000 });
 	await widgets.click();
 	const newPage = page.locator('#database table').getByRole('button', { name: 'New page' });
 	const footerCell = page.getByRole('cell', { name: 'New page', exact: true });
-	await footerCell.scrollIntoViewIfNeeded();
-	const footer = (await footerCell.boundingBox())!;
-	await page.mouse.move(footer.x + 20, footer.y + footer.height - 2);
-	await expect.poll(() => newPage.evaluate((button) => button.matches(':hover'))).toBe(true);
+	// A background refresh can redraw the footer between these steps.
+	await expect(async () => {
+		await footerCell.scrollIntoViewIfNeeded({ timeout: 1000 });
+		const footer = (await footerCell.boundingBox())!;
+		await page.mouse.move(footer.x + 20, footer.y + footer.height - 2);
+		expect(await newPage.evaluate((button) => button.matches(':hover'), null, { timeout: 1000 })).toBe(true);
+	}).toPass({ timeout: 15_000 });
 
 	const tabs = page.getByRole('tablist', { name: 'Workspace tabs' });
 	const heading = page.locator('#heading h1');

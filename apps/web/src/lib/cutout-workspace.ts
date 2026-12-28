@@ -11,6 +11,7 @@ import {
 	type RejectionsPage,
 	type RunRowActionArgs,
 	type SavedViewDefinition,
+	type SavedViewRecord,
 	type SidebarPin,
 	type Sort,
 	type View,
@@ -90,10 +91,40 @@ type CutoutView = {
 	iconRecord?: string;
 };
 type Patch = Row & { id: string };
+/** What a table's heading, tabs and columns need besides the catalog. */
+type TableFacts = {
+	views: SavedViewRecord[];
+	writable: boolean;
+	defaultViewId?: string | null;
+	preferences?: Record<string, unknown> | null;
+	icons: Map<string, ViewIcon>;
+};
+type ViewIcon = { name: string; id: string };
 const preferenceTable = 'iris_preferences';
 const preferenceFields = ['key', 'scope', 'value'];
 function preferenceScope(table?: string) {
 	return table ? 'table:' + table : 'workspace';
+}
+function preferenceValues(rows: Row[]): Record<string, unknown> {
+	return Object.fromEntries(
+		rows.flatMap(({ key, value }) => {
+			if (typeof key !== 'string' || typeof value !== 'string') return [];
+			try {
+				return [[key, JSON.parse(value)]];
+			} catch {
+				return [];
+			}
+		})
+	);
+}
+function viewIcons(rows: Row[]) {
+	return new Map(
+		rows.flatMap(({ id, view_id, icon }) =>
+			typeof id === 'string' && typeof view_id === 'string' && typeof icon === 'string'
+				? [[view_id, { name: icon.trim().replace(/^tabler:/, ''), id }] as const]
+				: []
+		)
+	);
 }
 type NewProperty = { name: string; description: string; type: string; options?: string };
 const creatableTypes = new Set([
@@ -295,7 +326,9 @@ export class CutoutWorkspace {
 
 	private loadCatalog() {
 		if (!this.catalog) {
-			const pending = this.database.request('snapshot').then(({ catalog }) => catalog);
+			const pending = this.database
+				.request('snapshot')
+				.then(({ catalog }) => (this.knownCatalog = catalog));
 			this.catalog = pending;
 			// A late failure must not discard a newer catalog after a sync.
 			void pending.catch(() => {
@@ -305,6 +338,12 @@ export class CutoutWorkspace {
 		return this.catalog;
 	}
 
+	// The last known shape of every table, so opening one can paint before it loads.
+	private knownCatalog?: WorkspaceSnapshot['catalog'];
+	private outlinedCatalog?: WorkspaceSnapshot['catalog'];
+	private readonly facts = new Map<string, TableFacts>();
+	private viewCreationError = '';
+	private loads = 0;
 	private lastTable = '';
 	private writes: Promise<void> = Promise.resolve();
 	// Recent-row windows: one hub merge per table query, then explicit "more from hub" pages.
@@ -352,14 +391,7 @@ export class CutoutWorkspace {
 		private readonly connection: () => HubConnection | null = () => null
 	) {}
 
-	async load(
-		tableId?: string,
-		viewName?: string,
-		offset = 0,
-		minimumRows = 0,
-		retainedIds: string[] = []
-	) {
-		const catalog = await this.loadCatalog();
+	private listTables(catalog: WorkspaceSnapshot['catalog']) {
 		const availableTables = catalog.tables.filter(
 			(entry) => entry.id !== preferenceTable && !entry.deprecated
 		);
@@ -369,6 +401,192 @@ export class CutoutWorkspace {
 			readOnly: Boolean(table.readOnly),
 			sqlView: Boolean(table.sqlView)
 		}));
+		return { availableTables, tables };
+	}
+
+	private shapeTable(
+		catalog: WorkspaceSnapshot['catalog'],
+		table: WorkspaceSnapshot['catalog']['tables'][number],
+		facts: TableFacts,
+		viewName?: string
+	) {
+		const id = String(table.id);
+		const display = typeof table.display === 'string' ? table.display : undefined;
+		const properties = catalog.properties.filter((property) => property.tbl === id);
+		const columns = entries(properties, display, facts.writable, !table.sqlView);
+		const deprecated = new Set(
+			properties.filter((property) => property.deprecated).map(({ col }) => col)
+		);
+		const usable = facts.views.filter((view) => view.view && view.definition && !view.unavailable);
+		const order = facts.preferences?.['iris.workspace.view-order.' + id];
+		const firstOrderedView = Array.isArray(order)
+			? order.map((viewId) => usable.find((item) => item.id === viewId)).find(Boolean)
+			: undefined;
+		const defaultView = usable.find((item) => item.id === facts.defaultViewId);
+		const view =
+			usable.find((item) => item.id === viewName || item.name === viewName) ??
+			defaultView ??
+			firstOrderedView ??
+			usable[0];
+		const filterColumns = new Map(columns.map(({ property, column }) => [property?.col, column]));
+		const labelFilter = (filter: Filter): LabeledFilter => ({
+			...filter,
+			label: filterColumns.get(filter.column)?.label ?? filter.column,
+			field: filterColumns.get(filter.column)?.id,
+			...(deprecated.has(filter.column) ? { deprecated: true } : {})
+		});
+		const labelGroup = ({ match, filters, groups }: FilterGroup): LabeledGroup => ({
+			match,
+			filters: filters.map(labelFilter),
+			...(groups ? { groups: groups.map(labelGroup) } : {})
+		});
+		const views: CutoutView[] = usable.map((item) => {
+			const presentation = item.definition?.presentation;
+			const revision = item.updated_at;
+			const definition = item.definition;
+			const actionable =
+				facts.writable &&
+				definition &&
+				typeof revision === 'string' &&
+				validEditTimestamp(revision);
+			const keyFor = (column?: string) =>
+				columns.find((entry) => entry.property?.col === column)?.column.id;
+			return {
+				id: item.id,
+				revision: revision ?? undefined,
+				filterCalendar: definition
+					? (calendarPolicy({
+							...definition,
+							filters: item.view?.filters,
+							groups: item.view?.groups
+						}) ?? undefined)
+					: undefined,
+				savedFilters: definition?.filters?.map(labelFilter),
+				savedSorts: definition?.sort?.map((sort) => ({
+					...sort,
+					label: filterColumns.get(sort.column)?.label ?? sort.column,
+					field: filterColumns.get(sort.column)?.id
+				})),
+				savedFilterGroups: definition?.groups?.map(labelGroup),
+				actionColumns: actionable ? actionColumns(definition, columns.length) : [],
+				name: item.name,
+				icon: facts.icons.get(item.id)?.name,
+				iconRecord: facts.icons.get(item.id)?.id,
+				type: presentation?.kind ?? 'table',
+				groupBy: keyFor(presentation?.groupColumn),
+				shownSystem: definition?.columns?.filter((column) => systemColumns.has(column)),
+				dateField: keyFor(presentation?.dateColumn),
+				endDateField: keyFor(presentation?.endDateColumn),
+				...(presentation?.kind === 'chart' && keyFor(presentation.xColumn)
+					? {
+							chart: {
+								x: keyFor(presentation.xColumn)!,
+								bucket: presentation.bucket,
+								measure: presentation.measure ?? 'count',
+								value: keyFor(presentation.valueColumn),
+								series: keyFor(presentation.seriesColumn),
+								kind: presentation.chartKind ?? 'bar',
+								range: presentation.range,
+								start: presentation.rangeStart,
+								end: presentation.rangeEnd,
+								percent: presentation.percent,
+								running: presentation.runningTotal,
+								trailing: presentation.trailingAverage,
+								hideAmounts: presentation.hideAmounts,
+								hidden: presentation.hiddenSeries,
+								ends: keyFor(presentation.endColumn),
+								fromFirst: presentation.runningFromFirst,
+								topics: presentation.markerTopics,
+								timeZone: definition?.timeZone,
+								dayStart: definition?.dayStartMinutes
+							}
+						}
+					: {})
+			};
+		});
+		if (!views.length) views.push({ name: 'All pages', type: 'table' });
+		return { properties, columns, views, view, defaultView };
+	}
+
+	/** Everything already known about a table, without waiting for the database: all but its rows. */
+	outline(tableId?: string, viewName?: string) {
+		const catalog = this.knownCatalog;
+		if (!catalog || !tableId) return null;
+		const { availableTables, tables } = this.listTables(catalog);
+		const table = availableTables.find((entry) => entry.id === tableId);
+		if (!table) return null;
+		const facts = this.facts.get(tableId) ?? {
+			views: [],
+			writable: !table.readOnly,
+			icons: new Map<string, ViewIcon>()
+		};
+		const { columns, views, view, defaultView } = this.shapeTable(catalog, table, facts, viewName);
+		if (!this.columnsByTable.has(tableId)) this.columnsByTable.set(tableId, columns);
+		if (!this.revisions.has(tableId)) this.revisions.set(tableId, new Map());
+		const active = tables.find((entry) => entry.id === tableId);
+		if (active) active.readOnly ||= !facts.writable;
+		return {
+			outline: true,
+			tables,
+			table: tableId,
+			title: titleOf(table),
+			columns: columns.map(({ column }) => column),
+			rows: [],
+			options: {},
+			views,
+			activeView: view?.name ?? views[0].name,
+			defaultView: defaultView?.id,
+			hasViewIcons: catalog.tables.some((entry) => entry.id === 'view_icons'),
+			preferences: facts.preferences,
+			readOnly: !facts.writable,
+			viewCreationError: this.viewCreationError,
+			more: false,
+			downloading: true
+		};
+	}
+
+	/** Read the views and saved layouts of tables not opened yet, so their outlines are complete. */
+	private async loadOutlines(catalog: WorkspaceSnapshot['catalog']) {
+		this.outlinedCatalog = catalog;
+		const optional = (view: View) =>
+			catalog.tables.some((entry) => entry.id === view.table)
+				? this.readPage(view, 0, 1000).catch((): Row[] => [])
+				: [];
+		try {
+			const [{ views }, defaults, icons, preferences] = await Promise.all([
+				this.database.request('listViews', {}),
+				optional({ table: 'view_defaults' }),
+				optional({ table: 'view_icons' }),
+				optional({ table: preferenceTable })
+			]);
+			const iconsByView = viewIcons(icons);
+			for (const table of catalog.tables) {
+				const id = String(table.id);
+				this.facts.set(id, {
+					views: views.filter((view) => view.tbl === id),
+					writable: this.facts.get(id)?.writable ?? !table.readOnly,
+					defaultViewId: defaults.find((row) => row.tbl === id)?.view_id as string | undefined,
+					preferences: preferenceValues(
+						preferences.filter((row) => row.scope === preferenceScope(id))
+					),
+					icons: iconsByView
+				});
+			}
+		} catch {
+			// An outline without its views still names the table and its columns.
+		}
+	}
+
+	async load(
+		tableId?: string,
+		viewName?: string,
+		offset = 0,
+		minimumRows = 0,
+		retainedIds: string[] = []
+	) {
+		const catalog = await this.loadCatalog();
+		const load = ++this.loads;
+		const { availableTables, tables } = this.listTables(catalog);
 		const wanted = tableId || this.lastTable;
 		// Without a table to return to, start on the first pinned one.
 		const pins = wanted
@@ -417,111 +635,28 @@ export class CutoutWorkspace {
 				this.database.request('status').catch(() => null)
 			]);
 		const downloading = permissions.reason?.rule === 'coverage' && Boolean(this.connection());
+		const hasViewIcons = catalog.tables.some((entry) => entry.id === 'view_icons');
+		const viewIds = viewList.views.map((view) => view.id);
+		const icons =
+			hasViewIcons && viewIds.length
+				? await this.loadViewIcons(viewIds).catch(() => new Map<string, ViewIcon>())
+				: new Map<string, ViewIcon>();
+		const facts: TableFacts = {
+			views: viewList.views,
+			writable: permissions.writable,
+			defaultViewId: storedDefault?.viewId,
+			preferences,
+			icons
+		};
+		this.facts.set(id, facts);
+		const { properties, columns, views, view, defaultView } = this.shapeTable(
+			catalog,
+			table,
+			facts,
+			viewName
+		);
 		const active = tables.find((entry) => entry.id === id);
 		if (active) active.readOnly ||= !permissions.writable;
-		const display = typeof table.display === 'string' ? table.display : undefined;
-		const properties = catalog.properties.filter((property) => property.tbl === id);
-		const columns = entries(properties, display, permissions.writable, !table.sqlView);
-		const deprecated = new Set(
-			properties.filter((property) => property.deprecated).map(({ col }) => col)
-		);
-		const usable = viewList.views.filter(
-			(view) => view.view && view.definition && !view.unavailable
-		);
-		const order = preferences?.['iris.workspace.view-order.' + id];
-		const firstOrderedView = Array.isArray(order)
-			? order.map((viewId) => usable.find((item) => item.id === viewId)).find(Boolean)
-			: undefined;
-		const defaultView = usable.find((item) => item.id === storedDefault?.viewId);
-		const view =
-			usable.find((item) => item.id === viewName || item.name === viewName) ??
-			defaultView ??
-			firstOrderedView ??
-			usable[0];
-		const hasViewIcons = catalog.tables.some((entry) => entry.id === 'view_icons');
-		const icons =
-			hasViewIcons && usable.length
-				? await this.loadViewIcons(usable.map(({ id }) => id)).catch(
-						() => new Map<string, { name: string; id: string }>()
-					)
-				: new Map<string, { name: string; id: string }>();
-		const filterColumns = new Map(columns.map(({ property, column }) => [property?.col, column]));
-		const labelFilter = (filter: Filter): LabeledFilter => ({
-			...filter,
-			label: filterColumns.get(filter.column)?.label ?? filter.column,
-			field: filterColumns.get(filter.column)?.id,
-			...(deprecated.has(filter.column) ? { deprecated: true } : {})
-		});
-		const labelGroup = ({ match, filters, groups }: FilterGroup): LabeledGroup => ({
-			match,
-			filters: filters.map(labelFilter),
-			...(groups ? { groups: groups.map(labelGroup) } : {})
-		});
-		const views: CutoutView[] = usable.map((item) => {
-			const presentation = item.definition?.presentation;
-			const revision = item.updated_at;
-			const definition = item.definition;
-			const actionable =
-				permissions.writable &&
-				definition &&
-				typeof revision === 'string' &&
-				validEditTimestamp(revision);
-			const keyFor = (column?: string) =>
-				columns.find((entry) => entry.property?.col === column)?.column.id;
-			return {
-				id: item.id,
-				revision: revision ?? undefined,
-				filterCalendar: definition
-					? (calendarPolicy({
-							...definition,
-							filters: item.view?.filters,
-							groups: item.view?.groups
-						}) ?? undefined)
-					: undefined,
-				savedFilters: definition?.filters?.map(labelFilter),
-				savedSorts: definition?.sort?.map((sort) => ({
-					...sort,
-					label: filterColumns.get(sort.column)?.label ?? sort.column,
-					field: filterColumns.get(sort.column)?.id
-				})),
-				savedFilterGroups: definition?.groups?.map(labelGroup),
-				actionColumns: actionable ? actionColumns(definition, columns.length) : [],
-				name: item.name,
-				icon: icons.get(item.id)?.name,
-				iconRecord: icons.get(item.id)?.id,
-				type: presentation?.kind ?? 'table',
-				groupBy: keyFor(presentation?.groupColumn),
-				shownSystem: definition?.columns?.filter((column) => systemColumns.has(column)),
-				dateField: keyFor(presentation?.dateColumn),
-				endDateField: keyFor(presentation?.endDateColumn),
-				...(presentation?.kind === 'chart' && keyFor(presentation.xColumn)
-					? {
-							chart: {
-								x: keyFor(presentation.xColumn)!,
-								bucket: presentation.bucket,
-								measure: presentation.measure ?? 'count',
-								value: keyFor(presentation.valueColumn),
-								series: keyFor(presentation.seriesColumn),
-								kind: presentation.chartKind ?? 'bar',
-								range: presentation.range,
-								start: presentation.rangeStart,
-								end: presentation.rangeEnd,
-								percent: presentation.percent,
-								running: presentation.runningTotal,
-								trailing: presentation.trailingAverage,
-								hideAmounts: presentation.hideAmounts,
-								hidden: presentation.hiddenSeries,
-								ends: keyFor(presentation.endColumn),
-								fromFirst: presentation.runningFromFirst,
-								topics: presentation.markerTopics,
-								timeZone: definition?.timeZone,
-								dayStart: definition?.dayStartMinutes
-							}
-						}
-					: {})
-			};
-		});
-		if (!views.length) views.push({ name: 'All pages', type: 'table' });
 		const { columns: _projection, ...saved } = view?.view ?? { table: id };
 		const policy = view?.definition
 			? calendarPolicy({ ...view.definition, filters: saved.filters, groups: saved.groups })
@@ -577,14 +712,15 @@ export class CutoutWorkspace {
 				? this.database.request('options', { table: 'chart_markers', column: 'topics' })
 				: []
 		]);
-		this.lastTable = id;
+		// A table left behind while it loaded must not redirect the one now on screen.
+		if (load === this.loads) this.lastTable = id;
 		this.columnsByTable.set(id, columns);
 		const windowed = status?.windowedTables?.find((entry) => entry.table === id);
 		let hubWindow;
 		if (windowed) {
 			const hub = hubQuery(query as Parameters<typeof hubQuery>[0]);
 			const key = JSON.stringify([id, hub]);
-			this.lastHubKey = key;
+			if (load === this.loads) this.lastHubKey = key;
 			// Local rows show now; matching hub rows arrive through the change refresh.
 			if (!offset && !this.hubMerges.has(key)) void this.mergeFromHub(id, key, hub);
 			hubWindow = {
@@ -629,6 +765,12 @@ export class CutoutWorkspace {
 		const currentPage = page.map(shapeCurrentRow);
 		const retainedRows = retained.map(shapeCurrentRow);
 		this.revisions.set(id, canonical);
+		this.viewCreationError =
+			viewList.unavailable ??
+			(viewPermissions.writable
+				? ''
+				: viewPermissions.reason?.message || 'Saved views are read-only.');
+		if (this.outlinedCatalog !== catalog) void this.loadOutlines(catalog);
 		return {
 			tables,
 			table: id,
@@ -657,11 +799,7 @@ export class CutoutWorkspace {
 			...(hasMarkers ? { chartMarkers: { rows: markers, topics: markerTopics } } : {}),
 			preferences,
 			readOnly: !permissions.writable,
-			viewCreationError:
-				viewList.unavailable ??
-				(viewPermissions.writable
-					? ''
-					: viewPermissions.reason?.message || 'Saved views are read-only.'),
+			viewCreationError: this.viewCreationError,
 			more: rows.length > page.length,
 			window: hubWindow,
 			downloading
@@ -815,16 +953,7 @@ export class CutoutWorkspace {
 				0,
 				1000
 			);
-			return Object.fromEntries(
-				rows.flatMap(({ key, value }) => {
-					if (typeof key !== 'string' || typeof value !== 'string') return [];
-					try {
-						return [[key, JSON.parse(value)]];
-					} catch {
-						return [];
-					}
-				})
-			);
+			return preferenceValues(rows);
 		});
 	}
 
@@ -889,13 +1018,7 @@ export class CutoutWorkspace {
 			]
 		};
 		const rows = await this.readPage(view, 0, ids.length);
-		return new Map(
-			rows.flatMap(({ id, view_id, icon }) =>
-				typeof id === 'string' && typeof view_id === 'string' && typeof icon === 'string'
-					? [[view_id, { name: icon.trim().replace(/^tabler:/, ''), id }] as const]
-					: []
-			)
-		);
+		return viewIcons(rows);
 	}
 
 	loadFavorites(legacy: string[]) {

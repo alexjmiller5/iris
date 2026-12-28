@@ -381,6 +381,9 @@ function toolbar() {
 	const savedFilters = savedFilterLabels(view);
 	const hasFilters = savedFilters.length > 0;
 	viewStripObserver.disconnect();
+	const find = $('#query');
+	const caret = searchOpen &&
+		document.activeElement === find && [find.selectionStart, find.selectionEnd];
 	$('#toolbar').innerHTML =
 		'<div class="view-strip"><div class="tabs" role="tablist" aria-label="Database views">' +
 		views
@@ -463,6 +466,11 @@ function toolbar() {
 		) +
 		newPageButton() +
 		'</div>';
+	if (caret) {
+		// Replacing the focused input blurs it, which closes an empty search.
+		toggleSearch(true);
+		$('#query').setSelectionRange(...caret);
+	}
 	layoutViewTabs();
 	viewStripObserver.observe($('#toolbar .view-strip'));
 	loadCustomViewIcons($('#toolbar .tabs'), backend.loadTablerIconSet);

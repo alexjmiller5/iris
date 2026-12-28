@@ -10,6 +10,8 @@ let moreRows = false;
 /** A recent-row window's label, hub cursor and reachability, or null for a fully synced table. */
 let hubWindow = null;
 let downloading = false;
+/** The open table shows only what was already known about it; its rows are still loading. */
+let outlined = false;
 const hubOfflineMessage =
 	'Showing recent rows only (hub unreachable). Hub search is off until it reconnects.';
 let loadedOffset = 0;
@@ -220,7 +222,8 @@ function tableLinks(favorites) {
 		)
 		.join('');
 }
-function writingOrEditing(allowQueryDialog = false) {
+/** `opening`: rows are arriving for an outline, which an open search or page can sit above. */
+function writingOrEditing(allowQueryDialog = false, opening = false) {
 	return (
 		pendingWrites > 0 ||
 		preferenceWrites > 0 ||
@@ -233,14 +236,14 @@ function writingOrEditing(allowQueryDialog = false) {
 			resizing ||
 			calendarDrag
 		) ||
-		document.activeElement?.matches('.record-title:not([readonly])') ||
+		(!opening &&
+			(document.activeElement?.matches('.record-title:not([readonly])') || workspaceSearch.open)) ||
 		!$('#menu').hidden ||
 		($('#view-options').open && !allowQueryDialog) ||
 		$('#add-property-dialog').open ||
 		$('#add-view-dialog').open ||
 		Boolean($('#column-description-repair')) ||
-		$('#resource-dialog').open ||
-		workspaceSearch.open
+		$('#resource-dialog').open
 	);
 }
 function flushDeferredRefresh() {
@@ -271,7 +274,10 @@ function showWorkspaceStatus(message) {
 }
 function canCreate() {
 	return (
-		writable && Boolean(activeTableId) && columns.some((col) => col.id === 'name' && !col.readOnly)
+		writable &&
+		!outlined &&
+		Boolean(activeTableId) &&
+		columns.some((col) => col.id === 'name' && !col.readOnly)
 	);
 }
 function installTable(payload, refreshing) {
@@ -293,6 +299,7 @@ function installTable(payload, refreshing) {
 	moreRows = Boolean(payload.more);
 	hubWindow = payload.window ?? null;
 	downloading = Boolean(payload.downloading);
+	outlined = Boolean(payload.outline);
 	if (hubWindow?.unreachable) showWorkspaceStatus(hubOfflineMessage);
 	else if ($('#workspace-status')?.textContent === hubOfflineMessage) showWorkspaceStatus('');
 	loadedOffset = rows.length;
@@ -307,7 +314,11 @@ function installTable(payload, refreshing) {
 		width: Number.isFinite(col.width) ? Math.min(620, Math.max(42, col.width)) : 145
 	}));
 	columns = [...catalogColumns];
-	installPreferences(payload.preferences, activeTableId, payload.views ?? []);
+	if (!outlined) installPreferences(payload.preferences, activeTableId, payload.views ?? []);
+	// Values already in memory are newer than an outline's.
+	else
+		for (const [key, value] of Object.entries(payload.preferences ?? {}))
+			if (!preferences.has(key)) preferences.set(key, value);
 	views = orderViewTabs(
 		activeTableId,
 		(payload.views ?? []).map((view) => ({
@@ -376,9 +387,25 @@ async function refreshRemoteRecord() {
 	peek();
 }
 const workspaceTableSnapshots = new Map();
-let refreshingWorkspaceTable = false;
 function workspaceTableKey(table, view) {
 	return JSON.stringify([table, view ?? null]);
+}
+
+/** Keep a loaded page for the tabs on it, also when another tab was opened before it arrived. */
+function rememberTableSnapshot(payload, revision, scope) {
+	if (
+		!scope ||
+		!payload.table ||
+		revision === undefined ||
+		revision !== backend.tableSnapshotRevision?.()
+	)
+		return;
+	const view = payload.views.find((item) => item.name === payload.activeView)?.id;
+	const key = workspaceTableKey(payload.table, view);
+	workspaceTableSnapshots.delete(key);
+	workspaceTableSnapshots.set(key, { revision, scope, payload: structuredClone(payload) });
+	if (workspaceTableSnapshots.size > 6)
+		workspaceTableSnapshots.delete(workspaceTableSnapshots.keys().next().value);
 }
 
 async function openLocalTable(
@@ -404,6 +431,8 @@ async function openLocalTable(
 		return false;
 	}
 	if (append && loadingTable) return false;
+	const opening = !refresh && !append;
+	if (opening && track) startNavigation();
 	const revision = backend.tableSnapshotRevision?.();
 	const scope = workspaceTabsKey();
 	const cached = reuseTable && scope && workspaceTableSnapshots.get(workspaceTableKey(id, view));
@@ -414,18 +443,26 @@ async function openLocalTable(
 		if (peekId !== null) closePeek(false);
 		installTable(structuredClone(cached.payload), false);
 		$('#iris-workspace-main').scrollTop = 0;
-		loadingTable = refreshingWorkspaceTable = false;
+		loadingTable = false;
 		$('#workspace-loading').hidden = true;
 		db.hidden = false;
 		db.setAttribute('aria-busy', 'false');
 		return true;
 	}
 	loadingTable = true;
-	refreshingWorkspaceTable = refresh;
 	const placeholder = $('#workspace-loading');
+	const outline = opening && backend.outline?.(id, view);
 	const continuation = append ? db.querySelector('.table-continuation') : null;
 	db.setAttribute('aria-busy', 'true');
-	if (!refresh && !append) {
+	if (outline) {
+		closeMenu();
+		if (peekId !== null) closePeek(false);
+		installTable(outline, false);
+		$('#iris-workspace-main').scrollTop = 0;
+		placeholder.hidden = true;
+		db.hidden = false;
+		if (track) recordNavigation(!history.state?.irisWorkspace);
+	} else if (opening) {
 		showWorkspaceStatus('');
 		placeholder.setAttribute('aria-label', 'Opening table');
 		placeholder.innerHTML = skeletonRows(6, 5);
@@ -443,6 +480,7 @@ async function openLocalTable(
 			refresh && id === activeTableId && currentView()?.type === 'table' ? loadedOffset : undefined,
 			[...retainedIds]
 		);
+		if (!append) rememberTableSnapshot(payload, revision, scope);
 		if (!append && request === loadSequence)
 			payload.favorites = await loadTableFavorites(payload.tables);
 		if (request !== loadSequence) return false;
@@ -450,10 +488,10 @@ async function openLocalTable(
 			deferredRefresh = true;
 			return false;
 		}
-		if ((refresh || append) && writingOrEditing(allowQueryDialog)) {
+		if ((refresh || append || outline) && writingOrEditing(allowQueryDialog, Boolean(outline))) {
 			if (append) deferredTableContinuation = true;
 			else deferredRefresh = true;
-			return false;
+			return Boolean(outline);
 		}
 		db.hidden = false;
 		const scroller = $('#iris-workspace-main');
@@ -470,36 +508,28 @@ async function openLocalTable(
 			loadedOffset += next.length;
 			database({ append: !promoted.size });
 		} else {
-			if (!refresh) {
+			if (opening && !outline) {
 				closeMenu();
 				if (peekId !== null) closePeek(false);
 			}
-			installTable(payload, refresh);
-			if (!refresh) scroller.scrollTop = 0;
-			if (track) recordNavigation(refresh || !history.state?.irisWorkspace);
-			if (
-				scope &&
-				activeTableId &&
-				revision !== undefined &&
-				revision === backend.tableSnapshotRevision?.()
-			) {
-				const key = workspaceTableKey(activeTableId, currentView()?.id);
-				workspaceTableSnapshots.delete(key);
-				workspaceTableSnapshots.set(key, { revision, scope, payload: structuredClone(payload) });
-				if (workspaceTableSnapshots.size > 6)
-					workspaceTableSnapshots.delete(workspaceTableSnapshots.keys().next().value);
-			}
+			// Rows joining an outline keep what was opened or typed above it meanwhile.
+			installTable(payload, refresh || Boolean(outline));
+			if (opening && !outline) scroller.scrollTop = 0;
+			if (track) recordNavigation(refresh || Boolean(outline) || !history.state?.irisWorkspace);
 		}
 		if (append || refresh) scroller.scrollTop = scrollTop;
 		return true;
 	} catch (error) {
 		if (request === loadSequence) {
 			showWorkspaceStatus('Could not load workspace. ' + (error?.message ?? error));
+			// Nothing is on its way any more.
+			if (outlined)
+				for (const ghost of db.querySelectorAll('.ghost-row, .loading-skeleton')) ghost.remove();
 		}
 		return false;
 	} finally {
 		if (request === loadSequence) {
-			loadingTable = refreshingWorkspaceTable = false;
+			loadingTable = false;
 			db.setAttribute('aria-busy', 'false');
 			placeholder.hidden = true;
 			db.hidden = false;

@@ -1,4 +1,12 @@
 let restoringNavigation = false;
+let navigationSequence = 0;
+/** The latest navigation owns the screen; anything still loading for an earlier one is dropped. */
+function startNavigation(restoring = false) {
+	restoringNavigation = restoring;
+	recordLoadSequence++;
+	$('#record-loading').hidden = true;
+	return ++navigationSequence;
+}
 function workspaceLocation() {
 	return {
 		table: activeTableId,
@@ -13,12 +21,10 @@ function workspaceLocation() {
 const workspaceTabs = [];
 const closedWorkspaceTabs = [];
 let activeWorkspaceTab;
-let switchingWorkspaceTab = false;
-let pendingWorkspaceTab;
-let queuedWorkspaceTab;
 let workspaceTabAnchor;
 let workspaceTabRange = new Set();
 let workspaceTabDrag;
+let renderedWorkspaceTabs;
 
 function workspaceTabsKey() {
 	return backend?.tabStorageScope?.()
@@ -72,10 +78,11 @@ function tabTitle(tab) {
 function renderWorkspaceTabs(focus = false) {
 	if (workspaceTabDrag) return;
 	const list = $('#workspace-tabs');
-	list.innerHTML = workspaceTabs
+	focus ||= list.contains(document.activeElement);
+	const markup = workspaceTabs
 		.map((tab) => {
 			const label = tabTitle(tab);
-			const selected = tab === (pendingWorkspaceTab ?? activeWorkspaceTab);
+			const selected = tab === activeWorkspaceTab;
 			const attrs = 'data-workspace-tab="' + tab.id + '"';
 			return (
 				'<div class="workspace-tab" data-tab-item="' +
@@ -111,6 +118,8 @@ function renderWorkspaceTabs(focus = false) {
 			);
 		})
 		.join('');
+	// Rows landing in the background must not replace a tab under a click or a drag.
+	if (markup !== renderedWorkspaceTabs) list.innerHTML = renderedWorkspaceTabs = markup;
 	const selected = list.querySelector('[aria-selected="true"]');
 	if (selected) {
 		const box = list.getBoundingClientRect();
@@ -261,13 +270,7 @@ function recordNavigation(replace = false) {
 }
 
 function tabNavigationAvailable() {
-	if (
-		!activeWorkspaceTab ||
-		switchingWorkspaceTab ||
-		restoringNavigation ||
-		(loadingTable && !refreshingWorkspaceTable)
-	)
-		return false;
+	if (!activeWorkspaceTab) return false;
 	if (
 		inlineEdit ||
 		finishInlineRecord ||
@@ -282,25 +285,26 @@ function tabNavigationAvailable() {
 	return true;
 }
 
+/** Show a tab at once. Its rows and open page load in the background. */
 async function activateWorkspaceTab(tab, index = tab.index, focus = false) {
-	if (switchingWorkspaceTab) {
-		queuedWorkspaceTab = { tab, index, focus };
-		return false;
-	}
 	if (!tabNavigationAvailable()) return false;
 	if (tab === activeWorkspaceTab && index === tab.index) return true;
-	switchingWorkspaceTab = true;
-	pendingWorkspaceTab = tab;
-	renderWorkspaceTabs(focus);
+	if ($('#resource-dialog').open && !(await closeResourceDialog?.())) return false;
 	const main = $('#iris-workspace-main');
 	const sameTab = tab === activeWorkspaceTab;
-	activeWorkspaceTab.scroll = { top: main.scrollTop, left: $('#database').scrollLeft };
-	try {
-		const target = tab.entries[index];
-		if (!(await restoreNavigation(sameTab ? target : { ...target, sidebar: undefined }, true)))
-			return false;
-		activeWorkspaceTab = tab;
-		tab.index = index;
+	// A tab still loading has not reached its own scroll position yet.
+	if (!outlined)
+		activeWorkspaceTab.scroll = { top: main.scrollTop, left: $('#database').scrollLeft };
+	activeWorkspaceTab = tab;
+	tab.index = index;
+	const target = tab.entries[index];
+	if (peekId !== null && peekId !== target.row) closePeek(false);
+	const restored = restoreNavigation(sameTab ? target : { ...target, sidebar: undefined }, true);
+	if (target.table) writeWorkspaceHistory(target, true);
+	saveWorkspaceTabs();
+	renderWorkspaceTabs(focus);
+	void restored.then((current) => {
+		if (!current) return;
 		if (!sameTab && tab.scroll) {
 			main.scrollTop = tab.scroll.top;
 			$('#database').scrollLeft = tab.scroll.left;
@@ -309,16 +313,9 @@ async function activateWorkspaceTab(tab, index = tab.index, focus = false) {
 		tab.entries[index] = location;
 		if (location.table) writeWorkspaceHistory(location, true);
 		saveWorkspaceTabs();
-		return true;
-	} finally {
-		pendingWorkspaceTab = null;
-		switchingWorkspaceTab = false;
-		const queued = queuedWorkspaceTab;
-		queuedWorkspaceTab = null;
-		renderWorkspaceTabs(focus);
-		if (queued && workspaceTabs.includes(queued.tab))
-			void activateWorkspaceTab(queued.tab, queued.index, queued.focus);
-	}
+		renderWorkspaceTabs();
+	});
+	return true;
 }
 
 function newWorkspaceTab() {
@@ -342,7 +339,7 @@ async function startWorkspaceTabFromSearch() {
 
 async function closeWorkspaceTab(tab) {
 	if (!tab || !tabNavigationAvailable()) return;
-	const position = workspaceTabs.indexOf(tab);
+	let position = workspaceTabs.indexOf(tab);
 	if (tab === activeWorkspaceTab) {
 		const next = workspaceTabs[position + 1] ?? workspaceTabs[position - 1];
 		if (!next) {
@@ -350,6 +347,8 @@ async function closeWorkspaceTab(tab) {
 				return;
 			workspaceTabs.push(activeWorkspaceTab);
 		} else if (!(await activateWorkspaceTab(next))) return;
+		position = workspaceTabs.indexOf(tab);
+		if (position < 0) return;
 	}
 	workspaceTabs.splice(position, 1);
 	closedWorkspaceTabs.push({ tab, position });
@@ -373,17 +372,16 @@ async function reopenWorkspaceTab() {
 
 function cycleWorkspaceTab(step, focus = false) {
 	if (workspaceTabs.length < 2) return;
-	const currentTab = queuedWorkspaceTab?.tab ?? pendingWorkspaceTab ?? activeWorkspaceTab;
 	const next =
-		(workspaceTabs.indexOf(currentTab) + step + workspaceTabs.length) % workspaceTabs.length;
+		(workspaceTabs.indexOf(activeWorkspaceTab) + step + workspaceTabs.length) %
+		workspaceTabs.length;
 	void activateWorkspaceTab(workspaceTabs[next], workspaceTabs[next].index, focus);
 }
 
 function moveWorkspaceHistory(step) {
 	if (!activeWorkspaceTab) return;
-	const tab = pendingWorkspaceTab ?? activeWorkspaceTab;
-	const from = queuedWorkspaceTab?.tab === tab ? queuedWorkspaceTab.index : tab.index;
-	const next = from + step;
+	const tab = activeWorkspaceTab;
+	const next = tab.index + step;
 	if (next >= 0 && next < tab.entries.length) void activateWorkspaceTab(tab, next);
 }
 
@@ -401,46 +399,51 @@ async function loadWorkspaceRecord(table, id, load = backend.loadRecord) {
 		if (request === recordLoadSequence) placeholder.hidden = true;
 	}
 }
+/** Resolves true once the location is on screen, or false when it failed or was superseded. */
 async function restoreNavigation(location, reuseTable = false) {
-	restoringNavigation = true;
+	const navigation = startNavigation(true);
+	const superseded = () => navigation !== navigationSequence;
+	const showTable = () =>
+		(activeTableId &&
+			location.table === activeTableId &&
+			(location.view ?? null) === (currentView()?.id ?? null)) ||
+		openLocalTable(location.table ?? undefined, location.view ?? undefined, {
+			track: false,
+			reuseTable
+		});
 	try {
 		closeMenu();
 		if ($('#resource-dialog').open && !(await closeResourceDialog?.())) {
 			return false;
 		}
+		if (superseded()) return false;
 		for (const dialog of workspaceRoot.querySelectorAll('dialog[open]')) dialog.close('cancel');
+		let opened;
 		if (location.table && location.row && backend?.resolveRecordLink) {
+			const resolved = backend.resolveRecordLink(location.rowTable ?? location.table, location.row);
+			// A known table shows while its record link resolves.
+			if (tableEntries.some(({ id }) => id === location.table)) opened = showTable();
 			try {
-				const { destination } = await backend.resolveRecordLink(
-					location.rowTable ?? location.table,
-					location.row
-				);
+				const { destination } = await resolved;
+				if (superseded()) return false;
 				if (location.rowTable) {
 					if (destination)
 						location = { ...location, rowTable: destination.table, row: destination.row };
 				} else if (
 					destination &&
 					(destination.table !== location.table || destination.row !== location.row)
-				)
+				) {
+					if (destination.table !== location.table) opened = undefined;
 					location = { ...location, table: destination.table, row: destination.row, view: null };
+				}
 			} catch (error) {
+				if (superseded()) return false;
 				showWriteError('Could not resolve the record link. ' + (error?.message ?? error));
-				return false;
+				if (!opened) return false;
+				location = { ...location, row: null };
 			}
 		}
-		const needsTable =
-			!activeTableId ||
-			location.table !== activeTableId ||
-			(location.view ?? null) !== (currentView()?.id ?? null);
-		if (
-			needsTable &&
-			!(await openLocalTable(location.table ?? undefined, location.view ?? undefined, {
-				track: false,
-				reuseTable
-			}))
-		) {
-			return false;
-		}
+		if (!(await (opened ?? showTable())) || superseded()) return false;
 		if (typeof location.sidebar === 'boolean' && location.sidebar !== sidebarIsOpen())
 			setSidebar(location.sidebar, false);
 		if (currentView()?.type === 'calendar' && /^\d{4}-\d{2}$/.test(location.month ?? '')) {
@@ -452,17 +455,20 @@ async function restoreNavigation(location, reuseTable = false) {
 			try {
 				linked = await loadWorkspaceRecord(location.rowTable, location.row, backend.loadReference);
 			} catch (error) {
+				if (superseded()) return false;
 				showWriteError('Could not open record. ' + (error?.message ?? error));
 				location = { ...location, row: null };
 			}
-			if (!linked && location.row) return false;
+			if (superseded() || (!linked && location.row)) return false;
 		}
 		let row = linked?.row ?? (location.row && findRecord(location.row));
 		if (!row && location.row && backend?.loadRecord) {
 			try {
-				remoteRecord = await loadWorkspaceRecord(activeTableId, location.row);
-				row = remoteRecord;
+				const loaded = await loadWorkspaceRecord(activeTableId, location.row);
+				if (superseded()) return false;
+				row = remoteRecord = loaded;
 			} catch (error) {
+				if (superseded()) return false;
 				showWriteError('Could not open record. ' + (error?.message ?? error));
 			}
 		}
@@ -475,7 +481,7 @@ async function restoreNavigation(location, reuseTable = false) {
 		} else if (peekId !== null) closePeek(false);
 		return true;
 	} finally {
-		restoringNavigation = false;
+		if (!superseded()) restoringNavigation = false;
 	}
 }
 window.irisWorkspaceReviewEdit = async (table, row, message) => {

@@ -32,6 +32,10 @@ The project title is Iris and the slug is `iris`.
   current window. New tabs open through workspace search, and canceling the
   picker leaves the tab strip unchanged. The browser stores the ordered tab
   destinations per hub. Other browser key-value preferences are legacy imports.
+  Opening a table or tab never waits: `outline()` in `cutout-workspace.ts` returns its
+  title, views and columns from memory, `openLocalTable` draws them with ghost rows, and
+  the rows join later. The latest navigation owns the screen (`startNavigation`); check it
+  after every await that can change the screen. Do not add a loading lock to tab switching.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.
@@ -136,8 +140,9 @@ UI fixtures must use explicitly owned disposable origins.
 ## Verification and deployment
 
 Run `bun run check`, `bun run test`, and `bun run build` for web changes.
+`scripts/test-instant-tabs.ts` and `scripts/test-workspace-tabs.ts` cover navigation.
 Check the desktop with `cargo test --locked --manifest-path apps/desktop/Cargo.toml`
-and `nix flake check` on macOS. `scripts/test-background-download.ts` and
+and `nix flake check` on macOS. The navigation scripts, `scripts/test-background-download.ts` and
 `scripts/test-persistent-session.ts` take a Soma checkout and drive a built app served by
 `wrangler dev --local-protocol https --port 19621` (`IRIS_CHROME` names the browser). The Nix check validates module configuration and
 a built app bundle. CI verifies web and desktop separately and deploys the web

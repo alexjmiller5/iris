@@ -11,8 +11,8 @@ let activeSearchResult = 0;
 let renderedSearchQuery;
 let searchOpensWorkspaceTab = false;
 
-function rememberSearchTarget(kind, id) {
-	const key = activeTableId + ':' + kind + ':' + id;
+function rememberSearchTarget(kind, id, table = activeTableId) {
+	const key = table + ':' + kind + ':' + id;
 	const previous = recentSearchTargets.indexOf(key);
 	if (previous >= 0) recentSearchTargets.splice(previous, 1);
 	recentSearchTargets.unshift(key);
@@ -233,6 +233,7 @@ function openWorkspaceSearch(inNewTab = false) {
 	searchIndex = collectWorkspaceSearch();
 	renderedSearchQuery = undefined;
 	workspaceQuery.value = '';
+	dropPendingSearch();
 	renderWorkspaceSearch();
 	workspaceSearch.showModal();
 	workspaceQuery.focus({ preventScroll: true });
@@ -245,10 +246,16 @@ async function openWorkspaceSearchResult(index) {
 	workspaceSearch.close();
 	if (inNewTab && !(await startWorkspaceTabFromSearch())) return;
 	if (entry.kind === 'table') {
-		if (await openLocalTable(entry.tableId)) rememberSearchTarget('table', entry.id);
+		rememberSearchTarget('table', entry.id, entry.tableId);
+		await openLocalTable(entry.tableId);
 		return;
 	}
-	if (entry.tableId !== activeTableId && !(await openLocalTable(entry.tableId))) return;
+	if (entry.tableId !== activeTableId) {
+		const opened = openLocalTable(entry.tableId);
+		const navigation = navigationSequence;
+		// Another table or tab opened meanwhile keeps the screen.
+		if (!(await opened) || navigation !== navigationSequence) return;
+	} else startNavigation();
 	if (findRecord(entry.id)) openRow(entry.id);
 	else if (backend?.loadRecord && entry.tableId === activeTableId) {
 		try {
@@ -271,6 +278,12 @@ function setSearchPending(pending) {
 	placeholder.hidden = !pending || workspaceResults.children.length > 0;
 	if (!placeholder.hidden && !placeholder.hasChildNodes())
 		placeholder.innerHTML = workspaceSkeleton('Finding records', 3, 1);
+}
+
+function dropPendingSearch() {
+	searchRequest++;
+	clearTimeout(searchTimer);
+	setSearchPending(false);
 }
 
 async function finishWorkspaceSearch(token, text) {
@@ -320,10 +333,8 @@ function searchWorkspace() {
 }
 workspaceQuery.addEventListener('input', searchWorkspace);
 workspaceSearch.addEventListener('close', () => {
-	searchOpensWorkspaceTab = false;
-	searchRequest++;
-	clearTimeout(searchTimer);
-	setSearchPending(false);
+	// This event arrives late: the search may already be open again for the next tab.
+	if (!workspaceSearch.open) dropPendingSearch();
 });
 workspaceQuery.addEventListener('keydown', (event) => {
 	if (event.isComposing) return;

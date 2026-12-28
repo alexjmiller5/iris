@@ -257,6 +257,7 @@
 		let disposed = false;
 		let navigationReady = false;
 		let tableSnapshotRevision = 0;
+		let opening = 0;
 		const surface = window as WorkspaceWindow;
 		const elements: HTMLScriptElement[] = [];
 		let worker: WorkspaceDatabase;
@@ -309,10 +310,14 @@
 					minimumRows?: number,
 					retainedIds?: string[]
 				) => {
+					const turn = ++opening;
+					const focus = (id: string) => void focusTable(worker, id).catch(() => {});
+					if (table) focus(table);
 					const payload = await workspace.load(table, view, offset, minimumRows, retainedIds);
-					void focusTable(worker, payload.table).catch(() => {});
+					if (turn === opening) focus(payload.table);
 					return payload;
 				},
+				outline: workspace.outline.bind(workspace),
 				logicalDay: (zone?: string, start?: number) =>
 					calendarContext(zone, new Date(), start).today,
 				write: workspace.write.bind(workspace),

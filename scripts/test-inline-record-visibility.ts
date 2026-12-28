@@ -32,6 +32,7 @@ try {
 	await expect(approval).toBeVisible();
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
 
+	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click({ timeout: 45_000 });
 	await page.getByRole('complementary', { name: 'Workspace' })
 		.getByRole('button', { name: 'Widgets', exact: true }).click({ timeout: 45_000 });
 	const viewTabs = page.getByRole('tablist', { name: 'Database views' });

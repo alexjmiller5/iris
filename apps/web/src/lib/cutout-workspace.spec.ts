@@ -52,6 +52,7 @@ function fixture(
 					views: [
 						{
 							id: 'saved',
+							tbl: 'widgets',
 							name: 'Ready',
 							updated_at: viewRevision,
 							view: {
@@ -186,14 +187,40 @@ describe('replacement workspace database adapter', () => {
 	});
 	it('queries the first ordered view on table entry and preserves an explicit view', async () => {
 		const { calls, workspace } = fixture(false, true, revision, ['removed', 'alternate', 'saved']);
+		const queried = () =>
+			calls
+				.map(([, args]) => args as { view?: View } | undefined)
+				.filter((args) => args?.view?.table === 'widgets')
+				.at(-1);
 		expect((await workspace.load('widgets')).activeView).toBe('Undated');
-		expect(calls.filter(([method]) => method === 'rows').at(-1)?.[1]).toMatchObject({
+		expect(queried()).toMatchObject({
 			view: { table: 'widgets', filters: [{ column: 'due', op: 'empty' }] }
 		});
 		expect((await workspace.load('widgets', 'saved')).activeView).toBe('Ready');
-		expect(calls.filter(([method]) => method === 'rows').at(-1)?.[1]).toMatchObject({
+		expect(queried()).toMatchObject({
 			view: { table: 'widgets', filters: [{ column: 'title', op: 'not_empty' }] }
 		});
+	});
+	it('outlines a table it has not opened yet without a database request', async () => {
+		const { calls, workspace } = fixture();
+		expect(workspace.outline('widgets')).toBeNull();
+		await workspace.load('report');
+		await vi.waitFor(() => expect(calls).toContainEqual(['listViews', {}]));
+		await new Promise((resolve) => setTimeout(resolve));
+		const before = calls.length;
+		const outline = workspace.outline('widgets');
+		expect(calls).toHaveLength(before);
+		expect(outline).toMatchObject({
+			table: 'widgets',
+			title: 'Widgets',
+			activeView: 'Ready',
+			rows: [],
+			downloading: true
+		});
+		const loaded = await workspace.load('widgets');
+		expect(outline?.columns.map(({ id }) => id)).toEqual(loaded.columns.map(({ id }) => id));
+		expect(outline?.views).toEqual(loaded.views);
+		expect(workspace.outline('missing')).toBeNull();
 	});
 	it('reads the actual saved view and maps the display and colliding properties independently', async () => {
 		const { calls, workspace } = fixture();
@@ -294,7 +321,7 @@ describe('replacement workspace database adapter', () => {
 		const row = { id: 'elsewhere', title: 'Outside the view', updated_at: revision };
 		const workspace = new CutoutWorkspace({
 			request: async (method: string, args: unknown) => {
-				const filters = (args as { view?: View })?.view?.filters;
+				const filters = (args as { view?: View } | undefined)?.view?.filters;
 				if (method === 'mentionLabels') return [];
 				if (method === 'pinWindowRow') return {};
 				if (method === 'rows' && filters?.some(({ value }) => value === row.id)) return [row];

@@ -81,6 +81,7 @@ try {
 	await expect
 		.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth))
 		.toBeGreaterThan(0);
+	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
 	await workspace.press('Enter');
 	await expect(page.getByRole('button', { name: 'Connect to Soma', exact: true })).toBeVisible();
 
