@@ -166,6 +166,21 @@ const systemEntries: Entry[] = [
 		readOnly: true
 	}
 }));
+/** Soma's own column, offered by the core only on tables that store it. */
+const isAddedBy = (property: Property) => property.source_ref === 'added-by/v1';
+const addedByEntry = (property: Property): Entry => ({
+	property,
+	column: {
+		id: property.col,
+		source: property.col,
+		label: property.label ?? 'Added by',
+		type: 'text',
+		width: 170,
+		description: property.description ?? undefined,
+		system: true,
+		readOnly: true
+	}
+});
 const systemColumns = new Set(['id', 'created_at', 'updated_at', 'deleted_at', 'hub_at']);
 function actionColumns(definition: SavedViewDefinition, columnCount: number): ActionColumn[] {
 	const actions = definition.actions ?? [];
@@ -278,7 +293,10 @@ function entries(
 		...properties
 			.filter(
 				(property) =>
-					property.col !== display && !systemColumns.has(property.col) && !property.deprecated
+					property.col !== display &&
+					!systemColumns.has(property.col) &&
+					!isAddedBy(property) &&
+					!property.deprecated
 			)
 			.map((property) => {
 				const resource = resourceType(property);
@@ -303,7 +321,9 @@ function entries(
 				};
 			}),
 		// A SQL view has no times of its own.
-		...(stored ? systemEntries.filter(({ column }) => column.id !== display) : [])
+		...(stored ? [...properties.filter(isAddedBy).map(addedByEntry), ...systemEntries] : []).filter(
+			({ column }) => column.id !== display
+		)
 	];
 }
 
@@ -474,7 +494,9 @@ export class CutoutWorkspace {
 				iconRecord: facts.icons.get(item.id)?.id,
 				type: presentation?.kind ?? 'table',
 				groupBy: keyFor(presentation?.groupColumn),
-				shownSystem: definition?.columns?.filter((column) => systemColumns.has(column)),
+				shownSystem: definition?.columns?.filter((source) =>
+					columns.some(({ column }) => column.system && column.source === source)
+				),
 				dateField: keyFor(presentation?.dateColumn),
 				endDateField: keyFor(presentation?.endDateColumn),
 				...(presentation?.kind === 'chart' && keyFor(presentation.xColumn)

@@ -42,8 +42,9 @@ The project title is Iris and the slug is `iris`.
 - A SQL view cataloged with `catalog_tables.extends` (Soma's `soma table extend`)
   lends its cataloged columns to that table. The core joins them by id, so they show,
   filter and sort beside the stored columns and stay read-only. Iris has no code for it.
-- Every stored table ends with three read-only built-in columns, Created, Last edited and ID
+- Every stored table ends with read-only built-in columns: Added by, Created, Last edited and ID
   (`systemEntries` in `cutout-workspace.ts`); a SQL view has none. They need no catalog row.
+  The core offers Added by (`source_ref` `added-by/v1`) only on tables that store it.
   Sort, Filter, open pages, calendars and charts always offer them (never ID as a date or axis).
   A view hides them until its definition lists one in `columns` or its saved layout shows it.
   A day filter on a `datetime` column covers that whole local day (`wholeDays`); the saved

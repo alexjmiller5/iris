@@ -375,6 +375,26 @@ describe('replacement workspace database adapter', () => {
 			expect(report.columns.map(({ id }) => id)).toEqual(['name']);
 		});
 
+		it('adds a read-only Added by only where the core offers one', async () => {
+			const { request } = fixture();
+			const added = { tbl: 'widgets', col: 'added_by', label: 'Added by', type: 'text' };
+			const load = (property: object) =>
+				new CutoutWorkspace({
+					request: async (method: string, args: unknown) => {
+						const result = await request(method, args);
+						if (method === 'snapshot') (result as Snapshot).catalog.properties.push(property);
+						return result;
+					}
+				} as Pick<WorkspaceDatabase, 'request'>).load('widgets');
+			type Snapshot = { catalog: { properties: object[] } };
+			const { columns } = await load({ ...added, immutable: 1, source_ref: 'added-by/v1' });
+			expect(columns.slice(-4).map(({ id }) => id)).toEqual(['added_by', ...builtIn]);
+			expect(columns.at(-4)).toMatchObject({ label: 'Added by', system: true, readOnly: true });
+			const own = (await load(added)).columns.filter(({ id }) => id === 'added_by');
+			expect(own).toMatchObject([{ readOnly: false }]);
+			expect(own[0].system).toBeUndefined();
+		});
+
 		it('shows them on a linked page', async () => {
 			const { workspace } = fixture();
 			const linked = await workspace.loadReference('widgets', 'opaque-id');
