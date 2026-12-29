@@ -2,6 +2,7 @@ import {
 	allowed,
 	calendarPolicy,
 	compileView,
+	createHttpHub,
 	displayName,
 	validEditTimestamp,
 	type CalendarPolicy,
@@ -71,6 +72,7 @@ type LabeledGroup = Omit<FilterGroup, 'filters' | 'groups'> & {
 	groups?: LabeledGroup[];
 };
 const wholeViewRowLimit = 50_000;
+const hubViewInterval = 10_000;
 type SavedFilters = { filters: Filter[]; groups: FilterGroup[] };
 type CutoutView = {
 	id?: string;
@@ -85,6 +87,8 @@ type CutoutView = {
 	groupBy?: string;
 	dateField?: string;
 	endDateField?: string;
+	/** A calendar entry shows the saved columns: linked titles beside its own, a select as its color. */
+	entryFields?: string[];
 	/** Built-in columns the saved definition asks for. */
 	shownSystem?: string[];
 	/** A chart view's settings, naming grid column ids. */
@@ -404,6 +408,41 @@ export class CutoutWorkspace {
 	private hubUnreachable = false;
 	private lastHubKey = '';
 
+	private readonly hubViews = new Map<
+		string,
+		{ fetchedAt: number; failed: boolean; timer?: ReturnType<typeof setTimeout> }
+	>();
+
+	/** A SQL view over a table this device holds in part is computed by the hub. Loads that follow
+	 * each other share one request, and a last one runs after them to catch their changes. */
+	private refreshHubView(table: string) {
+		const state = this.hubViews.get(table) ?? { fetchedAt: 0, failed: false };
+		this.hubViews.set(table, state);
+		if (state.timer) return;
+		state.timer = setTimeout(
+			async () => {
+				state.timer = undefined;
+				const connection = this.connection();
+				if (!connection || this.lastTable !== table) return;
+				state.fetchedAt = Date.now();
+				try {
+					const hub = createHttpHub(connection.endpoint, connection.token, (url, init) =>
+						fetch(url, { ...init, signal: AbortSignal.timeout(30_000) })
+					);
+					const { data } = await hub.post('/v1/views/snapshot', { views: [table] });
+					await this.database.request('storeHubView', {
+						table,
+						rows: (data as Record<string, Row[]>)[table]
+					});
+					state.failed = false;
+				} catch {
+					state.failed = true;
+				}
+			},
+			Math.max(0, state.fetchedAt + hubViewInterval - Date.now())
+		);
+	}
+
 	private async mergeFromHub(table: string, key: string, query: ReturnType<typeof hubQuery>) {
 		const connection = this.connection();
 		const state = this.hubMerges.get(key) ?? { cursor: null };
@@ -537,6 +576,11 @@ export class CutoutWorkspace {
 					: {}),
 				dateField: keyFor(presentation?.dateColumn),
 				endDateField: keyFor(presentation?.endDateColumn),
+				...(presentation?.kind === 'calendar' && definition?.columns
+					? {
+							entryFields: definition.columns.flatMap((column) => keyFor(column) ?? [])
+						}
+					: {}),
 				...(presentation?.kind === 'chart' && keyFor(presentation.xColumn)
 					? {
 							chart: {
@@ -686,14 +730,15 @@ export class CutoutWorkspace {
 					(property) => property.tbl === preferenceTable && property.col === field
 				)
 			);
-		const [permissions, viewList, storedDefault, preferences, viewPermissions, status] =
+		const [permissions, viewList, storedDefault, preferences, viewPermissions, status, hubView] =
 			await Promise.all([
 				this.database.request('writeability', { table: id }),
 				this.database.request('listViews', { table: id }),
 				this.database.request('getViewDefault', { table: id }).catch(() => null),
 				hasPreferences ? this.loadPreferences(id) : null,
 				this.database.request('writeability', { table: 'views' }),
-				this.database.request('status').catch(() => null)
+				this.database.request('status').catch(() => null),
+				table.sqlView ? this.database.request('hubView', { table: id }).catch(() => null) : null
 			]);
 		const downloading = permissions.reason?.rule === 'coverage' && Boolean(this.connection());
 		const hasViewIcons = catalog.tables.some((entry) => entry.id === 'view_icons');
@@ -806,6 +851,11 @@ export class CutoutWorkspace {
 				more: Boolean(this.hubMerges.get(key)?.cursor),
 				unreachable: this.hubUnreachable || !this.connection()
 			};
+		}
+		if (hubView?.needed) {
+			if (load === this.loads) this.refreshHubView(id);
+			if (!hubView.stored && (!this.connection() || this.hubViews.get(id)?.failed))
+				hubWindow = { label: 'Some rows missing', more: false, unreachable: true };
 		}
 		const page = groups ? rows : rows.slice(0, pageSize);
 		// New rows can be waiting for server defaults before they match the saved query.

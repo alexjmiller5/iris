@@ -100,14 +100,15 @@ function workspaceSkeleton(label, rows, columns) {
 const announce = (message) => {
 	$('#live').textContent = message;
 };
-const badge = (key, value, choices = options[key]) => {
-	const status = key === 'status';
+const optionTone = (value, choices) => {
 	const candidate = choices?.find(([label]) => label === value)?.[1];
-	const tone = ['gray', 'blue', 'green', 'red', 'orange', 'purple', 'pink', 'yellow'].includes(
-		candidate
-	)
+	return ['gray', 'blue', 'green', 'red', 'orange', 'purple', 'pink', 'yellow'].includes(candidate)
 		? candidate
 		: 'gray';
+};
+const badge = (key, value, choices = options[key]) => {
+	const status = key === 'status';
+	const tone = optionTone(value, choices);
 	return (
 		'<span class="pill ' +
 		tone +
@@ -630,6 +631,56 @@ function calendarColumns() {
 function canDragCalendarRow(row, start, end) {
 	return writable && start && !start.readOnly && !(end?.readOnly && row[end.id]);
 }
+let calendarYears = [];
+const monthNames = Array.from({ length: 12 }, (_, month) =>
+	new Intl.DateTimeFormat('en-US', { month: 'long' }).format(new Date(2000, month, 1))
+);
+function monthMenu(kind) {
+	const year = showMonth.getFullYear(),
+		month = showMonth.getMonth();
+	const choices =
+		kind === 'pick-month'
+			? monthNames.map((label, index) => [label, index === month, year, index])
+			: calendarYears.map((value) => [String(value), value === year, value, month]);
+	return choices
+		.map(([label, chosen, toYear, toMonth]) =>
+			action(
+				'go-month',
+				label,
+				label + (chosen ? '<span class="tick">' + icon('check') + '</span>' : ''),
+				'option',
+				'data-from="' +
+					kind +
+					'" data-year="' +
+					toYear +
+					'" data-month="' +
+					toMonth +
+					'" aria-pressed="' +
+					chosen +
+					'"'
+			)
+		)
+		.join('');
+}
+function goToMonth(year, month, focusAction) {
+	showMonth = new Date(year, month, 1);
+	database();
+	$('#database [data-action="' + focusAction + '"]')?.focus();
+	recordNavigation();
+}
+/** What an entry says: the row's title beside the linked titles the view lists, in its order. */
+function calendarEntryLabel(row, shown) {
+	const parts = shown.some((column) => column.refTable)
+		? shown.flatMap((column) =>
+				column.id === 'name'
+					? [row.name]
+					: column.refTable
+						? propertyList(row[column.id]).map((id) => backend.referenceTitle(column.refTable, id))
+						: []
+			)
+		: [row.name];
+	return parts.filter(Boolean).join(' · ') || 'Untitled';
+}
 function calendar(data) {
 	const first = new Date(showMonth.getFullYear(), showMonth.getMonth(), 1 - showMonth.getDay());
 	const { start: startColumn, end: endColumn } = calendarColumns();
@@ -643,13 +694,41 @@ function calendar(data) {
 				return [{ row, start, end: end > start ? end : start }];
 			})
 		: [];
-	const month = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(
-		showMonth
+	calendarYears = [
+		...new Set([
+			new Date().getFullYear(),
+			showMonth.getFullYear(),
+			...spans.flatMap(({ start, end }) => [Number(start.slice(0, 4)), Number(end.slice(0, 4))])
+		])
+	].sort((a, b) => b - a);
+	const shown = (currentView()?.entryFields ?? []).flatMap(
+		(id) => columns.find((column) => column.id === id) ?? []
 	);
+	const colored = shown.find((column) => column.type === 'select');
+	const firstKey = dateKey(first),
+		lastKey = dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() + 41));
+	const present = new Set(
+		colored
+			? spans
+					.filter(({ start, end }) => start <= lastKey && firstKey <= end)
+					.map(({ row }) => row[colored.id])
+			: []
+	);
+	const picker = (name, label, text) =>
+		action(name, label, text + icon('down'), 'month-picker', 'aria-expanded="false"');
 	return (
 		'<div class="month-controls"><strong>' +
-		month +
+		picker('pick-month', 'Choose month', monthNames[showMonth.getMonth()]) +
+		picker('pick-year', 'Choose year', showMonth.getFullYear()) +
 		'</strong>' +
+		(present.size
+			? '<div class="month-key">' +
+				(columnOptions(colored) ?? [])
+					.filter(([value]) => present.has(value))
+					.map(([value]) => badge(colored.id, value, columnOptions(colored)))
+					.join('') +
+				'</div>'
+			: '') +
 		glyph('prev-month', 'Previous month', 'left') +
 		glyph('next-month', 'Next month', 'right') +
 		'</div>' +
@@ -670,18 +749,20 @@ function calendar(data) {
 				date.getDate() +
 				'</span>' +
 				entries
-					.map(({ row }) =>
-						action(
+					.map(({ row }) => {
+						const label = calendarEntryLabel(row, shown);
+						return action(
 							'open-row',
-							'Open ' + (row.name || 'Untitled'),
-							esc(row.name || 'Untitled'),
-							'month-entry',
+							'Open ' + label,
+							esc(label),
+							'month-entry' +
+								(colored ? ' toned ' + optionTone(row[colored.id], columnOptions(colored)) : ''),
 							'data-row="' +
 								esc(row.id) +
 								'"' +
 								(canDragCalendarRow(row, startColumn, endColumn) ? ' draggable="true"' : '')
-						)
-					)
+						);
+					})
 					.join('') +
 				'</div>'
 			);
@@ -1729,7 +1810,9 @@ function reanchorMenu() {
 }
 function closeMenu() {
 	if (
-		['page-defaults', 'more-views', 'chart-options', 'group'].includes(menuAnchor?.dataset.action)
+		['page-defaults', 'more-views', 'chart-options', 'group', 'pick-month', 'pick-year'].includes(
+			menuAnchor?.dataset.action
+		)
 	)
 		menuAnchor.setAttribute('aria-expanded', 'false');
 	menuAnchor = null;
@@ -2447,14 +2530,20 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'prev-month':
 		case 'next-month':
-			showMonth = new Date(
+			goToMonth(
 				showMonth.getFullYear(),
 				showMonth.getMonth() + (type === 'next-month' ? 1 : -1),
-				1
+				type
 			);
-			database();
-			$('#database [data-action="' + type + '"]')?.focus();
-			recordNavigation();
+			break;
+		case 'pick-month':
+		case 'pick-year':
+			showMenu(button, monthMenu(type), '[aria-pressed=true]');
+			button.setAttribute('aria-expanded', 'true');
+			break;
+		case 'go-month':
+			closeMenu();
+			goToMonth(Number(button.dataset.year), Number(button.dataset.month), button.dataset.from);
 			break;
 		case 'clear-selection':
 			deselectRows();

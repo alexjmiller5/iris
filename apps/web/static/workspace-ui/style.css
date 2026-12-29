@@ -1330,6 +1330,35 @@ button,
 }
 .month-controls strong {
 	flex: 1;
+	display: flex;
+}
+.month-picker {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	min-height: 32px;
+	padding: 0 6px;
+	border-radius: 6px;
+	font-weight: inherit;
+}
+.month-picker svg {
+	color: var(--muted);
+}
+.month-key {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 4px;
+}
+@media (max-width: 630px) {
+	.month-controls {
+		flex-wrap: wrap;
+	}
+	.month-key {
+		order: 1;
+		width: 100%;
+		justify-content: flex-start;
+	}
 }
 .month-grid {
 	min-width: 560px;
@@ -1370,15 +1399,17 @@ button,
 	width: 100%;
 	margin: 2px 0;
 	padding: 2px 4px;
-	background: light-dark(#e7f0e9, #293d32);
-	color: light-dark(#36634b, #a5d2b4);
 	text-align: left;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 	font-size: 11px;
 }
-.month-entry:hover {
+.month-entry:not(.toned) {
+	background: light-dark(#e7f0e9, #293d32);
+	color: light-dark(#36634b, #a5d2b4);
+}
+.month-entry:not(.toned):hover {
 	background: light-dark(#d9e9df, #293d32);
 }
 .month-entry[draggable='true'] {

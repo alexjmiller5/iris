@@ -72,6 +72,12 @@ The project title is Iris and the slug is `iris`.
 - A form in the workspace needs its submit handled on the form or in the capture phase: the
   SvelteKit router takes any submit that reaches the page's container.
 - A calendar also reads all its rows in one query, so every month it can show is complete.
+  Its saved `columns` decide what an entry says: the first select gives the color and the key,
+  and references add the linked title. `scripts/test-calendar-view.ts` covers this in a browser.
+- A SQL view that reads a windowed or skipped table cannot be computed here. While such a view is
+  open, `refreshHubView` in `cutout-workspace.ts` fetches its rows from the hub's
+  `/v1/views/snapshot` (20,000 rows at most) and `hub-views.ts` keeps them on this device, where
+  every query of that view reads them in place of the view, offline too.
 - Chart markers are rows of an optional `chart_markers` table (`title`, `starts_on`,
   `ends_on`, `color`, `topics`), read like `view_icons` when the workspace has it. A
   chart names the topics it shows; markers are edited as ordinary rows.

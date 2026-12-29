@@ -1,5 +1,5 @@
 import { compileView, type View } from 'iris-core/client';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CutoutWorkspace } from './cutout-workspace';
 import type { WorkspaceDatabase } from './database';
 
@@ -184,6 +184,80 @@ describe('replacement workspace database adapter', () => {
 		} as Pick<WorkspaceDatabase, 'request'>;
 		const loaded = await new CutoutWorkspace(database).load('widgets', 'saved');
 		expect(loaded.rows).toHaveLength(450);
+	});
+	it('names what a calendar entry shows from the saved columns', async () => {
+		const { request } = fixture();
+		const definition = {
+			version: 2,
+			columns: ['steps', 'title', 'missing'],
+			presentation: { kind: 'calendar', dateColumn: 'due' }
+		};
+		const database = {
+			request: async (method: string, args: unknown) =>
+				method === 'listViews'
+					? { views: [{ id: 'saved', name: 'S', view: { table: 'widgets' }, definition }] }
+					: request(method, args)
+		} as Pick<WorkspaceDatabase, 'request'>;
+		const loaded = await new CutoutWorkspace(database).load('widgets', 'saved');
+		expect(loaded.views[0]).toMatchObject({ entryFields: ['steps', 'name'] });
+	});
+	describe('a SQL view this device can only compute in part', () => {
+		const connection = { endpoint: 'https://hub.example', token: 'fixture-token' };
+		function partial(state: { needed: boolean; stored: boolean }, connected = true) {
+			const { calls, request } = fixture();
+			const database = {
+				request: async (method: string, args: unknown) => {
+					if (method === 'hubView') return state;
+					if (method === 'listViews') return { views: [] };
+					if (method === 'storeHubView') {
+						calls.push([method, args]);
+						return { changed: false };
+					}
+					return request(method, args);
+				}
+			} as Pick<WorkspaceDatabase, 'request'>;
+			const workspace = new CutoutWorkspace(database, () => (connected ? connection : null));
+			const stored = () => calls.filter(([method]) => method === 'storeHubView');
+			return { workspace, stored };
+		}
+		afterEach(() => {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		});
+		it('keeps the rows the hub computed, once per burst of loads and once after it', async () => {
+			vi.useFakeTimers();
+			const fetched = vi.fn(async () => Response.json({ report: [{ id: 'old' }] }));
+			vi.stubGlobal('fetch', fetched);
+			const { workspace, stored } = partial({ needed: true, stored: false });
+			await workspace.load('report');
+			await workspace.load('report');
+			await vi.advanceTimersByTimeAsync(0);
+			expect(fetched).toHaveBeenCalledTimes(1);
+			expect(stored()).toEqual([['storeHubView', { table: 'report', rows: [{ id: 'old' }] }]]);
+			await workspace.load('report');
+			await workspace.load('report');
+			await vi.advanceTimersByTimeAsync(9_000);
+			expect(fetched).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(fetched).toHaveBeenCalledTimes(2);
+		});
+		it('says rows are missing when the hub cannot be reached and none are kept', async () => {
+			const offline = partial({ needed: true, stored: false }, false);
+			expect(await offline.workspace.load('report')).toMatchObject({
+				window: { unreachable: true }
+			});
+			const kept = partial({ needed: true, stored: true }, false);
+			expect(await kept.workspace.load('report')).toHaveProperty('window', undefined);
+		});
+		it('never asks the hub for a view this device computes in full', async () => {
+			vi.useFakeTimers();
+			const fetched = vi.fn();
+			vi.stubGlobal('fetch', fetched);
+			const { workspace } = partial({ needed: false, stored: false });
+			await workspace.load('report');
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(fetched).not.toHaveBeenCalled();
+		});
 	});
 	describe('grouped tables', () => {
 		const grouping = {

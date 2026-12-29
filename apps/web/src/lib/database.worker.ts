@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { prepareLocalCatalog } from '../../../../scripts/local-catalog';
 import { boundEnrollmentEndpoint, enrollmentEndpoint } from './enrollment-binding';
+import { hubViewState, readHubViews, storeHubView } from './hub-views';
 import { rejectionSnapshot } from './rejection-inbox';
 import {
 	readCachedRows,
@@ -529,6 +530,14 @@ const local = createCoreHandlers(
 	null,
 	files
 );
+const hubViews = readHubViews(db);
+const localOrHub = createCoreHandlers(
+	hubViews,
+	() => {
+		throw new Error('No hub connection.');
+	},
+	'iris'
+);
 
 async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 	const { method, args } = request;
@@ -686,11 +695,13 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 				[args.table, args.id]
 			);
 		case 'rows':
-			return (
-				await (args.maximum ? readRows(db, args.view, args.maximum) : local.rows(args.view))
-			).map((row) => row.record);
+			return (await readRows(hubViews, args.view, args.maximum)).map((row) => row.record);
 		case 'groupedRows':
-			return local.groupedRows(args);
+			return localOrHub.groupedRows(args);
+		case 'hubView':
+			return hubViewState(db, args.table);
+		case 'storeHubView':
+			return storeHubView(db, args.table, args.rows);
 		case 'referenceSources':
 			return local.referenceSources(args);
 		case 'referencedBy':
@@ -1018,6 +1029,7 @@ const DATA_CHANGES = [
 	'moveTablePin',
 	'fetchWindowRows',
 	'fetchWindowRow',
+	'storeHubView',
 	'restoreReplica'
 ];
 
@@ -1055,6 +1067,7 @@ async function handleMessage(data: DatabaseRequest & { contractHash?: string; id
 					!!synced.pulled ||
 					!!synced.pushed ||
 					!!synced.rejected?.length) &&
+				(data.method !== 'storeHubView' || !!(result as { changed: boolean }).changed) &&
 				DATA_CHANGES.includes(data.method);
 			// A changed search table choice is applied by the index step, like a change to data.
 			if (data.method === 'open' || data.method === 'setSearchTable' || moved) scheduleIndex(true);

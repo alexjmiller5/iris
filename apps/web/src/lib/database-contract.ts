@@ -1,4 +1,4 @@
-import type { CoreArgs, CoreResult, Property } from 'iris-core/client';
+import type { CoreArgs, CoreResult, Property, Row } from 'iris-core/client';
 import type { RejectionSnapshot } from './rejection-inbox';
 import type { ReadOnlyCacheStatus, ReadOnlySource } from './read-only-cache';
 
@@ -74,6 +74,9 @@ export interface DatabaseOperations {
 		result: CoreResult<'rows'>[number]['record'][];
 	};
 	groupedRows: { args: CoreArgs<'groupedRows'>; result: CoreResult<'groupedRows'> };
+	/** Whether only the hub can compute every row of this SQL view, and whether its rows are kept here. */
+	hubView: { args: { table: string }; result: { needed: boolean; stored: boolean } };
+	storeHubView: { args: { table: string; rows: Row[] }; result: { changed: boolean } };
 	referenceSources: { args: CoreArgs<'referenceSources'>; result: CoreResult<'referenceSources'> };
 	referencedBy: { args: CoreArgs<'referencedBy'>; result: CoreResult<'referencedBy'> };
 	resolveSourceLink: {

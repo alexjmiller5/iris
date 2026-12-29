@@ -31,18 +31,29 @@ try {
 	const approval = page.getByRole('link', { name: 'Open approval page' });
 	await expect(approval).toBeVisible();
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
-	await page.getByRole('complementary', { name: 'Workspace' }).getByRole('button', { name: 'Widgets', exact: true }).click({ timeout: 45_000 });
+	const table = page.locator('[data-action=open-table][data-table=widgets]').first();
+	await table.waitFor({ state: 'attached', timeout: 45_000 });
+	// The full table list can sit below the fold of the sidebar.
+	await table.evaluate((button: HTMLElement) => button.click());
 	const day = (date: string) => page.locator(`[data-calendar-date="${date}"]`);
 	const card = (date: string, title: string) =>
 		day(date).getByRole('button', { name: 'Open ' + title, exact: true });
+	// A pointer picked up while a sync round redraws the month can lose the drop.
+	const settled = async () => {
+		await page.waitForTimeout(500);
+		await expect(page.locator('#workspace-sync')).toHaveAttribute('data-tone', 'clean', { timeout: 30_000 });
+	};
 	const dates = (id: string) => hub.db.db.query('SELECT starts,ends FROM widgets WHERE id=?').get(id);
-	await expect(card('2026-03-08', 'Fixture record')).toBeVisible();
+	// Entries show before the first download finishes and can be dragged only after it.
+	await expect(card('2026-03-08', 'Fixture record')).toHaveAttribute('draggable', 'true', { timeout: 30_000 });
+	await settled();
 	await card('2026-03-08', 'Fixture record').dragTo(day('2026-03-09'));
 	await expect(card('2026-03-07', 'Fixture record')).toHaveCount(0);
 	await expect(card('2026-03-09', 'Fixture record')).toBeVisible();
 	await expect.poll(() => dates('fixture-record')).toEqual({
 		starts: '2026-03-08T14:11:42.321Z', ends: '2026-03-09T15:00:00.000Z'
 	});
+	await settled();
 	await card('2026-03-10', 'Second record').dragTo(day('2026-03-12'));
 	await expect(card('2026-03-12', 'Second record')).toBeVisible();
 	await expect.poll(() => dates('second-record')).toEqual({ starts: '2026-03-12', ends: null });
