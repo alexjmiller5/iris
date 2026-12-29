@@ -539,7 +539,7 @@ export class CutoutWorkspace {
 				typeof revision === 'string' &&
 				validEditTimestamp(revision);
 			const keyFor = (column?: string) =>
-				columns.find((entry) => entry.property?.col === column)?.column.id;
+				column && columns.find((entry) => entry.property?.col === column)?.column.id;
 			return {
 				id: item.id,
 				revision: revision ?? undefined,

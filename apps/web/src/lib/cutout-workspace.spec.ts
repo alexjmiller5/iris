@@ -201,6 +201,27 @@ describe('replacement workspace database adapter', () => {
 		const loaded = await new CutoutWorkspace(database).load('widgets', 'saved');
 		expect(loaded.views[0]).toMatchObject({ entryFields: ['steps', 'name'] });
 	});
+	it('leaves a chart unsplit on a table that names no display column', async () => {
+		const { request } = fixture();
+		const definition = {
+			version: 2,
+			presentation: { kind: 'chart', xColumn: 'due', bucket: 'month', measure: 'count' }
+		};
+		const database = {
+			request: async (method: string, args: unknown) => {
+				if (method === 'listViews')
+					return { views: [{ id: 'saved', name: 'S', view: { table: 'widgets' }, definition }] };
+				const result = await request(method, args);
+				if (method !== 'snapshot') return result;
+				const { catalog } = result as { catalog: { tables: object[] } };
+				const tables = catalog.tables.map((table) => ({ ...table, display: null }));
+				return { ...(result as object), catalog: { ...catalog, tables } };
+			}
+		} as Pick<WorkspaceDatabase, 'request'>;
+		const [view] = (await new CutoutWorkspace(database).load('widgets', 'saved')).views;
+		expect(view).toHaveProperty('chart.x', 'due');
+		expect(view).toHaveProperty('chart.series', undefined);
+	});
 	describe('a SQL view this device can only compute in part', () => {
 		const connection = { endpoint: 'https://hub.example', token: 'fixture-token' };
 		function partial(state: { needed: boolean; stored: boolean }, connected = true) {
