@@ -3841,6 +3841,119 @@ button,
 .chart-options button:disabled {
 	opacity: 0.45;
 }
+#database .group-row > td:not(.selection-cell) {
+	background: light-dark(#f7f7f5, #242424);
+}
+#database .group-toggle {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	width: 100%;
+	padding-left: calc(5px + var(--depth) * 18px);
+	font-weight: 590;
+}
+#database .group-toggle .ico {
+	flex: none;
+	width: 15px;
+	height: 15px;
+	color: var(--muted);
+	transition: transform 120ms;
+}
+#database .group-toggle[aria-expanded='true'] .ico {
+	transform: rotate(90deg);
+}
+.group-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.group-count {
+	margin-left: auto;
+	color: var(--muted);
+	font-weight: 400;
+	font-variant-numeric: tabular-nums;
+}
+#database .group-row [data-col] .cell-text {
+	font-variant-numeric: tabular-nums;
+}
+#database .group-value {
+	padding-left: calc(7px + var(--depth) * 18px);
+	color: var(--muted);
+}
+.group-options[aria-busy='true'] {
+	opacity: 0.6;
+}
+.group-options .option > span:not(.tick, .option-value) {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.group-options .option-value {
+	max-width: 50%;
+}
+.group-sql-form {
+	padding: 6px 8px;
+}
+.group-sql-form label {
+	display: block;
+	color: var(--muted);
+	font-size: 12px;
+}
+.group-sql-form .menu-input {
+	color: var(--text, inherit);
+	font-size: 13px;
+}
+.group-sql-form textarea {
+	height: auto;
+	min-height: 76px;
+	padding: 6px 7px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	resize: vertical;
+}
+.group-sql[aria-invalid='true'] {
+	border-color: light-dark(#b34138, #f0aaa5);
+}
+.group-names {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	max-height: 92px;
+	margin-bottom: 8px;
+	overflow-y: auto;
+}
+.group-names button {
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: var(--hover);
+	font:
+		12px ui-monospace,
+		SFMono-Regular,
+		Menlo,
+		monospace;
+}
+.group-apply {
+	width: 100%;
+	height: 30px;
+	border-radius: 5px;
+	background: light-dark(#2383e2, #2b6cb0);
+	color: white;
+	font-weight: 550;
+}
+.group-options .group-apply:hover {
+	background: light-dark(#1a73cf, #255d9e);
+}
+.group-error {
+	margin: 4px 8px 8px;
+	color: light-dark(#b34138, #f0aaa5);
+	font-size: 13px;
+}
+@media (max-width: 630px) {
+	.group-sql-form .menu-input {
+		font-size: 16px;
+	}
+}
 #new-view-chart {
 	display: contents;
 }

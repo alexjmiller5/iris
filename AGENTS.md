@@ -61,6 +61,16 @@ The project title is Iris and the slug is `iris`.
   `chart-rows.ts` aggregates them, and `chart-view.ts` draws with Chart.js using the
   `--chart-N` tokens in `static/workspace-ui/style.css`. A color belongs to a value
   of the whole view, so narrowing the range never repaints it.
+- A table view can group its rows (`presentation.grouping`, up to three levels). The core's
+  `groupedRows` does all the grouping and totals, so they cover every matching row on the device;
+  a windowed table's totals cover its downloaded rows. `grouped-rows.ts` reads the groups and the
+  rows of the open ones as one flat list of items, and `static/workspace-ui/grouping.js` draws them
+  and owns the Group menu. Search joins the query instead of filtering loaded rows.
+  `saveViewGrouping` runs every level first, so SQL that fails is never saved. A saved grouping that
+  stops running shows the rows ungrouped with the reason. Open groups live in this device's
+  localStorage. `scripts/test-grouped-table.ts` covers this in a browser.
+- A form in the workspace needs its submit handled on the form or in the capture phase: the
+  SvelteKit router takes any submit that reaches the page's container.
 - A calendar also reads all its rows in one query, so every month it can show is complete.
 - Chart markers are rows of an optional `chart_markers` table (`title`, `starts_on`,
   `ends_on`, `color`, `topics`), read like `view_icons` when the workspace has it. A

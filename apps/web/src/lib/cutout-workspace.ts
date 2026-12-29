@@ -14,6 +14,7 @@ import {
 	type SavedViewRecord,
 	type SidebarPin,
 	type Sort,
+	type TableGrouping,
 	type View,
 	type ViewPresentation,
 	type Row
@@ -33,6 +34,7 @@ import {
 } from './workspace-resources';
 import type { HubConnection } from './device-enrollment';
 import { duplicateFields } from './record-grid';
+import { mapGroupingColumns, readGroups, type GroupItem, type GroupState } from './grouped-rows';
 import { hubQuery, windowLabel } from './window-merge';
 import { referenceKey, referenceLabels } from './reference-labels';
 
@@ -87,9 +89,37 @@ type CutoutView = {
 	shownSystem?: string[];
 	/** A chart view's settings, naming grid column ids. */
 	chart?: ChartSettings;
+	/** How a table groups its rows, naming grid column ids. */
+	grouping?: TableGrouping;
 	icon?: string;
 	iconRecord?: string;
 };
+/** The zone that decides which day a timed value groups under: the view's own, else the device's. */
+const groupCalendar = (definition?: SavedViewDefinition | null) => ({
+	timeZone: definition?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+	dayStartMinutes: definition?.dayStartMinutes ?? 0
+});
+/** Rows with the text in any column. Reference titles live in other tables and never match. */
+const searchGroup = (columns: Entry[], value: string): FilterGroup => ({
+	match: 'any',
+	filters: columns
+		.flatMap(({ property }) => (property && !property.deprecated ? [property.col] : []))
+		.slice(0, 64)
+		.map((column) => ({ column, op: 'contains', value }))
+});
+/** The linked rows that group headings and lists name, shaped as rows so their titles load too. */
+function groupReferences(items: GroupItem[], grouping?: TableGrouping): Row[] {
+	return items.flatMap((item) => {
+		if (item.kind !== 'group') return [];
+		const column = grouping?.levels[item.depth]?.column;
+		return [
+			...(column ? [{ [column]: item.group.key }] : []),
+			...item.group.totals.flatMap((total) =>
+				[total.value, ...(total.values ?? [])].map((value) => ({ [total.column]: value }))
+			)
+		];
+	});
+}
 type Patch = Row & { id: string };
 /** What a table's heading, tabs and columns need besides the catalog. */
 type TableFacts = {
@@ -497,6 +527,14 @@ export class CutoutWorkspace {
 				shownSystem: definition?.columns?.filter((source) =>
 					columns.some(({ column }) => column.system && column.source === source)
 				),
+				...(presentation?.grouping
+					? {
+							grouping: mapGroupingColumns(
+								presentation.grouping,
+								(column) => keyFor(column) ?? column
+							)
+						}
+					: {}),
 				dateField: keyFor(presentation?.dateColumn),
 				endDateField: keyFor(presentation?.endDateColumn),
 				...(presentation?.kind === 'chart' && keyFor(presentation.xColumn)
@@ -604,7 +642,8 @@ export class CutoutWorkspace {
 		viewName?: string,
 		offset = 0,
 		minimumRows = 0,
-		retainedIds: string[] = []
+		retainedIds: string[] = [],
+		groupState: (viewId?: string) => GroupState = () => ({ open: null })
 	) {
 		const catalog = await this.loadCatalog();
 		const load = ++this.loads;
@@ -679,21 +718,7 @@ export class CutoutWorkspace {
 		);
 		const active = tables.find((entry) => entry.id === id);
 		if (active) active.readOnly ||= !permissions.writable;
-		const { columns: _projection, ...saved } = view?.view ?? { table: id };
-		const policy = view?.definition
-			? calendarPolicy({ ...view.definition, filters: saved.filters, groups: saved.groups })
-			: null;
-		const query = {
-			...saved,
-			...wholeDays(
-				saved,
-				columns.map(({ property }) => property),
-				policy
-			)
-		};
-		const calendar = policy
-			? calendarContext(policy.timeZone, undefined, policy.dayStartMinutes)
-			: query.calendar;
+		const { query, calendar } = this.viewQuery(id, view, columns);
 		const viewType = views.find((item) => item.id === view?.id)?.type ?? 'table';
 		const charted = viewType === 'chart';
 		// A chart of some of its rows is wrong, and a calendar of some shows busy days as empty.
@@ -702,7 +727,43 @@ export class CutoutWorkspace {
 			? wholeViewRowLimit
 			: Math.max(minimumRows, viewType === 'table' ? 500 : 200);
 		const hasMarkers = charted && catalog.tables.some((entry) => entry.id === 'chart_markers');
-		const [dateRules, rows, cellOptions, markers, markerTopics] = await Promise.all([
+		const grouping = viewType === 'table' ? view?.definition?.presentation?.grouping : undefined;
+		let groupError: string | undefined;
+		const readGrouped = async () => {
+			if (!grouping) return;
+			const state = groupState(view?.id);
+			const text = state.search?.trim();
+			try {
+				return await readGroups(
+					this.database,
+					{
+						...query,
+						calendar,
+						table: id,
+						// Typing in the table's search narrows the rows before they are grouped.
+						...(text ? { groups: [...(query.groups ?? []), searchGroup(columns, text)] } : {})
+					},
+					grouping,
+					state,
+					groupCalendar(view?.definition)
+				);
+			} catch (error) {
+				groupError = error instanceof Error ? error.message : String(error);
+			}
+		};
+		const readRows = async () => {
+			const groups = await readGrouped();
+			if (groups) return { groups, rows: groups.rows };
+			return {
+				rows: whole
+					? await this.database.request('rows', {
+							view: { ...query, calendar, table: id, offset, limit: pageSize + 1 },
+							maximum: pageSize + 1
+						})
+					: await this.readPage({ ...query, calendar, table: id }, offset, pageSize)
+			};
+		};
+		const [dateRules, { rows, groups }, cellOptions, markers, markerTopics] = await Promise.all([
 			!offset &&
 			catalog.tables.some((t) => t.id === 'catalog_date_defaults') &&
 			properties.some((p) => p.type === 'date' || p.type === 'date_or_datetime')
@@ -716,12 +777,7 @@ export class CutoutWorkspace {
 						})
 						.catch(() => [])
 				: [],
-			whole
-				? this.database.request('rows', {
-						view: { ...query, calendar, table: id, offset, limit: pageSize + 1 },
-						maximum: pageSize + 1
-					})
-				: this.readPage({ ...query, calendar, table: id }, offset, pageSize),
+			readRows(),
 			this.columnOptions(id, columns),
 			hasMarkers
 				? this.readPage(
@@ -751,7 +807,7 @@ export class CutoutWorkspace {
 				unreachable: this.hubUnreachable || !this.connection()
 			};
 		}
-		const page = rows.slice(0, pageSize);
+		const page = groups ? rows : rows.slice(0, pageSize);
 		// New rows can be waiting for server defaults before they match the saved query.
 		const pageIds = new Set(page.map((row) => String(row.id)));
 		const missing = retainedIds.filter((rowId) => !pageIds.has(rowId));
@@ -770,7 +826,10 @@ export class CutoutWorkspace {
 		const [labels] = await Promise.all([
 			// Charts never show reference titles.
 			this.resourceLabels(charted ? [] : [...page, ...retained], columns),
-			this.loadReferenceTitles(charted ? [] : [...page, ...retained], columns)
+			this.loadReferenceTitles(
+				charted ? [] : [...page, ...retained, ...groupReferences(groups?.items ?? [], grouping)],
+				columns
+			)
 		]);
 		const known = this.revisions.get(id);
 		// Pages opened by search, a link or a kept tab stay on screen outside this page of rows.
@@ -823,9 +882,31 @@ export class CutoutWorkspace {
 			readOnly: !permissions.writable,
 			viewCreationError: this.viewCreationError,
 			more: rows.length > page.length,
+			...(groups ? { groups: { items: groups.items, rowCount: groups.rowCount } } : {}),
+			...(groupError ? { groupError } : {}),
 			window: hubWindow,
 			downloading
 		};
+	}
+
+	/** A saved view's query as it runs now: whole local days, and the calendar relative dates need. */
+	private viewQuery(table: string, view: SavedViewRecord | undefined, columns: Entry[]) {
+		const { columns: _projection, ...saved } = view?.view ?? { table };
+		const policy = view?.definition
+			? calendarPolicy({ ...view.definition, filters: saved.filters, groups: saved.groups })
+			: null;
+		const query = {
+			...saved,
+			...wholeDays(
+				saved,
+				columns.map(({ property }) => property),
+				policy
+			)
+		};
+		const calendar = policy
+			? calendarContext(policy.timeZone, undefined, policy.dayStartMinutes)
+			: query.calendar;
+		return { query, calendar };
 	}
 
 	private async columnOptions(table: string, columns: Entry[]) {
@@ -1107,6 +1188,37 @@ export class CutoutWorkspace {
 		sort: Sort[]
 	) {
 		return this.saveViewQuery(table, viewId, revision, { sort });
+	}
+
+	/** Group a table view, or stop with null. Every level runs first, so a mistake saves nothing. */
+	async saveViewGrouping(
+		table: string,
+		viewId: string | undefined,
+		revision: string | undefined,
+		grouping: TableGrouping | null
+	) {
+		const columns = this.columnsByTable.get(table) ?? [];
+		const named =
+			grouping &&
+			mapGroupingColumns(
+				grouping,
+				(field) => columns.find(({ column }) => column.id === field)?.property?.col ?? field
+			);
+		if (named) {
+			const { views } = await this.database.request('listViews', { table });
+			const view = views.find(({ id }) => id === viewId);
+			const { query, calendar } = this.viewQuery(table, view, columns);
+			for (let depth = 0; depth < named.levels.length; depth++)
+				await this.database.request('groupedRows', {
+					view: { ...query, calendar, table, limit: 1 },
+					grouping: named,
+					path: Array(depth).fill(null),
+					...groupCalendar(view?.definition)
+				});
+		}
+		return this.saveViewQuery(table, viewId, revision, {
+			presentation: { kind: 'table', ...(named ? { grouping: named } : {}) }
+		});
 	}
 
 	/** Save every setting of a chart view; settings that no longer apply are dropped. */

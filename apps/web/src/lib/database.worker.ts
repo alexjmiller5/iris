@@ -689,6 +689,8 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 			return (
 				await (args.maximum ? readRows(db, args.view, args.maximum) : local.rows(args.view))
 			).map((row) => row.record);
+		case 'groupedRows':
+			return local.groupedRows(args);
 		case 'referenceSources':
 			return local.referenceSources(args);
 		case 'referencedBy':

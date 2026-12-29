@@ -1,4 +1,5 @@
 import { type Property, type Row } from "./validate.ts";
+import type { CompiledGrouping } from './grouping.ts';
 import type { View, CalendarContext, ReadPlanKind, ReadPlanParameter } from './contract.generated.ts';
 export type { Filter, FilterGroup, View } from './contract.generated.ts';
 /** Compile a catalog-scoped view. Equality is null-safe; contains is literal
@@ -21,6 +22,11 @@ type IncomingReference = {
 };
 /** The same view compiler with a catalog-checked incoming relation predicate. */
 export declare function compileReferenceView(view: View, properties: Property[], reference: IncomingReference): {
+    sql: string;
+    params: import("./contract.generated.ts").SQLScalar[];
+};
+/** The groups directly under a path of group keys, or the path's rows when it names every level. */
+export declare function compileGroups(view: View, properties: Property[], grouping: CompiledGrouping, path: (string | number | null)[]): {
     sql: string;
     params: import("./contract.generated.ts").SQLScalar[];
 };

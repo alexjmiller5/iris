@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "4cba2365ef743a5b98aa46e715e4d3c62a152ef74a7dfe21475508772102838c";
+export declare const CORE_CONTRACT_HASH = "94ca7c44ebcc68a676f9a93b7f49d0268aa28c98a454efe2997e9c0cdf35e210";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -792,6 +792,7 @@ export type ViewPresentation = {
     endDateColumn?: string;
     coverColumn?: string;
     groupColumn?: string;
+    grouping?: TableGrouping;
 };
 export type CalendarRowsArgs = {
     rows: Row[];
@@ -1267,6 +1268,52 @@ export type WindowRowsPage = {
 export type WindowRowResult = {
     found: boolean;
 };
+export type GroupKey = string | number | null;
+export type GroupOrder = {
+    total?: string;
+    direction: "asc" | "desc";
+};
+export type GroupLevel = {
+    column?: string;
+    bucket?: "day" | "week" | "month" | "quarter" | "year";
+    step?: number;
+    sql?: string;
+    label?: string;
+    order?: GroupOrder;
+};
+export type GroupTotal = {
+    column: string;
+    show?: "count" | "sum" | "average" | "min" | "max" | "list";
+    sql?: string;
+};
+export type TableGrouping = {
+    levels: GroupLevel[];
+    totals?: GroupTotal[];
+};
+export type GroupedRowsArgs = {
+    view: View;
+    grouping: TableGrouping;
+    path?: GroupKey[];
+    timeZone?: string;
+    dayStartMinutes?: number;
+};
+export type ViewGroupTotal = {
+    column: string;
+    value: GroupKey;
+    values?: string[];
+    more?: Count;
+};
+export type ViewGroup = {
+    key: GroupKey;
+    count: Count;
+    totals: ViewGroupTotal[];
+};
+export type GroupedRows = {
+    groups: ViewGroup[];
+    groupCount: Count;
+    rowCount: Count;
+    rows: WorkspaceRow[];
+};
 export interface CoreOperations {
     catalog: {
         args: EmptyArgs;
@@ -1279,6 +1326,10 @@ export interface CoreOperations {
     rows: {
         args: View;
         result: WorkspaceRow[];
+    };
+    groupedRows: {
+        args: GroupedRowsArgs;
+        result: GroupedRows;
     };
     options: {
         args: OptionsArgs;

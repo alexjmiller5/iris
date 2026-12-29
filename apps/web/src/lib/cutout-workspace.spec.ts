@@ -185,6 +185,133 @@ describe('replacement workspace database adapter', () => {
 		const loaded = await new CutoutWorkspace(database).load('widgets', 'saved');
 		expect(loaded.rows).toHaveLength(450);
 	});
+	describe('grouped tables', () => {
+		const grouping = {
+			levels: [{ column: 'title', order: { total: 'due', direction: 'desc' as const } }],
+			totals: [{ column: 'due', show: 'max' as const }]
+		};
+		function grouped(failure?: string) {
+			const { calls, request } = fixture();
+			const database = {
+				request: async (method: string, args: unknown) => {
+					if (method === 'listViews')
+						return {
+							views: [
+								{
+									id: 'saved',
+									name: 'By title',
+									updated_at: viewRevision,
+									view: {
+										table: 'widgets',
+										filters: [{ column: 'title', op: 'not_empty' }],
+										groups: [{ match: 'any', filters: [{ column: 'due', op: 'empty' }] }]
+									},
+									definition: { version: 2, presentation: { kind: 'table', grouping } }
+								}
+							]
+						};
+					if (method === 'groupedRows') {
+						calls.push([method, args]);
+						if (failure) throw new Error(failure);
+						return (args as { path: unknown[] }).path.length
+							? {
+									groups: [],
+									groupCount: 0,
+									rowCount: 0,
+									rows: [{ record: { id: 'inside', title: 'Inside', updated_at: revision } }]
+								}
+							: {
+									groups: [{ key: 'Inside', count: 1, totals: [] }],
+									groupCount: 1,
+									rowCount: 1,
+									rows: []
+								};
+					}
+					if (method === 'saveView') {
+						calls.push([method, args]);
+						return { id: 'saved', name: 'By title', updated_at: revision, view: {} };
+					}
+					return request(method, args);
+				}
+			} as Pick<WorkspaceDatabase, 'request'>;
+			const sent = (name: string) =>
+				calls.filter(([method]) => method === name).map(([, args]) => args);
+			return { sent, workspace: new CutoutWorkspace(database) };
+		}
+
+		it('loads the groups with the rows of the open ones, under the grid column ids', async () => {
+			const { sent, workspace } = grouped();
+			const loaded = await workspace.load('widgets', 'saved');
+			expect('groups' in loaded && loaded.groups).toMatchObject({
+				rowCount: 1,
+				items: [
+					{ kind: 'group', open: true },
+					{ kind: 'row', id: 'inside' }
+				]
+			});
+			expect(loaded.rows).toMatchObject([{ id: 'inside', name: 'Inside' }]);
+			expect(loaded.views[0]).toMatchObject({
+				grouping: { levels: [{ column: 'name', order: { total: 'due' } }] }
+			});
+			expect(sent('rows')).toEqual([]);
+		});
+		it('searches in the query, beside the saved filters', async () => {
+			const { sent, workspace } = grouped();
+			await workspace.load('widgets', 'saved', 0, 0, [], () => ({ open: [], search: ' real ' }));
+			expect(sent('groupedRows')).toMatchObject([
+				{
+					view: {
+						filters: [{ column: 'title', op: 'not_empty' }],
+						groups: [
+							{ match: 'any', filters: [{ column: 'due', op: 'empty' }] },
+							{
+								match: 'any',
+								filters: expect.arrayContaining([
+									{ column: 'title', op: 'contains', value: 'real' }
+								])
+							}
+						]
+					}
+				}
+			]);
+		});
+		it('shows the rows ungrouped with the reason when a grouping no longer runs', async () => {
+			const { workspace } = grouped('no such column: gone');
+			const loaded = await workspace.load('widgets', 'saved');
+			expect(loaded).toHaveProperty('groupError', 'no such column: gone');
+			expect(loaded).not.toHaveProperty('groups');
+			expect(loaded.rows).toMatchObject([{ id: 'opaque-id' }]);
+		});
+		it('runs every level before it saves, and saves nothing that fails', async () => {
+			const levels = [{ column: 'name' }, { sql: 'steps > 5' }];
+			const good = grouped();
+			await good.workspace.load('widgets', 'saved', 0, 0, [], () => ({ open: [] }));
+			const before = good.sent('groupedRows').length;
+			await good.workspace.saveViewGrouping('widgets', 'saved', viewRevision, { levels });
+			expect(good.sent('groupedRows').slice(before)).toMatchObject([
+				{ path: [], grouping: { levels: [{ column: 'title' }, { sql: 'steps > 5' }] } },
+				{ path: [null] }
+			]);
+			expect(JSON.stringify(good.sent('saveView'))).toContain(
+				'"grouping":{"levels":[{"column":"title"},{"sql":"steps > 5"}]}'
+			);
+			const bad = grouped('near "&"');
+			await bad.workspace.load('widgets', 'saved');
+			await expect(
+				bad.workspace.saveViewGrouping('widgets', 'saved', viewRevision, { levels })
+			).rejects.toThrow('near "&"');
+			expect(bad.sent('saveView')).toEqual([]);
+		});
+		it('stops grouping without running anything', async () => {
+			const { sent, workspace } = grouped();
+			await workspace.load('widgets', 'saved');
+			const before = sent('groupedRows').length;
+			await workspace.saveViewGrouping('widgets', 'saved', viewRevision, null);
+			expect(sent('groupedRows')).toHaveLength(before);
+			expect(sent('saveView')).toHaveLength(1);
+			expect(JSON.stringify(sent('saveView'))).not.toContain('grouping');
+		});
+	});
 	it('queries the first ordered view on table entry and preserves an explicit view', async () => {
 		const { calls, workspace } = fixture(false, true, revision, ['removed', 'alternate', 'saved']);
 		const queried = () =>

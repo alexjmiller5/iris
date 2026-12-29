@@ -430,6 +430,18 @@ function toolbar() {
 		'</div><div class="tools">' +
 		glyph('filter', 'Filter', 'filter', 'tool') +
 		(currentView()?.type === 'chart' ? '' : glyph('sort', 'Sort', 'sort', 'tool')) +
+		(currentView()?.type === 'table'
+			? action(
+					'group',
+					'Group',
+					icon('layers'),
+					currentView().grouping ? 'tool on' : 'tool',
+					viewCreationError
+						? 'disabled'
+						: 'aria-haspopup="dialog" aria-controls="menu" aria-expanded="false"',
+					viewCreationError || 'Group'
+				)
+			: '') +
 		'<div class="table-search' +
 		(searchOpen ? ' open-search' : '') +
 		'">' +
@@ -523,6 +535,8 @@ function setQueryPillsCollapsed(collapsed) {
 }
 function visibleRows() {
 	const view = currentView();
+	// The core already searched and ordered the rows inside the open groups.
+	if (groupTree) return groupedItems().flatMap((item) => (item.row ? [item.row] : []));
 	const text = query.toLowerCase();
 	const references = text ? columns.filter((col) => col.refTable) : [];
 	const list = rows.filter(
@@ -971,10 +985,12 @@ function moveGridColumn(id, target, after) {
 }
 /** The column that stays in view while the table scrolls sideways: the title, else the first. */
 function pinnedColumn(cols = gridColumns()) {
-	return cols.find((col) => col.id === 'name') ?? cols[0];
+	return activeGroupColumn() ?? cols.find((col) => col.id === 'name') ?? cols[0];
 }
 function gridWidth() {
-	return 70 + gridColumns().reduce((sum, col) => sum + col.width, 0);
+	return (
+		70 + (activeGroupColumn()?.width ?? 0) + gridColumns().reduce((sum, col) => sum + col.width, 0)
+	);
 }
 // Scroll events run before paint. IntersectionObserver delivery can be a frame
 // too late when the thumb jumps past the buffered rows.
@@ -1031,6 +1047,7 @@ function database({ append = false } = {}) {
 	galleryObserver.disconnect();
 	fillVisibleRows = undefined;
 	tableContinuationObserver.disconnect();
+	groupContinuationObserver.disconnect();
 	deferredTableContinuation = false;
 	if (currentView()) currentView().layout = layoutForCurrentView();
 	const db = $('#database');
@@ -1041,6 +1058,7 @@ function database({ append = false } = {}) {
 	const top = main.scrollTop,
 		left = main.scrollLeft;
 	const focusedAction = db.querySelector('[data-row-action]:focus')?.dataset;
+	const focusedGroup = db.querySelector('[data-group-path]:focus')?.dataset.groupPath;
 	const horizontal = db.scrollLeft,
 		vertical = db.scrollTop;
 	if (!activeTableId) {
@@ -1111,19 +1129,25 @@ function database({ append = false } = {}) {
 			'</div>';
 	} else {
 		const cols = gridColumns();
+		if (groupTree) cols.unshift(groupColumn);
 		const pinned = pinnedColumn(cols);
+		const items = groupTree ? groupedItems() : data.map((row) => ({ kind: 'row', row }));
 		db.style.setProperty('--pinned-width', (pinned?.width ?? 0) + 'px');
 		const columnClass = (col, ...names) =>
 			` class="${[col === pinned && 'pinned-column', ...names].filter(Boolean).join(' ')}"`;
 		// Keep row identity, height and checkboxes for the full page. Wrapped rows
 		// need their content immediately to establish their natural height.
-		const defer = data.length > 100 && !cols.some((col) => wrappedColumns.has(col.id));
+		const defer = items.length > 100 && !cols.some((col) => wrappedColumns.has(col.id));
 		const start = defer ? Math.max(0, Math.floor(top / 36) - 20) : 0;
-		const end = defer ? Math.ceil((top + main.clientHeight) / 36) + 16 : data.length;
-		const renderCells = (row) =>
+		const end = defer ? Math.ceil((top + main.clientHeight) / 36) + 16 : items.length;
+		const renderCells = (item) =>
+			item.kind === 'row' ? rowCells(item) : groupRowCells(item, cols);
+		const rowCells = (item) =>
 			cols
-				.map(
-					(col) =>
+				.map((col) => {
+					if (col === groupColumn) return groupColumnCell(item);
+					const { row } = item;
+					return (
 						'<td data-col="' +
 						esc(col.id) +
 						'"' +
@@ -1147,7 +1171,8 @@ function database({ append = false } = {}) {
 								})
 							: cell(col, row)) +
 						'</td>'
-				)
+					);
+				})
 				.join('') + '<td></td>';
 		const header =
 			'<table aria-label="' +
@@ -1160,41 +1185,42 @@ function database({ append = false } = {}) {
 				.join('') +
 			'<col style="width:34px"></colgroup><thead><tr><th scope="col" class="selection-cell"><input data-select-all type="checkbox" aria-label="Select visible rows"><span class="selection-mark" aria-hidden="true"></span></th>' +
 			cols
-				.map(
-					(col) =>
-						'<th scope="col" data-col="' +
-						esc(col.id) +
-						'"' +
-						columnClass(col, wrappedColumns.has(col.id) && 'wrapped-column') +
-						'>' +
-						(col.actionId
-							? '<span class="head-cell">' +
-								propIcon(col) +
-								'<span class="column-label">' +
-								esc(col.label) +
-								'</span></span>'
-							: action(
-									'column',
-									col.label + ' column',
+				.map((col) =>
+					col === groupColumn
+						? groupColumnHeading()
+						: '<th scope="col" data-col="' +
+							esc(col.id) +
+							'"' +
+							columnClass(col, wrappedColumns.has(col.id) && 'wrapped-column') +
+							'>' +
+							(col.actionId
+								? '<span class="head-cell">' +
 									propIcon(col) +
-										'<span class="column-label">' +
-										esc(col.label) +
-										'</span>' +
-										columnInfoMarkup(col) +
-										columnMark(col),
-									'head-cell',
-									'data-field="' +
-										esc(col.id) +
-										'" aria-haspopup="dialog" aria-controls="menu" aria-expanded="' +
-										($('#menu').dataset.column === col.id) +
-										'"'
-								)) +
-						'<span class="resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize ' +
-						esc(col.label) +
-						' column" title="Drag to resize. Double-click to fit." data-resize="' +
-						esc(col.id) +
-						'"></span>' +
-						'</th>'
+									'<span class="column-label">' +
+									esc(col.label) +
+									'</span></span>'
+								: action(
+										'column',
+										col.label + ' column',
+										propIcon(col) +
+											'<span class="column-label">' +
+											esc(col.label) +
+											'</span>' +
+											columnInfoMarkup(col) +
+											columnMark(col),
+										'head-cell',
+										'data-field="' +
+											esc(col.id) +
+											'" aria-haspopup="dialog" aria-controls="menu" aria-expanded="' +
+											($('#menu').dataset.column === col.id) +
+											'"'
+									)) +
+							'<span class="resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize ' +
+							esc(col.label) +
+							' column" title="Drag to resize. Double-click to fit." data-resize="' +
+							esc(col.id) +
+							'"></span>' +
+							'</th>'
 				)
 				.join('') +
 			'<th>' +
@@ -1212,30 +1238,35 @@ function database({ append = false } = {}) {
 		// can put new rows between existing ones and needs a fresh layout.
 		const existing = append && db.querySelector('tbody');
 		const extend =
-			existing && Array.from(existing.rows).every((tr, i) => tr.dataset.record === data[i]?.id);
+			existing &&
+			Array.from(existing.rows).every((tr, i) => tr.dataset.record === items[i]?.row?.id);
 		const offset = extend ? existing.rows.length : 0;
 		const markup =
-			data
+			items
 				.slice(offset)
-				.map(
-					(row, index) =>
-						'<tr data-record="' +
-						esc(row.id) +
-						'"><td class="selection-cell">' +
-						'<input type="checkbox" data-select-row="' +
-						esc(row.id) +
-						'" aria-label="Select ' +
-						esc(row.name || 'Untitled') +
-						'" ' +
-						(selectedRows.has(row.id) ? 'checked' : '') +
-						'><span class="selection-mark" aria-hidden="true"></span></td>' +
-						(index + offset >= start && index + offset < end ? renderCells(row) : '') +
+				.map((item, index) => {
+					const { row } = item;
+					return (
+						(row
+							? '<tr data-record="' +
+								esc(row.id) +
+								'"><td class="selection-cell">' +
+								'<input type="checkbox" data-select-row="' +
+								esc(row.id) +
+								'" aria-label="Select ' +
+								esc(row.name || 'Untitled') +
+								'" ' +
+								(selectedRows.has(row.id) ? 'checked' : '') +
+								'><span class="selection-mark" aria-hidden="true"></span></td>'
+							: groupRowOpening(item)) +
+						(index + offset >= start && index + offset < end ? renderCells(item) : '') +
 						'</tr>'
-				)
+					);
+				})
 				.join('') +
 			(downloading && !moreRows
 				? ghostRows(6, cols.length)
-				: !data.length && !moreRows
+				: !items.length && !moreRows
 					? '<tr><td class="selection-cell"></td><td colspan="' +
 						(cols.length + 1) +
 						'" class="empty">' +
@@ -1254,7 +1285,7 @@ function database({ append = false } = {}) {
 			: downloading
 				? '<div class="sr-only" role="status">Loading rows</div>'
 				: '<div class="count">Count ' +
-					data.length +
+					(groupTree?.rowCount ?? data.length) +
 					(hubWindow?.more && !hubWindow.unreachable
 						? ' ' + action('hub-more', '', 'More from hub', 'chip')
 						: '') +
@@ -1268,10 +1299,11 @@ function database({ append = false } = {}) {
 			db.innerHTML = header + markup + '</tbody></table>' + tail;
 		}
 		if (defer) {
-			fillVisibleRows = prepareTableViewport(main, db.querySelector('tbody'), data, renderCells);
+			fillVisibleRows = prepareTableViewport(main, db.querySelector('tbody'), items, renderCells);
 		}
 		const continuation = db.querySelector('.table-continuation');
 		if (continuation) tableContinuationObserver.observe(continuation);
+		for (const more of db.querySelectorAll('.group-more')) groupContinuationObserver.observe(more);
 	}
 	if (type !== 'table' && type !== 'chart' && moreRows)
 		db.insertAdjacentHTML(
@@ -1283,6 +1315,10 @@ function database({ append = false } = {}) {
 	updateBulk();
 	main.scrollTo(left, top);
 	if (top) fillVisibleRows?.();
+	if (focusedGroup)
+		db.querySelector('[data-group-path="' + CSS.escape(focusedGroup) + '"]')?.focus({
+			preventScroll: true
+		});
 	if (focusedAction) {
 		const row = CSS.escape(focusedAction.row);
 		const actionId = CSS.escape(focusedAction.rowAction);
@@ -1692,7 +1728,9 @@ function reanchorMenu() {
 	if (next) positionMenu(next);
 }
 function closeMenu() {
-	if (['page-defaults', 'more-views', 'chart-options'].includes(menuAnchor?.dataset.action))
+	if (
+		['page-defaults', 'more-views', 'chart-options', 'group'].includes(menuAnchor?.dataset.action)
+	)
 		menuAnchor.setAttribute('aria-expanded', 'false');
 	menuAnchor = null;
 	const menu = $('#menu');
@@ -2197,6 +2235,9 @@ function menuFor(kind, button) {
 				menuLabel('View settings') +
 				item('filter', 'Filter', 'filter') +
 				(currentView()?.type === 'chart' ? '' : item('sort', 'Sort', 'sort')) +
+				(currentView()?.type === 'table' && !viewCreationError
+					? item('group', 'Group', 'layers')
+					: '') +
 				'<div class="divider"></div>' +
 				'<div role="group" aria-label="Open rows in">' +
 				menuLabel('Open rows in') +
@@ -2291,9 +2332,11 @@ document.addEventListener('click', (event) => {
 	const col = pageColumns(inPeek).find((column) => column.id === button.dataset.field);
 	const value = button.dataset.value ?? '';
 	const anchor = $('#menu').contains(button)
-		? { filter: $('#toolbar [data-action="filter"]'), sort: $('#toolbar [data-action="sort"]') }[
-				type
-			] || button
+		? {
+				filter: $('#toolbar [data-action="filter"]'),
+				sort: $('#toolbar [data-action="sort"]'),
+				group: $('#toolbar [data-action="group"]')
+			}[type] || button
 		: button;
 	if (type !== 'toggle-column' && !['filter', 'sort'].includes(type)) {
 		if (
@@ -2500,6 +2543,12 @@ document.addEventListener('click', (event) => {
 		case 'chart-options':
 			openChartOptions($('#menu').contains(button) ? $('#toolbar [data-action=settings]') : button);
 			break;
+		case 'group':
+			openGroupOptions(anchor);
+			break;
+		case 'toggle-group':
+			toggleGroup(button.dataset.groupPath);
+			break;
 		case 'settings':
 			showMenu(button, menuFor(type, button));
 			button.setAttribute('aria-expanded', 'true');
@@ -2648,7 +2697,8 @@ document.addEventListener('input', (event) => {
 		const cleared = query && !el.value && !event.isComposing;
 		query = el.value;
 		clearSelection();
-		database();
+		if (groupTree) searchGroups();
+		else database();
 		if (cleared) closeFindBar();
 	}
 	if (el.classList.contains('record-title')) {
@@ -2789,14 +2839,15 @@ document.addEventListener('keydown', (event) => {
 			if (event.repeat) return;
 			if (query) {
 				$('#query').value = query = '';
-				database();
+				if (groupTree) searchGroups();
+				else database();
 			}
 			closeFindBar();
 		} else if (!$('#menu').hidden) {
 			const anchor = menuAnchor;
 			closeMenu();
 			if (
-				['page-defaults', 'more-views', 'chart-options', 'view', 'column'].includes(
+				['page-defaults', 'more-views', 'chart-options', 'group', 'view', 'column'].includes(
 					anchor?.dataset.action
 				)
 			)
@@ -2945,7 +2996,11 @@ function startGridDrag(type, id) {
 	const scroll = () => (horizontal ? scroller.scrollLeft : scroller.scrollTop);
 	const initialScroll = scroll();
 	// A pinned header leaves its place in the row, so add up widths instead of reading its position.
-	let edge = type === 'column' && grid.querySelector('table').getBoundingClientRect().left + 36;
+	let edge =
+		type === 'column' &&
+		grid.querySelector('table').getBoundingClientRect().left +
+			36 +
+			(activeGroupColumn()?.width ?? 0);
 	const layout = [...grid.querySelectorAll(selector)].map((node) => {
 		const id = isView ? node.dataset.viewId : horizontal ? node.dataset.col : node.dataset.record;
 		const rect = node.getBoundingClientRect();
@@ -2969,7 +3024,7 @@ function startGridDrag(type, id) {
 		id,
 		scroller,
 		dropSurface,
-		pinned: pinned && {
+		pinned: pinned?.dataset.col && {
 			id: pinned.dataset.col,
 			start: parseFloat(getComputedStyle(pinned).left),
 			width: pinned.offsetWidth

@@ -35,6 +35,7 @@
 		'search.js',
 		'navigation.js',
 		'charts.js',
+		'grouping.js',
 		'navigation-keys.js',
 		'columns.js',
 		'tables.js',
@@ -308,12 +309,20 @@
 					view?: string,
 					offset?: number,
 					minimumRows?: number,
-					retainedIds?: string[]
+					retainedIds?: string[],
+					groupState?: Parameters<CutoutWorkspace['load']>[5]
 				) => {
 					const turn = ++opening;
 					const focus = (id: string) => void focusTable(worker, id).catch(() => {});
 					if (table) focus(table);
-					const payload = await workspace.load(table, view, offset, minimumRows, retainedIds);
+					const payload = await workspace.load(
+						table,
+						view,
+						offset,
+						minimumRows,
+						retainedIds,
+						groupState
+					);
 					if (turn === opening) focus(payload.table);
 					return payload;
 				},
@@ -354,6 +363,7 @@
 				previewViewFilters: workspace.previewViewFilters.bind(workspace),
 				saveViewFilters: workspace.saveViewFilters.bind(workspace),
 				saveViewSorts: workspace.saveViewSorts.bind(workspace),
+				saveViewGrouping: workspace.saveViewGrouping.bind(workspace),
 				saveViewChart: workspace.saveViewChart.bind(workspace),
 				setDefaultView: workspace.setDefaultView.bind(workspace),
 				deleteView: workspace.deleteView.bind(workspace),

@@ -73,6 +73,7 @@ export interface DatabaseOperations {
 		args: { view: CoreArgs<'rows'>; maximum?: number };
 		result: CoreResult<'rows'>[number]['record'][];
 	};
+	groupedRows: { args: CoreArgs<'groupedRows'>; result: CoreResult<'groupedRows'> };
 	referenceSources: { args: CoreArgs<'referenceSources'>; result: CoreResult<'referenceSources'> };
 	referencedBy: { args: CoreArgs<'referencedBy'>; result: CoreResult<'referencedBy'> };
 	resolveSourceLink: {

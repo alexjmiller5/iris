@@ -255,7 +255,7 @@ try {
 		await page.keyboard.press('Escape');
 		await page.screenshot({ path: `${shots}/chart-markers.png` });
 		await options.click();
-	} else await choose('Markers');
+	} else await menu.getByRole('button', { name: 'Markers', exact: true }).click();
 	await choose(/^Range/, 'Last 90 days');
 	await menu.getByRole('switch', { name: 'Running total' }).click();
 	await expect(note).toContainText('Now 700');

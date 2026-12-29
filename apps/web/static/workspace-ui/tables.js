@@ -238,7 +238,7 @@ function writingOrEditing(allowQueryDialog = false, opening = false) {
 		) ||
 		(!opening &&
 			(document.activeElement?.matches('.record-title:not([readonly])') || workspaceSearch.open)) ||
-		!$('#menu').hidden ||
+		(!$('#menu').hidden && !(allowQueryDialog && $('#menu .group-options'))) ||
 		($('#view-options').open && !allowQueryDialog) ||
 		$('#add-property-dialog').open ||
 		$('#add-view-dialog').open ||
@@ -296,6 +296,7 @@ function installTable(payload, refreshing) {
 	viewCreationError = payload.viewCreationError ?? 'Choose a table.';
 	options = payload.options ?? {};
 	rows = payload.rows ?? [];
+	groupTree = payload.groups ?? null;
 	moreRows = Boolean(payload.more);
 	hubWindow = payload.window ?? null;
 	downloading = Boolean(payload.downloading);
@@ -358,7 +359,9 @@ function installTable(payload, refreshing) {
 	refresh();
 	showWorkspaceStatus(
 		activeTableId
-			? ''
+			? payload.groupError
+				? 'This view could not be grouped, so its rows show ungrouped. ' + payload.groupError
+				: ''
 			: tableEntries.length
 				? 'Choose a table.'
 				: 'Connect to a hub to browse a workspace.'
@@ -478,9 +481,10 @@ async function openLocalTable(
 			view,
 			append ? loadedOffset : undefined,
 			refresh && id === activeTableId && currentView()?.type === 'table' ? loadedOffset : undefined,
-			[...retainedIds]
+			[...retainedIds],
+			groupStateFor(id, refresh)
 		);
-		if (!append) rememberTableSnapshot(payload, revision, scope);
+		if (!append && !(payload.groups && query)) rememberTableSnapshot(payload, revision, scope);
 		if (!append && request === loadSequence)
 			payload.favorites = await loadTableFavorites(payload.tables);
 		if (request !== loadSequence) return false;
