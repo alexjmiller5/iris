@@ -294,7 +294,11 @@ async function activateWorkspaceTab(tab, index = tab.index, focus = false) {
 	const sameTab = tab === activeWorkspaceTab;
 	// A tab still loading has not reached its own scroll position yet.
 	if (!outlined)
-		activeWorkspaceTab.scroll = { top: main.scrollTop, left: $('#database').scrollLeft };
+		activeWorkspaceTab.scroll = {
+			top: main.scrollTop,
+			left: main.scrollLeft,
+			grid: $('#database').scrollLeft
+		};
 	activeWorkspaceTab = tab;
 	tab.index = index;
 	const target = tab.entries[index];
@@ -306,8 +310,8 @@ async function activateWorkspaceTab(tab, index = tab.index, focus = false) {
 	void restored.then((current) => {
 		if (!current) return;
 		if (!sameTab && tab.scroll) {
-			main.scrollTop = tab.scroll.top;
-			$('#database').scrollLeft = tab.scroll.left;
+			main.scrollTo(tab.scroll.left, tab.scroll.top);
+			$('#database').scrollLeft = tab.scroll.grid;
 		}
 		const location = workspaceLocation();
 		tab.entries[index] = location;

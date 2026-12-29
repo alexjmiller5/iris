@@ -442,7 +442,7 @@ async function openLocalTable(
 	if (cached && revision !== undefined && cached.revision === revision && cached.scope === scope) {
 		if (peekId !== null) closePeek(false);
 		installTable(structuredClone(cached.payload), false);
-		$('#iris-workspace-main').scrollTop = 0;
+		$('#iris-workspace-main').scrollTo(0, 0);
 		loadingTable = false;
 		$('#workspace-loading').hidden = true;
 		db.hidden = false;
@@ -458,7 +458,7 @@ async function openLocalTable(
 		closeMenu();
 		if (peekId !== null) closePeek(false);
 		installTable(outline, false);
-		$('#iris-workspace-main').scrollTop = 0;
+		$('#iris-workspace-main').scrollTo(0, 0);
 		placeholder.hidden = true;
 		db.hidden = false;
 		if (track) recordNavigation(!history.state?.irisWorkspace);
@@ -514,7 +514,7 @@ async function openLocalTable(
 			}
 			// Rows joining an outline keep what was opened or typed above it meanwhile.
 			installTable(payload, refresh || Boolean(outline));
-			if (opening && !outline) scroller.scrollTop = 0;
+			if (opening && !outline) scroller.scrollTo(0, 0);
 			if (track) recordNavigation(refresh || Boolean(outline) || !history.state?.irisWorkspace);
 		}
 		if (append || refresh) scroller.scrollTop = scrollTop;

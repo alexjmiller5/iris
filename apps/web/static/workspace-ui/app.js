@@ -969,6 +969,10 @@ function moveGridColumn(id, target, after) {
 	view.layout = { ...view.layout, order };
 	rememberWorkspaceChange();
 }
+/** The column that stays in view while the table scrolls sideways: the title, else the first. */
+function pinnedColumn(cols = gridColumns()) {
+	return cols.find((col) => col.id === 'name') ?? cols[0];
+}
 function gridWidth() {
 	return 70 + gridColumns().reduce((sum, col) => sum + col.width, 0);
 }
@@ -1017,6 +1021,9 @@ function prepareTableViewport(main, body, data, renderCells) {
 }
 $('#iris-workspace-main').addEventListener('scroll', () => fillVisibleRows?.(), { passive: true });
 window.addEventListener('resize', () => fillVisibleRows?.());
+new ResizeObserver(([{ target }]) =>
+	target.style.setProperty('--pane-width', target.clientWidth + 'px')
+).observe($('#iris-workspace-main'));
 
 function database({ append = false } = {}) {
 	if (inlineEdit || finishInlineRecord) return;
@@ -1028,9 +1035,11 @@ function database({ append = false } = {}) {
 	if (currentView()) currentView().layout = layoutForCurrentView();
 	const db = $('#database');
 	db.style.setProperty('--table-width', gridWidth() + 'px');
-	// The grid scrolls horizontally, but the surrounding workspace owns vertical scroll.
+	// The workspace scrolls a table both ways, so its header and pinned column can stick to it.
+	// Other layouts scroll sideways inside the grid.
 	const main = $('#iris-workspace-main');
-	const top = main.scrollTop;
+	const top = main.scrollTop,
+		left = main.scrollLeft;
 	const focusedAction = db.querySelector('[data-row-action]:focus')?.dataset;
 	const horizontal = db.scrollLeft,
 		vertical = db.scrollTop;
@@ -1102,6 +1111,10 @@ function database({ append = false } = {}) {
 			'</div>';
 	} else {
 		const cols = gridColumns();
+		const pinned = pinnedColumn(cols);
+		db.style.setProperty('--pinned-width', (pinned?.width ?? 0) + 'px');
+		const columnClass = (col, ...names) =>
+			` class="${[col === pinned && 'pinned-column', ...names].filter(Boolean).join(' ')}"`;
 		// Keep row identity, height and checkboxes for the full page. Wrapped rows
 		// need their content immediately to establish their natural height.
 		const defer = data.length > 100 && !cols.some((col) => wrappedColumns.has(col.id));
@@ -1114,13 +1127,16 @@ function database({ append = false } = {}) {
 						'<td data-col="' +
 						esc(col.id) +
 						'"' +
-						(wrappedColumns.has(col.id)
-							? ' class="wrapped-column"'
-							: ['text', 'markdown', 'derived', 'url', 'email', 'phone', 'json'].includes(
+						columnClass(
+							col,
+							wrappedColumns.has(col.id)
+								? 'wrapped-column'
+								: ['text', 'markdown', 'derived', 'url', 'email', 'phone', 'json'].includes(
 										col.type
-								  ) && !options[col.id]?.length
-								? ' class="fill-text"'
-								: '') +
+									) &&
+										!options[col.id]?.length &&
+										'fill-text'
+						) +
 						'>' +
 						(col.id === 'name'
 							? titleCell(cell(col, row), {
@@ -1149,7 +1165,7 @@ function database({ append = false } = {}) {
 						'<th scope="col" data-col="' +
 						esc(col.id) +
 						'"' +
-						(wrappedColumns.has(col.id) ? ' class="wrapped-column"' : '') +
+						columnClass(col, wrappedColumns.has(col.id) && 'wrapped-column') +
 						'>' +
 						(col.actionId
 							? '<span class="head-cell">' +
@@ -1265,7 +1281,7 @@ function database({ append = false } = {}) {
 	db.scrollLeft = horizontal;
 	db.scrollTop = vertical;
 	updateBulk();
-	main.scrollTop = top;
+	main.scrollTo(left, top);
 	if (top) fillVisibleRows?.();
 	if (focusedAction) {
 		const row = CSS.escape(focusedAction.row);
@@ -1639,7 +1655,9 @@ function dismissScrolledPopups() {
 	hideColumnDescription();
 	if (menuAnchor && !$('#menu').hidden) {
 		const rect = menuAnchor.getBoundingClientRect();
-		const viewport = menuAnchor.closest('#database,#record-scroll')?.getBoundingClientRect();
+		const viewport = menuAnchor
+			.closest('#iris-workspace-main,#record-scroll')
+			?.getBoundingClientRect();
 		const left = Math.max(0, viewport?.left ?? 0),
 			right = Math.min(innerWidth, viewport?.right ?? innerWidth);
 		const top = Math.max(0, viewport?.top ?? 0),
@@ -2817,6 +2835,8 @@ function width(col, value) {
 		column.style.width = col.width + 'px';
 		column.closest('table').style.width = total;
 		$('#database').style.setProperty('--table-width', total);
+		if (col === pinnedColumn())
+			$('#database').style.setProperty('--pinned-width', col.width + 'px');
 	}
 }
 function fitColumn(col) {
@@ -2921,8 +2941,11 @@ function startGridDrag(type, id) {
 			? 'th[data-col]'
 			: 'tr[data-record]';
 	const gap = isView ? parseFloat(getComputedStyle(grid).columnGap) || 0 : 0;
-	const scroll = () => (horizontal ? grid.scrollLeft : grid.scrollTop + $('main').scrollTop);
+	const scroller = isView ? grid : $('#iris-workspace-main');
+	const scroll = () => (horizontal ? scroller.scrollLeft : scroller.scrollTop);
 	const initialScroll = scroll();
+	// A pinned header leaves its place in the row, so add up widths instead of reading its position.
+	let edge = type === 'column' && grid.querySelector('table').getBoundingClientRect().left + 36;
 	const layout = [...grid.querySelectorAll(selector)].map((node) => {
 		const id = isView ? node.dataset.viewId : horizontal ? node.dataset.col : node.dataset.record;
 		const rect = node.getBoundingClientRect();
@@ -2930,17 +2953,27 @@ function startGridDrag(type, id) {
 			id,
 			size: horizontal ? rect.width + gap : rect.height,
 			center:
-				(horizontal ? rect.left + rect.width / 2 : rect.top + rect.height / 2) + initialScroll,
+				(type === 'column'
+					? (edge += rect.width) - rect.width / 2
+					: horizontal
+						? rect.left + rect.width / 2
+						: rect.top + rect.height / 2) + initialScroll,
 			element: node
 		};
 	});
 	const from = layout.findIndex((item) => item.id === id);
-	const dropSurface = type === 'column' ? grid.querySelector('thead') : grid;
+	const dropSurface = type === 'column' ? grid.querySelector('th') : grid;
+	const pinned = type === 'column' ? grid.querySelector('th.pinned-column') : null;
 	return {
 		type,
 		id,
-		grid,
+		scroller,
 		dropSurface,
+		pinned: pinned && {
+			id: pinned.dataset.col,
+			start: parseFloat(getComputedStyle(pinned).left),
+			width: pinned.offsetWidth
+		},
 		horizontal,
 		scroll,
 		layout,
@@ -2951,7 +2984,7 @@ function startGridDrag(type, id) {
 }
 function gridDropSlot(event) {
 	const { clientX: x, clientY: y } = event;
-	const viewport = drag.grid.getBoundingClientRect();
+	const viewport = drag.scroller.getBoundingClientRect();
 	const surface = drag.dropSurface.getBoundingClientRect();
 	// The gap has no cell to receive the event. Hit-test the fixed strip instead.
 	if (
@@ -2967,6 +3000,13 @@ function gridDropSlot(event) {
 			last = drag.layout.at(-1);
 		if (pointer < first.center - first.size / 2 || pointer > last.center + last.size / 2)
 			return null;
+	}
+	const { pinned } = drag;
+	if (pinned && x < viewport.left + pinned.start + pinned.width) {
+		const item = drag.layout.find((item) => item.id === pinned.id);
+		// Columns scrolled under the pinned one are out of reach.
+		if (item.center - item.size / 2 - drag.scroll() < viewport.left + pinned.start - 1)
+			return item.id === drag.id ? drag.from : drag.remaining.indexOf(item);
 	}
 	const index = drag.remaining.findIndex((item) => pointer < item.center);
 	return index < 0 ? drag.remaining.length : index;
@@ -3118,16 +3158,16 @@ function scrollStripDrag() {
 	const pointer = stripPointer;
 	if (!pointer?.ghost) return;
 	pointer.frame = 0;
-	const viewport = drag.grid.getBoundingClientRect();
+	const viewport = drag.scroller.getBoundingClientRect();
 	const header = drag.dropSurface.getBoundingClientRect();
 	const x = pointer.clientX,
 		y = pointer.clientY;
 	if (y < header.top || y >= header.bottom || x < viewport.left || x >= viewport.right) return;
 	const edge = 28;
 	const delta = x < viewport.left + edge ? -8 : x > viewport.right - edge ? 8 : 0;
-	const previous = drag.grid.scrollLeft;
-	drag.grid.scrollLeft += delta;
-	if (drag.grid.scrollLeft === previous) return;
+	const previous = drag.scroller.scrollLeft;
+	drag.scroller.scrollLeft += delta;
+	if (drag.scroller.scrollLeft === previous) return;
 	renderStripPointer();
 	pointer.frame = requestAnimationFrame(scrollStripDrag);
 }
@@ -3154,7 +3194,7 @@ document.addEventListener('pointermove', (event) => {
 	renderStripPointer();
 	if (!pointer.frame) pointer.frame = requestAnimationFrame(scrollStripDrag);
 });
-$('#database').addEventListener('scroll', renderStripPointer, { passive: true });
+$('#iris-workspace-main').addEventListener('scroll', renderStripPointer, { passive: true });
 $('#toolbar').addEventListener('scroll', renderStripPointer, { capture: true, passive: true });
 function endStripPointer(event, commit) {
 	const pointer = stripPointer;

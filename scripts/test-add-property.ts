@@ -68,6 +68,7 @@ try {
 	const approval = page.getByRole('link', { name: 'Open approval page' });
 	await expect(approval).toBeVisible();
 	expect((await hub.approve((await approval.getAttribute('href'))!)).status).toBe(200);
+	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
 	await page
 		.getByRole('complementary', { name: 'Workspace' })
 		.getByRole('button', { name: 'Widgets', exact: true })

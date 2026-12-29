@@ -48,6 +48,9 @@ The project title is Iris and the slug is `iris`.
   A view hides them until its definition lists one in `columns` or its saved layout shows it.
   A day filter on a `datetime` column covers that whole local day (`wholeDays`); the saved
   filter keeps the plain date.
+- `#iris-workspace-main` scrolls a table both ways, so the column header and one column (the title,
+  else the first) stick to it; other layouts scroll sideways inside `#database`. The pinned column
+  scrolls away when it would cover over 60% of the pane. `scripts/test-pinned-headers.ts` covers this.
 - A chart is a saved view layout beside table, calendar, gallery and board. Its
   presentation holds every setting: axis, date bucket, measure, series, bars, area or
   line, date range, hidden values and the percent, running total, average and hidden

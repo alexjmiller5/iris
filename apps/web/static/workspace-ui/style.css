@@ -148,6 +148,7 @@ svg {
 	padding: 0 13px;
 	position: sticky;
 	top: 0;
+	left: 0;
 	background: light-dark(#fff, #191919);
 	z-index: 3;
 }
@@ -353,8 +354,8 @@ svg {
 }
 #database > table + .count {
 	position: sticky;
-	inset-inline-start: 0;
-	width: min(100%, var(--table-width));
+	left: var(--grip-space);
+	width: min(calc(var(--pane-width) - var(--grip-space)), var(--table-width));
 }
 #database {
 	overflow-x: auto;
@@ -368,13 +369,24 @@ svg {
 	margin-right: calc(-1 * var(--workspace-right));
 	margin-left: calc(-1 * var(--table-gutter));
 	padding-left: var(--grip-space);
+	overflow: visible;
+	isolation: isolate;
+}
+/* A table widens the workspace; everything above it keeps to the visible pane. */
+#workspace:has(> #database > table) {
+	width: max-content;
+	min-width: 100%;
+}
+#workspace:has(> #database > table) > :not(#database, #bulkbar) {
+	position: sticky;
+	left: var(--workspace-inset);
+	width: calc(var(--pane-width) - var(--workspace-inset) - var(--workspace-right));
 }
 #database tbody td {
 	vertical-align: top;
 }
 #database :is(th, td).selection-cell {
 	border: 0;
-	background: transparent;
 }
 #database .row-handle {
 	left: calc(-1 * var(--grip-space));
@@ -510,7 +522,7 @@ td:last-child {
 		button[data-action='cell']:enabled,
 		button[data-action='toggle-property']:enabled
 	) {
-	background: var(--hover);
+	background: linear-gradient(var(--hover) 0 0) light-dark(#fff, #191919);
 	cursor: pointer;
 }
 #database
@@ -1870,9 +1882,43 @@ button,
 }
 #database th {
 	position: sticky;
-	top: 0;
-	z-index: 3;
+	top: 46px;
+	z-index: 6;
 	background: light-dark(#fff, #191919);
+}
+#database :is(th, td):is(.selection-cell, .pinned-column) {
+	position: sticky;
+	left: var(--grip-space);
+	z-index: 4;
+	background: light-dark(#fff, #191919);
+}
+#database :is(th, td).pinned-column {
+	--pinned-start: calc(var(--grip-space) + 36px);
+	/* Scroll away with the rest when pinning would cover over 60% of the pane. */
+	left: min(
+		var(--pinned-start),
+		(var(--pane-width) * 0.6 - var(--pinned-start) - var(--pinned-width)) * 999
+	);
+}
+#database td.pinned-column:has(.expanding-cell-input) {
+	z-index: 5;
+}
+#database th:is(.selection-cell, .pinned-column) {
+	z-index: 7;
+}
+/* Covers the gutter that holds the row handle. */
+#database .selection-cell::before {
+	content: '';
+	position: absolute;
+	inset: 0 100% 0 calc(-1 * var(--grip-space));
+	background: inherit;
+}
+/* Keyboard focus lands clear of the header and the pinned column. */
+#database > table td:not(.selection-cell, .pinned-column) :is(button, input, textarea, a) {
+	scroll-margin: 84px 0 0 calc(var(--table-gutter) + var(--pinned-width));
+}
+#database > table :is(.selection-cell, .pinned-column) :is(button, input, textarea) {
+	scroll-margin-top: 84px;
 }
 #database .count button {
 	margin-left: 7px;

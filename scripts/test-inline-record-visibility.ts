@@ -48,7 +48,8 @@ try {
 			const main = el.closest('main')!;
 			return main.getBoundingClientRect().left + main.clientWidth - el.getBoundingClientRect().right;
 		});
-		expect(Math.abs(gap), `Table right edge at ${width}px`).toBeLessThan(1);
+		// A wide table runs past the pane, which scrolls it.
+		expect(gap, `Table right edge at ${width}px`).toBeLessThan(1);
 	}
 	await page.setViewportSize({ width: 1280, height: 800 });
 
