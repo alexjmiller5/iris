@@ -35,7 +35,7 @@ try {
 		window.fetch = (input, init) => {
 			if (input === '/api/soma-session' && init?.method === 'POST')
 				controls.restoreDuringLoading =
-					controls.restoreDuringLoading || !document.querySelector('#workspace-loading[hidden]');
+					controls.restoreDuringLoading || !document.querySelector('.iris-workspace[data-loaded]');
 			return fetch(input, init);
 		};
 	});
@@ -54,7 +54,7 @@ try {
 	});
 	try {
 		await page.goto(origin + '/workspace', { waitUntil: 'domcontentloaded' });
-		const skeleton = page.locator('#workspace-loading');
+		const skeleton = page.locator('#workspace-startup');
 		await expect(skeleton).toBeVisible();
 		await expect(skeleton.locator('span').first()).toBeVisible();
 		await expect(page.getByText(/^Loading workspace/)).toHaveCount(0);
@@ -68,12 +68,12 @@ try {
 	}
 	const startup = await page.evaluateHandle(controls);
 	await expect.poll(() => startup.evaluate((state) => Boolean(state.releaseSnapshot))).toBe(true);
-	await expect(page.locator('#workspace-loading')).toBeVisible();
+	await expect(page.locator('#workspace-startup')).toBeVisible();
 	await page.evaluate(() => window.dispatchEvent(new Event('online')));
 	await startup.evaluate((state) => state.releaseSnapshot?.());
 	await expect.poll(() => startup.evaluate((state) => state.restoreDuringLoading)).toBe(false);
 	await expect(page.getByRole('button', { name: 'Connect to a hub', exact: true })).toBeVisible();
-	await expect(page.locator('#workspace-loading')).toBeHidden();
+	await expect(page.locator('#workspace-startup')).toBeHidden();
 	const workspace = page.getByRole('button', { name: 'Workspace menu', exact: true });
 	await expect(workspace).toHaveText('');
 	const logo = workspace.locator('img');

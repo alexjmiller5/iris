@@ -38,19 +38,9 @@
 			<p id="workspace-sync-detail"></p>
 			<button type="button" id="workspace-sync-action" hidden></button>
 		</div>
-		<section id="workspace">
-			<div id="heading"></div>
-			<div id="toolbar"></div>
-			<div id="filterbar" hidden></div>
-			<div id="bulkbar" hidden></div>
-			<p id="workspace-error" class="catalog-error" role="alert" hidden></p>
-			<p id="workspace-status" role="status" hidden></p>
-			<div
-				id="workspace-loading"
-				class="loading-skeleton"
-				role="status"
-				aria-label="Opening workspace"
-			>
+		<div id="workspace-startup" role="status" aria-label="Opening workspace">
+			<div class="startup-title" aria-hidden="true"></div>
+			<div class="loading-skeleton">
 				<div aria-hidden="true">
 					<span></span><span></span><span></span><span></span><span></span>
 				</div>
@@ -70,6 +60,15 @@
 					<span></span><span></span><span></span><span></span><span></span>
 				</div>
 			</div>
+		</div>
+		<section id="workspace">
+			<div id="heading"></div>
+			<div id="toolbar"></div>
+			<div id="filterbar" hidden></div>
+			<div id="bulkbar" hidden></div>
+			<p id="workspace-error" class="catalog-error" role="alert" hidden></p>
+			<p id="workspace-status" role="status" hidden></p>
+			<div id="workspace-loading" class="loading-skeleton" role="status" hidden></div>
 			<div id="record-loading" hidden></div>
 			<div id="database" aria-busy="false"></div>
 		</section>

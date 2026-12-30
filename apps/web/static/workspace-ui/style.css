@@ -172,7 +172,8 @@ svg {
 #top [data-action='favorite'].starred svg path {
 	fill: currentColor;
 }
-#workspace {
+#workspace,
+#workspace-startup {
 	--workspace-inset: clamp(36px, 5.4vw, 92px);
 	--workspace-right: var(--workspace-inset);
 	padding: 46px var(--workspace-right) 75px var(--workspace-inset);
@@ -851,7 +852,8 @@ td > .footer-new {
 	#sidebar {
 		--sidebar-width: 184px;
 	}
-	#workspace {
+	#workspace,
+	#workspace-startup {
 		--workspace-inset: 38px;
 		--workspace-right: 25px;
 	}
@@ -868,7 +870,8 @@ td > .footer-new {
 		inset: 46px auto 0 0;
 		box-shadow: 4px 0 16px light-dark(#0002, #00000044);
 	}
-	#workspace {
+	#workspace,
+	#workspace-startup {
 		--workspace-inset: 36px;
 		padding-top: 26px;
 		--workspace-right: 14px;
@@ -1885,21 +1888,27 @@ button,
 #workspace-loading {
 	margin-top: 8px;
 }
-.iris-workspace:not([data-loaded]) #heading::before {
-	content: '';
-	display: block;
+/* One set of ghost bars covers startup. The tables loading behind it never move it. */
+#workspace-startup {
+	position: absolute;
+	inset: 46px 0 auto;
+}
+.startup-title {
 	width: min(220px, 60%);
 	height: 28px;
-	margin: 8px 0 22px;
+	margin: 8px 0 73px;
 	border-radius: 5px;
 	background: light-dark(#e9e9e7, #303030);
 }
-.iris-workspace:not([data-loaded])
-	:is(#top > *, #heading > *, #toolbar, #filterbar, #bulkbar, #database, #peek) {
-	visibility: hidden;
+.iris-workspace[data-loaded] #workspace-startup {
+	display: none;
 }
-.iris-workspace:not([data-loaded]) #workspace-loading {
-	display: block !important;
+.iris-workspace:not([data-loaded]) #iris-workspace-main {
+	position: relative;
+	overflow: hidden;
+}
+.iris-workspace:not([data-loaded]) :is(#top > *, #workspace, #workspace *, #peek) {
+	visibility: hidden;
 }
 
 .table-continuation.fetching {

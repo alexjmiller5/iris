@@ -36,6 +36,8 @@ The project title is Iris and the slug is `iris`.
   title, views and columns from memory, `openLocalTable` draws them with ghost rows, and
   the rows join later. The latest navigation owns the screen (`startNavigation`); check it
   after every await that can change the screen. Do not add a loading lock to tab switching.
+  While Iris opens, `#workspace-startup` alone shows ghost bars and hides the workspace until
+  `data-loaded` is set. `scripts/test-workspace-startup.ts` checks every frame of that.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.

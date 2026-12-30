@@ -2,7 +2,7 @@ import { chromium, expect } from "@playwright/test";
 import { enrollmentHub } from "./enrollment-hub";
 import { logDDL } from "./workspace-regression-hub";
 
-/** Startup: the sidebar starts closed and nothing but ghost loaders shows before the table loads. */
+/** Startup: the sidebar starts closed and one still set of ghost bars shows until the table loads. */
 const origin = process.env.IRIS_TEST_ORIGIN ?? "http://127.0.0.1:19640";
 if (new URL(origin).hostname !== "127.0.0.1")
   throw new Error("Use the disposable local workspace.");
@@ -29,11 +29,11 @@ const browser = await chromium.launch({
   executablePath: process.env.IRIS_CHROME,
   headless: true,
 });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  ignoreHTTPSErrors: true,
+});
 try {
-  await page.route(origin + "/api/soma-session", (route) =>
-    route.fulfill({ status: 503 }),
-  );
   await page.goto(origin + "/workspace");
   await page
     .getByRole("button", { name: "Connect to a hub", exact: true })
@@ -73,6 +73,31 @@ try {
   await page.addInitScript(() => {
     const frames: unknown[] = [];
     (window as any).__frames = frames;
+    // A slow device, so every loading step paints.
+    const postMessage = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...args) {
+      setTimeout(() => Reflect.apply(postMessage, this, args), 60);
+    };
+    // Where every visible ghost bar sits, the title's included.
+    const ghosts = () =>
+      [
+        ...document.querySelectorAll(
+          ".startup-title, .loading-skeleton span, .ghost-row span",
+        ),
+      ]
+        .filter((bar) =>
+          bar.checkVisibility({
+            visibilityProperty: true,
+            opacityProperty: true,
+          }),
+        )
+        .map((bar) => {
+          const { x, y, width, height } = bar.getBoundingClientRect();
+          // Without height it is not painted: the stylesheet is still on its way.
+          return height && [x, y, width].map(Math.round).join(",");
+        })
+        .filter(Boolean)
+        .join(" ");
     const sample = () => {
       const root = document.querySelector(".iris-workspace");
       const visible = (s: string) => {
@@ -108,75 +133,81 @@ try {
           !!root &&
           !root.classList.contains("sidebar-closed") &&
           visible("#sidebar"),
-        skeleton: visible("#workspace-loading"),
+        skeleton: visible("#workspace-startup"),
+        ghosts: ghosts(),
         sidebarMoving: document
           .getAnimations()
           .some(
             (a) =>
               (a.effect as KeyframeEffect | null)?.target?.id === "sidebar",
           ),
-        ghostRows: document.querySelectorAll("#workspace-loading > div").length,
         top: seen("#top"),
         heading: seen("#heading"),
         toolbar: seen("#toolbar"),
         status: seen("#workspace-status"),
         database: seen("#database"),
       });
-      if (!frames.some((f: any) => f.database.includes("Garden redesign")))
-        requestAnimationFrame(sample);
+      requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
   });
-  // A fresh launch opens the bare address, like the desktop app does.
-  await page.goto(origin + "/workspace");
-  await expect(
-    page.locator("#database").getByText("Garden redesign"),
-  ).toBeVisible();
-  if (shots) await page.screenshot({ path: `${shots}/startup-loaded.png` });
-  const frames = (await page.evaluate(() => (window as any).__frames)) as any[];
-  const distinct = frames.filter(
-    (f, i) =>
-      i === 0 ||
-      JSON.stringify({ ...f, t: 0 }) !==
-        JSON.stringify({ ...frames[i - 1], t: 0 }),
-  );
-  if (process.env.IRIS_TEST_DEBUG)
-    console.log(JSON.stringify(distinct, null, 1));
-  const loaded = frames.findIndex((f) =>
-    f.database.includes("Garden redesign"),
-  );
-  const before = frames.slice(0, loaded);
-  expect(
-    frames.every((f) => !f.sidebarOpen),
-    "sidebar starts closed",
-  ).toBe(true);
-  for (const f of before)
+  /** Opens Iris and checks every frame until `rows` shows, then a while longer. */
+  const launch = async (name: string, path: string, rows: string) => {
+    await page.goto(origin + path);
+    await expect(page.locator("#database").getByText(rows)).toBeVisible();
+    await page.waitForTimeout(1500);
+    if (shots) await page.screenshot({ path: `${shots}/startup-${name}.png` });
+    const frames = (await page.evaluate(
+      () => (window as any).__frames,
+    )) as any[];
+    const loaded = frames.findIndex((f) => f.database.includes(rows));
+    const before = frames.slice(0, loaded);
     expect(
-      {
-        top: f.top,
-        heading: f.heading,
-        toolbar: f.toolbar,
-        status: f.status,
-        database: f.database,
-      },
-      `nothing but loaders at ${f.t} ms`,
-    ).toEqual({ top: "", heading: "", toolbar: "", status: "", database: "" });
-  expect(
-    before.some((f) => f.skeleton),
-    "ghost loaders show while loading",
-  ).toBe(true);
-  expect(
-    frames.some((f) => /Fixture record/.test(f.database + f.heading)),
-    "no other table paints first",
-  ).toBe(false);
-  const counts = new Set(
-    before.filter((f) => f.skeleton).map((f) => f.ghostRows),
+      frames.every((f) => !f.sidebarOpen),
+      `${name}: sidebar starts closed`,
+    ).toBe(true);
+    for (const f of before)
+      expect(
+        {
+          top: f.top,
+          heading: f.heading,
+          toolbar: f.toolbar,
+          status: f.status,
+          database: f.database,
+        },
+        `${name}: nothing but loaders at ${f.t} ms`,
+      ).toEqual({
+        top: "",
+        heading: "",
+        toolbar: "",
+        status: "",
+        database: "",
+      });
+    expect(
+      new Set(
+        before.slice(before.findIndex((f) => f.ghosts)).map((f) => f.ghosts),
+      ).size,
+      `${name}: one set of ghost bars holds still until the rows show`,
+    ).toBe(1);
+    expect(
+      frames.slice(loaded).some((f) => f.ghosts),
+      `${name}: no ghost bars once the rows show`,
+    ).toBe(false);
+    expect(
+      frames.some((f) => f.sidebarMoving),
+      `${name}: the sidebar never slides on open`,
+    ).toBe(false);
+  };
+  // A fresh launch opens the bare address, like the desktop app does.
+  await launch("saved-table", "/workspace", "Garden redesign");
+  await launch("link", "/workspace?table=widgets", "Fixture record");
+  await launch("other-table", "/workspace", "Fixture record");
+  await launch(
+    "record",
+    "/workspace?table=widgets&row=fixture-record",
+    "Fixture record",
   );
-  expect([...counts], "ghost rows appear all at once").toEqual([6]);
-  expect(
-    frames.some((f) => f.sidebarMoving),
-    "the sidebar never slides on open",
-  ).toBe(false);
+  await launch("saved-record", "/workspace", "Fixture record");
   // A person toggling it still gets the slide.
   await page
     .getByRole("button", { name: "Expand sidebar", exact: true })

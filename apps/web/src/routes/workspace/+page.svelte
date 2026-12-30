@@ -264,7 +264,7 @@
 		let worker: WorkspaceDatabase;
 		function failStartup(error: unknown) {
 			startupError = message(error);
-			document.querySelector('#workspace-loading')?.setAttribute('hidden', '');
+			document.querySelector('#workspace-startup')?.setAttribute('hidden', '');
 		}
 		try {
 			worker = new WorkspaceDatabase();
@@ -429,11 +429,7 @@
 			})
 			.finally(() => {
 				clearTimeout(startupTimer);
-				if (!disposed) {
-					startupSlow = false;
-					if (document.querySelector('#database[aria-busy=false]'))
-						document.querySelector('#workspace-loading')?.setAttribute('hidden', '');
-				}
+				if (!disposed) startupSlow = false;
 			});
 		return () => {
 			disposed = true;
