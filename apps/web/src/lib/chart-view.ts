@@ -196,7 +196,7 @@ export async function renderChart(
 						backgroundColor: spans.map(({ name }) => fillOf(name)),
 						grouped: false,
 						minBarLength: 1,
-						maxBarThickness: 60
+						maxBarThickness: 160
 					}
 				]
 			: stacked
