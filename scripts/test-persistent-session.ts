@@ -186,12 +186,15 @@ try {
 	await expect(panel).toBeVisible();
 	await expect(panel).toContainText('All changes are synced to Soma.');
 	await page.keyboard.press('Escape');
+	// Iris refuses an edit made on a row it has not redrawn since the pull.
+	await expect(syncedRow.getByRole('button', {name:/^Quantity for/})).toHaveText('51');
 	await context.setOffline(true);
 	await syncedRow.getByRole('button', {
 		name:'Add to Related record'
 	}).click();
 	await page.getByRole('textbox', {name:'Search Related record'}).fill('Second record');
 	await page.getByRole('button', {name:'Second record',exact:true}).click();
+	await expect(syncedRow.getByRole('button', {name:'Open Second record'})).toBeVisible();
 	await editTitle('Saved while pulling','Title with deleted link');
 	await expect(syncedRow).toContainText('Title with deleted link');
 
@@ -208,6 +211,11 @@ try {
 		timeout: 20_000
 	}).toEqual({ title: 'Title with deleted link', related: null });
 	await expect(sync).toHaveAccessibleName('Up to date');
+	// An open row focuses its title, which holds back table updates, so let the merged row arrive first.
+	await expect(syncedRow.getByRole('button', {name:'Add to Related record'})).toBeVisible({ timeout: 20_000 });
+	await expect(page.locator('[data-record="second-record"]')).toHaveCount(0);
+	// The Open button takes clicks only while its cell is hovered.
+	await syncedRow.locator('td[data-col="name"]').hover();
 	await syncedRow.getByRole('button', {name:'Open Title with deleted link'}).click();
 	const issue = page.getByText('The linked record was deleted or is unavailable.', {exact:true});
 	await expect(issue).toBeVisible();

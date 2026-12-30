@@ -38,6 +38,10 @@ export async function regressionHub(source: string, origin: string, port = 0, op
 		('fixture-record','Fixture record','Original body','Dynamic','["Dynamic"]'),
 		('second-record','Second record','Second body','Dynamic',NULL),
 		('legacy-record','Legacy record','Legacy body','Dynamic','["Legacy","Dynamic"]');`);
+	// A hub that cannot see the fixture's columns skips every column rule without an error.
+	const { propertiesFor } = await import(resolve(source, 'worker/src/validate.js'));
+	if (!(await propertiesFor(db, 'widgets')).length)
+		throw new Error(`The Soma checkout at ${source} does not read this fixture's column definitions. Update it to match Iris.`);
 	const handler = options.wrap?.(worker) ?? worker;
 	const changes = await fixtureChanges(source);
 	const server = Bun.serve({ hostname: '127.0.0.1', port, async fetch(request, bun) {
