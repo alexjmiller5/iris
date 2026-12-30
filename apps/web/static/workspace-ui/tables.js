@@ -202,17 +202,24 @@ async function toggleFavorite(button) {
 		flushDeferredRefresh();
 	}
 }
-function tableLinks(favorites) {
+function tableLinks(section) {
+	const favorites = section === 'favorite';
 	const ordered =
 		favorites && !favoriteState.unavailable
 			? activeFavoritePins().flatMap((pin) => tableEntries.filter((table) => table.id === pin.tbl))
-			: tableEntries.filter((table) => !favorites || table.favorite);
+			: tableEntries.filter((table) =>
+					favorites ? table.favorite : Boolean(table.sqlView) === (section === 'calculated')
+				);
 	return ordered
 		.map((table) =>
 			action(
 				'open-table',
 				'',
-				icon('table') + '<span>' + esc(table.title) + '</span>' + tableMark(table),
+				(viewMark(table) || icon('table')) +
+					'<span>' +
+					esc(table.title) +
+					'</span>' +
+					tableMark(table),
 				table.id === activeTableId ? 'active' : '',
 				'data-table="' +
 					esc(table.id) +

@@ -1,16 +1,76 @@
 const columnButton = (id) => $('#database .head-cell[data-field="' + CSS.escape(id) + '"]');
 let describedColumn = null;
 
-function readOnlyMark(reason) {
+function hintMark(label, text, symbol) {
 	return (
-		'<span class="read-only-mark" role="img" aria-label="Read only. ' +
-		esc(reason) +
-		'" data-read-only="' +
-		esc(reason) +
+		'<span class="hint-mark" role="img" aria-label="' +
+		esc(label + '. ' + text) +
+		'" data-hint-label="' +
+		esc(label) +
+		'" data-hint="' +
+		esc(text) +
 		'">' +
-		icon('pencil-off') +
+		icon(symbol) +
 		'</span>'
 	);
+}
+const readOnlyMark = (reason) => hintMark('Read only', reason, 'pencil-off');
+const tableTitle = (id) => tableEntries.find((table) => table.id === id)?.title ?? id;
+/** The tables a SQL view reads, and the views that read this table. */
+function linkedTables(table) {
+	return {
+		sources: table?.sources ?? [],
+		users: tableEntries.filter(({ sources }) => sources?.includes(table?.id)).map(({ id }) => id)
+	};
+}
+function viewMark(table) {
+	if (!table?.sqlView) return '';
+	const names = (table.sources ?? []).map(tableTitle).join(', ');
+	return hintMark(
+		'SQL view',
+		'It holds no data of its own.' + (names ? ' It reads ' + names + '.' : ''),
+		'table-shortcut'
+	);
+}
+function linkedTablesButton(table) {
+	const { sources, users } = linkedTables(table);
+	const text = [
+		sources.length ? 'Reads from ' + sources.map(tableTitle).join(', ') + '.' : '',
+		users.length ? 'Used by ' + users.map(tableTitle).join(', ') + '.' : ''
+	]
+		.filter(Boolean)
+		.join(' ');
+	return text
+		? action(
+				'linked-tables',
+				'Linked tables',
+				icon('link'),
+				'tool',
+				'aria-haspopup="dialog" aria-controls="menu" aria-expanded="false" data-hint-label="Linked tables" data-hint="' +
+					esc(text) +
+					'"',
+				''
+			)
+		: '';
+}
+function linkedTablesMenu(table) {
+	const { sources, users } = linkedTables(table);
+	const list = (label, ids) =>
+		ids.length
+			? menuLabel(label) +
+				ids
+					.map((id) => {
+						const entry = tableEntries.find((other) => other.id === id);
+						return item(
+							'open-table',
+							'<span>' + esc(tableTitle(id)) + '</span>',
+							entry?.sqlView ? 'table-shortcut' : 'table',
+							entry ? 'data-table="' + esc(id) + '"' : 'disabled'
+						);
+					})
+					.join('')
+			: '';
+	return list('Reads from', sources) + list('Used by', users);
 }
 function tableMark(table) {
 	return table?.readOnly
@@ -168,15 +228,15 @@ function installColumnEditor() {
 	for (const eventName of ['pointerover', 'focusin'])
 		document.addEventListener(eventName, (event) => {
 			const mark =
-				event.target.closest('[data-read-only]') ??
+				event.target.closest('[data-hint]') ??
 				(eventName === 'focusin' &&
 					event.target.matches('button:focus-visible') &&
-					event.target.querySelector('[data-read-only]'));
+					event.target.querySelector('[data-hint]'));
 			if (mark && !drag && $('#menu').hidden)
 				showPropertyHint(
 					eventName === 'focusin' ? event.target : mark,
-					'Read only',
-					mark.dataset.readOnly
+					mark.dataset.hintLabel,
+					mark.dataset.hint
 				);
 		});
 	for (const eventName of ['pointerout', 'focusout'])
@@ -185,7 +245,7 @@ function installColumnEditor() {
 				describedColumn &&
 				(eventName === 'focusout'
 					? event.target === describedColumn
-					: describedColumn.matches('[data-read-only]') && event.target.contains(describedColumn))
+					: describedColumn.matches('[data-hint]') && event.target.contains(describedColumn))
 			)
 				hideColumnDescription();
 		});

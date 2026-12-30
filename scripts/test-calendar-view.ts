@@ -23,6 +23,8 @@ try {
 		`CREATE VIEW made_widgets AS SELECT id, title, made, CASE WHEN quantity = 7 THEN 'Film' ELSE 'Book' END AS medium,
 		'fixture-record' AS widget_id, NULL AS deleted_at FROM widgets WHERE made IS NOT NULL AND deleted_at IS NULL`
 	);
+	logDDL(hub.db, 'CREATE VIEW made_twice AS SELECT * FROM made_widgets WHERE id NOT IN (SELECT value FROM json_each(\'[]\'))');
+	hub.db.db.run("INSERT INTO catalog_tables (id,display,purpose) VALUES ('made_twice','title','Fixture view')");
 	// Past the 50,000-row download limit: the dated rows are the oldest, so none is in the window.
 	hub.db.db.exec(`
 		INSERT INTO widgets (id,title,quantity,made,created_at,updated_at,hub_at) VALUES
@@ -67,6 +69,11 @@ try {
 	const entry = (date: string, text: string) => day(date).locator('.month-entry', { hasText: text });
 
 	await expect(entry('2026-03-10', 'New book')).toBeVisible({ timeout: 45_000 });
+	// Each view names what it reads itself, not what the view below it reads.
+	const hint = (table: string) =>
+		page.locator(`#sidebar [data-table=${table}] [data-hint-label="SQL view"]`).first();
+	await expect(hint('made_widgets')).toHaveAttribute('data-hint', /It reads Widgets\.$/);
+	await expect(hint('made_twice')).toHaveAttribute('data-hint', /It reads Made widgets\.$/);
 	const month = page.getByRole('button', { name: 'Choose month' });
 	const year = page.getByRole('button', { name: 'Choose year' });
 	await expect(month).toHaveText('March');

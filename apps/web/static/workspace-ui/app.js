@@ -190,7 +190,7 @@ function sidebarSection(id, label, extra = '') {
 		'-pages" ' +
 		(open ? '' : 'hidden') +
 		'>' +
-		tableLinks(id === 'favorite') +
+		tableLinks(id) +
 		'</div>'
 	);
 }
@@ -220,7 +220,8 @@ function sidebar() {
 		) +
 		action('home', '', icon('home') + ' Home') +
 		(tableEntries.some((table) => table.favorite) ? sidebarSection('favorite', 'Favorites') : '') +
-		sidebarSection('private', 'Private');
+		sidebarSection('private', 'Private') +
+		(tableEntries.some((table) => table.sqlView) ? sidebarSection('calculated', 'Calculated') : '');
 }
 const syncIcons = {
 	connect: 'link',
@@ -292,6 +293,7 @@ function renderTop() {
 	window.irisWorkspaceConnectionChanged();
 }
 function heading() {
+	const table = tableEntries.find((entry) => entry.id === activeTableId);
 	$('#heading').innerHTML =
 		'<span class="big-icon">' +
 		icon('table') +
@@ -303,7 +305,9 @@ function heading() {
 				esc(hubWindow.label) +
 				'</span>'
 			: '') +
-		tableMark(tableEntries.find((entry) => entry.id === activeTableId));
+		viewMark(table) +
+		tableMark(table) +
+		linkedTablesButton(table);
 }
 const viewStripObserver = new ResizeObserver(layoutViewTabs);
 function layoutViewTabs() {
@@ -1810,9 +1814,15 @@ function reanchorMenu() {
 }
 function closeMenu() {
 	if (
-		['page-defaults', 'more-views', 'chart-options', 'group', 'pick-month', 'pick-year'].includes(
-			menuAnchor?.dataset.action
-		)
+		[
+			'page-defaults',
+			'more-views',
+			'chart-options',
+			'group',
+			'pick-month',
+			'pick-year',
+			'linked-tables'
+		].includes(menuAnchor?.dataset.action)
 	)
 		menuAnchor.setAttribute('aria-expanded', 'false');
 	menuAnchor = null;
@@ -2464,7 +2474,6 @@ document.addEventListener('click', (event) => {
 			break;
 		case 'sidebar-section': {
 			const section = button.dataset.section;
-			if (section !== 'favorite' && section !== 'private') break;
 			const open = collapsedSections.has(section);
 			if (open) collapsedSections.delete(section);
 			else collapsedSections.add(section);
@@ -2473,6 +2482,10 @@ document.addEventListener('click', (event) => {
 			$('#' + section + '-pages').hidden = !open;
 			break;
 		}
+		case 'linked-tables':
+			showMenu(button, linkedTablesMenu(tableEntries.find((entry) => entry.id === activeTableId)));
+			button.setAttribute('aria-expanded', 'true');
+			break;
 		case 'undo-saved':
 			void undoSavedWorkspaceChange();
 			break;

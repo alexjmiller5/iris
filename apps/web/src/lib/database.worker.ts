@@ -2,6 +2,7 @@
 import { prepareLocalCatalog } from '../../../../scripts/local-catalog';
 import { boundEnrollmentEndpoint, enrollmentEndpoint } from './enrollment-binding';
 import { hubTotals, hubViewState, readHubViews, storeHubTotals, storeHubView } from './hub-views';
+import { namedSources } from './view-sources';
 import { rejectionSnapshot } from './rejection-inbox';
 import {
 	readCachedRows,
@@ -366,17 +367,54 @@ async function openSnapshot() {
 	return { ...(await snapshot()), hubEndpoint: await boundEnrollmentEndpoint(db) };
 }
 
+let knownSources = { key: '', sources: {} as Record<string, string[]> };
+/** Every SQL view with the tables and views it reads. Nothing runs: the statements are only prepared. */
+async function viewSources() {
+	const stored = await db.all(
+		"SELECT type, name, sql FROM sqlite_master WHERE type IN ('table','view')"
+	);
+	const names = new Set(stored.map((row) => row.name)); // Leaves out json_each and the like.
+	const views = stored
+		.filter((row) => row.type === 'view')
+		.map((row) => ({ name: String(row.name), sql: String(row.sql) }));
+	const key = JSON.stringify(views);
+	if (knownSources.key === key) return knownSources.sources;
+	const sources: Record<string, string[]> = {};
+	let complete = true;
+	for (const view of views) {
+		const reads: NonNullable<typeof dependencyReads> = [];
+		dependencyReads = reads;
+		try {
+			for await (const statement of sqlite.statements(
+				connection!,
+				`SELECT * FROM main.${qident(view.name)}`
+			))
+				void statement;
+		} catch {
+			complete = false; // A table it reads is still on its way to this device.
+		} finally {
+			dependencyReads = undefined;
+		}
+		sources[view.name] = namedSources(
+			view,
+			reads.flatMap(({ name }) => (name && names.has(name) ? name : []))
+		);
+	}
+	if (complete) knownSources = { key, sources };
+	return sources;
+}
+
 async function snapshot(): Promise<WorkspaceSnapshot> {
 	const status = await syncStatus(db);
 	const catalog = await local.catalog({});
-	const views = new Set(
-		(await db.all("SELECT name FROM sqlite_master WHERE type='view'")).map((row) => row.name)
-	);
+	const views = await viewSources();
 	return {
 		catalog: {
 			...catalog,
 			tables: catalog.tables.map((table) =>
-				views.has(table.id) ? { ...table, sqlView: true, readOnly: true } : table
+				views[String(table.id)]
+					? { ...table, sqlView: true, readOnly: true, sources: views[String(table.id)] }
+					: table
 			)
 		},
 		status,

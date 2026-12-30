@@ -83,6 +83,7 @@ function renderWorkspaceTabs(focus = false) {
 		.map((tab) => {
 			const label = tabTitle(tab);
 			const selected = tab === activeWorkspaceTab;
+			const table = tableEntries.find((entry) => entry.id === tab.entries[tab.index].table);
 			const attrs = 'data-workspace-tab="' + tab.id + '"';
 			return (
 				'<div class="workspace-tab" data-tab-item="' +
@@ -95,10 +96,7 @@ function renderWorkspaceTabs(focus = false) {
 				action(
 					'switch-workspace-tab',
 					label,
-					'<span>' +
-						esc(label) +
-						'</span>' +
-						tableMark(tableEntries.find((entry) => entry.id === tab.entries[tab.index].table)),
+					'<span>' + esc(label) + '</span>' + viewMark(table) + tableMark(table),
 					'workspace-tab-label',
 					attrs +
 						' draggable="true" role="tab" aria-controls="workspace" aria-selected="' +

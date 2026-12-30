@@ -2891,7 +2891,7 @@ button,
 	}
 }
 
-.read-only-mark {
+.hint-mark {
 	display: inline-grid;
 	place-items: center;
 	flex: none;
@@ -2901,16 +2901,21 @@ button,
 	color: light-dark(#77756f, #aaa8a3);
 	cursor: help;
 }
-.read-only-mark:hover {
+.hint-mark:hover {
 	background: var(--hover);
 	color: var(--text);
 }
-.read-only-mark .ico {
+.hint-mark .ico {
 	width: 14px;
 	height: 14px;
 	pointer-events: none;
 }
-#heading .read-only-mark .ico {
+@media (max-width: 630px) {
+	#top .hint-mark[data-hint-label='SQL view'] {
+		display: none;
+	}
+}
+#heading .hint-mark .ico {
 	width: 19px;
 	height: 19px;
 }
@@ -4031,4 +4036,8 @@ button,
 }
 #new-view-chart[hidden] {
 	display: none;
+}
+#sidebar .hint-mark[data-hint-label='SQL view'] .ico {
+	width: 16px;
+	height: 16px;
 }

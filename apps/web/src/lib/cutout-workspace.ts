@@ -57,7 +57,7 @@ type Column = {
 	readOnly: boolean;
 };
 type Entry = { column: Column; property: Property | null };
-type Table = { id: string; title: string; readOnly: boolean; sqlView: boolean };
+type Table = { id: string; title: string; readOnly: boolean; sqlView: boolean; sources: string[] };
 type ActionColumn = {
 	id: string;
 	actionId: string;
@@ -526,7 +526,8 @@ export class CutoutWorkspace {
 			id: String(table.id),
 			title: titleOf(table),
 			readOnly: Boolean(table.readOnly),
-			sqlView: Boolean(table.sqlView)
+			sqlView: Boolean(table.sqlView),
+			sources: Array.isArray(table.sources) ? table.sources.map(String) : []
 		}));
 		return { availableTables, tables };
 	}
