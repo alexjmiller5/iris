@@ -164,7 +164,7 @@ function referenceCell(col, row, inPeek) {
 }
 async function openReference(table, id) {
 	if (newRecord) {
-		showWriteError('Create or close this page before opening another page.', true);
+		showWriteError('Create or close this row before opening another row.', true);
 		return;
 	}
 	const location = {
@@ -197,7 +197,7 @@ function referencePicker(anchor, row, col) {
 function parsePropertyInput(input, col) {
 	const text = input.value;
 	if (input.validity.badInput) return { error: 'Enter a valid number.' };
-	if (col.id === 'name' && !text.trim()) return { error: 'Enter a page title.' };
+	if (col.id === 'name' && !text.trim()) return { error: 'Enter a row title.' };
 	if (text === '') return { value: null };
 	if (col.type === 'number' || col.type === 'int') {
 		const value = Number(text);

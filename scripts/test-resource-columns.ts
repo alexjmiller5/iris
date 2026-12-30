@@ -94,14 +94,14 @@ try {
 		});
 	});
 	await page.goto((process.env.IRIS_TEST_ORIGIN ?? 'http://127.0.0.1:19626') + '/workspace');
-	await page.getByRole('button', { name: 'Add property', exact: true }).click();
-	const property = page.getByRole('dialog', { name: 'Add property' });
-	await property.getByRole('button', { name: /^Property type:/ }).click();
+	await page.getByRole('button', { name: 'Add column', exact: true }).click();
+	const property = page.getByRole('dialog', { name: 'Add column' });
+	await property.getByRole('button', { name: /^Column type:/ }).click();
 	await expect(property.getByRole('button', { name: 'Note Files', exact: true })).toBeVisible();
 	await expect(property.getByRole('button', { name: 'Files', exact: true })).toBeVisible();
 	const noteFiles = property.getByRole('button', { name: 'Note Files', exact: true });
 	await noteFiles.click();
-	await expect(property.getByRole('button', { name: 'Property type: Note Files' })).toBeVisible();
+	await expect(property.getByRole('button', { name: 'Column type: Note Files' })).toBeVisible();
 	await property.getByRole('button', { name: 'Cancel', exact: true }).click();
 	const addDoc = page.getByRole('button', { name: 'Add to Documents' });
 	const dialog = page.locator('#resource-dialog');

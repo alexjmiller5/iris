@@ -5,9 +5,9 @@ web page. Selection is explicit and clears when that page reloads. **Export** sa
 the selected committed rows as JSON or CSV, with a separate CSV metadata download.
 The export retains the loaded-page coverage and freshness caveats.
 
-Open **Selection**, choose a property and value, then **Apply to selected**. Empty
+Open **Selection**, choose a column and value, then **Apply to selected**. Empty
 text stays empty text; **Clear value (null)** explicitly clears a value. The same
-property editors and catalog options used by individual records are available.
+column editors and catalog options used by individual records are available.
 **Move selected to trash** soft-deletes the selected records.
 
 Each record uses a fresh full row and its revision through the ordinary validated

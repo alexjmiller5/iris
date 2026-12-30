@@ -110,7 +110,7 @@ try {
 	expect((await hub.approve(link)).status).toBe(200);
 	await page.getByRole('button', { name: 'Widgets', exact: true }).click();
 	if (process.env.IRIS_TEST_PAGE_DEFAULTS) {
-		const pencil = page.getByRole('button', { name: 'New page defaults', exact: true });
+		const pencil = page.getByRole('button', { name: 'New row defaults', exact: true });
 		await expect(pencil).toBeVisible();
 		await expect(page.locator('#toolbar .new-button')).toHaveCSS('height', '28px');
 		for (const width of [390, 1600])
@@ -131,14 +131,14 @@ try {
 		await expect(defaults.locator('[data-default-field=status]')).toContainText('To Do');
 		await expect(defaults.locator('[data-default-field=scheduled_on]')).toContainText('Today');
 		await expect(defaults).toContainText('03:00');
-		await defaults.getByPlaceholder('Find a property').fill('Quantity');
+		await defaults.getByPlaceholder('Find a column').fill('Quantity');
 		await defaults.locator('[data-default-field=quantity]').click();
 		await defaults.getByLabel('Default for Quantity').fill('17');
 		await page.keyboard.press('Enter');
 		await page.keyboard.press('Escape');
 		await page.locator('#toolbar [data-action=new-page]').click();
 		await expect(page.locator('#peek [data-field=quantity]')).toContainText('17');
-		await page.getByRole('button', { name: 'Close page', exact: true }).click();
+		await page.getByRole('button', { name: 'Close row', exact: true }).click();
 
 		await expect
 			.poll(
@@ -165,7 +165,7 @@ try {
 			/^(clean|syncing|queued|review)$/,
 			{ timeout: 20_000 }
 		);
-		await expect(page.getByRole('button', { name: 'Add property', exact: true })).toBeEnabled();
+		await expect(page.getByRole('button', { name: 'Add column', exact: true })).toBeEnabled();
 
 		await page.getByRole('tab', { name: 'Unfiltered', exact: true }).click();
 		const hide = defaults.getByRole('button', { name: 'Hide in view' });
@@ -178,8 +178,8 @@ try {
 		await defaults.locator('[data-default-field=status]').click();
 		await defaults.getByText('Completed', { exact: true }).click();
 		await page.keyboard.press('Escape');
-		await page.getByRole('button', { name: 'New page', exact: true }).click();
-		const draft = page.getByRole('textbox', { name: 'New page title', exact: true });
+		await page.getByRole('button', { name: 'New row', exact: true }).click();
+		const draft = page.getByRole('textbox', { name: 'New row title', exact: true });
 		await draft.fill('Created with hidden status');
 		await draft.press('Enter');
 		await expect
@@ -204,7 +204,7 @@ try {
 	await expect(filterTool).toHaveClass(/\bon\b/);
 	await page.locator('#filterbar').getByRole('button', { name: 'Status: Dynamic', exact: true }).click();
 	const filters = page.getByRole('dialog', { name: 'Filters', exact: true });
-	await expect(filters.getByRole('button', { name: 'Property: Status' })).toBeVisible();
+	await expect(filters.getByRole('button', { name: 'Column: Status' })).toBeVisible();
 	await expect(page.locator('#filterbar')).not.toContainText(/retired_source|removed_source|Retired source/);
 	await expect(filters).not.toContainText(/retired_source|removed_source|Retired source/);
 	await page.keyboard.press('Escape');
@@ -218,7 +218,7 @@ try {
 	const legacy = page.locator('[data-record="legacy-record"]');
 	await legacy.locator('td[data-col="name"]').hover();
 	await legacy.getByRole('button', { name: 'Open ' + longTitle, exact: true }).click();
-	const peek = page.getByRole('dialog', { name: 'Record page' });
+	const peek = page.getByRole('dialog', { name: 'Row details' });
 	await expect(peek.locator('[data-sync-field="quantity"]')).toBeVisible();
 	const assertReadable = async () => {
 		const label = peek.getByText(longLabel, { exact: true });
@@ -229,7 +229,7 @@ try {
 			range.selectNodeContents(element);
 			return range.getBoundingClientRect().right;
 		})).toBeLessThan(valueLeft);
-		const title = peek.getByRole('textbox', { name: 'Page title' });
+		const title = peek.getByRole('textbox', { name: 'Row title' });
 		await expect(title).toHaveValue(longTitle);
 		expect(
 			await title.evaluate(
@@ -242,12 +242,12 @@ try {
 	await peek.getByRole('button', { name: 'Side view', exact: true }).click();
 	await assertReadable();
 	await peek.getByRole('button', { name: 'Center view', exact: true }).click();
-	const titleEditor = peek.getByRole('textbox', { name: 'Page title' });
+	const titleEditor = peek.getByRole('textbox', { name: 'Row title' });
 	const editedTitle = longTitle + '-updated';
 	await titleEditor.fill(editedTitle);
 	await titleEditor.press('Enter');
 	await expect(legacy.getByRole('button', { name: 'Open ' + editedTitle })).toHaveCount(1);
-	await peek.getByRole('button', { name: 'Close page', exact: true }).click();
+	await peek.getByRole('button', { name: 'Close row', exact: true }).click();
 	const headers = page.locator('#database thead th[data-col]');
 	await expect(headers.nth(0)).toHaveText('Done!');
 	await expect(headers.nth(1)).toHaveText('Title');
@@ -332,7 +332,7 @@ try {
 	await page.getByRole('tab', { name: 'Ready', exact: true }).click();
 	await expect(quantityHeader, 'Quantity stays hidden on returning to Ready').toHaveCount(0);
 	await expect(page.locator('#database')).toHaveAttribute('aria-busy', 'false');
-	const visibility = menu.getByRole('button', { name: 'Property visibility', exact: true });
+	const visibility = menu.getByRole('button', { name: 'Column visibility', exact: true });
 	await expect(page.locator('#toolbar [data-action=property-visibility]')).toHaveCount(0);
 	await page.getByRole('button', { name: 'View settings', exact: true }).click();
 	await expect(menu.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
@@ -392,7 +392,7 @@ try {
 		.toEqual([beforeDrag[1], beforeDrag[0], ...beforeDrag.slice(2), ...builtIn]);
 	await grips.first().press('ArrowDown');
 	await expect.poll(ids).toEqual(beforeDrag);
-	console.log('Property visibility restored Quantity in the Ready view with keyboard focus retained.');
+	console.log('Column visibility restored Quantity in the Ready view with keyboard focus retained.');
 	await expect(quantityHeader).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(menu).toBeHidden();
@@ -452,7 +452,7 @@ try {
 	await expect(page.locator('#workspace-sync')).toHaveAttribute(
 		'data-tone', /^(clean|syncing|queued|review)$/, { timeout: 20_000 }
 	);
-	await expect(page.getByRole('button', { name: 'Add property', exact: true })).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Add column', exact: true })).toBeEnabled();
 	await row.getByText('Edited in the connected cutout', { exact: true }).click();
 	await input.fill('Edited after browser reconnection');
 	await input.press('Enter');
@@ -462,8 +462,8 @@ try {
 	await statusHeader.click();
 	await hide.click();
 	await expect(statusHeader).toHaveCount(0);
-	await page.getByRole('button', { name: 'New page', exact: true }).click();
-	const draft = page.getByRole('textbox', { name: 'New page title', exact: true });
+	await page.getByRole('button', { name: 'New row', exact: true }).click();
+	const draft = page.getByRole('textbox', { name: 'New row title', exact: true });
 	await draft.fill('Created with hidden status');
 	await draft.press('Enter');
 	await expect.poll(() => (hub.db.db.query(

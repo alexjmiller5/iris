@@ -1,6 +1,6 @@
 import { chromium, expect as baseExpect, type Page } from "@playwright/test";
 import { disposableOrigin, workspacePage } from "./test-origin";
-// Record pages save themselves: choices on change, typed fields after a pause or on
+// Rows save themselves: choices on change, typed fields after a pause or on
 // blur, leaving mid-typing still lands, a refused value blocks only its own field,
 // another writer's edit never clobbers the field being typed in, and each autosave
 // is one Undo step. Records open from the list in the same frame.

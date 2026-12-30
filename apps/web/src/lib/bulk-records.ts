@@ -32,7 +32,7 @@ export async function runBulkRecords(
 		)
 	)
 		throw Error('Bulk changes cannot replace managed record fields.');
-	if (!Object.keys(values).length) throw Error('Choose a property to change.');
+	if (!Object.keys(values).length) throw Error('Choose a column to change.');
 	const patch = structuredClone(values);
 	const results: BulkRecordResult[] = ids.map((id) => ({ id, status: 'unattempted' }));
 	const stopped = () => options.signal?.aborted || (options.isCurrent && !options.isCurrent());

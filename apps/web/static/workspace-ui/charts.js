@@ -1,6 +1,6 @@
 // Chart views: the options menu, the range under a date axis, and the color key.
 const chartMeasures = {
-	count: 'Number of pages',
+	count: 'Number of rows',
 	sum: 'Sum',
 	average: 'Average',
 	closing: 'Last day of each period',
@@ -26,8 +26,8 @@ const chartLabel = (id) => chartColumn(id)?.label ?? id;
 const chartDated = (chart) => calendarTypes.includes(chartColumn(chart.x)?.type);
 const chartAdds = (chart) => chart.measure === 'count' || chart.measure === 'sum';
 function chartMeasureLabel(chart) {
-	if (chart.measure === 'count') return 'Pages';
-	if (chart.measure === 'open') return 'Open pages';
+	if (chart.measure === 'count') return 'Rows';
+	if (chart.measure === 'open') return 'Open rows';
 	if (chart.measure === 'closing') return chartLabel(chart.value);
 	return chartMeasures[chart.measure] + ' of ' + chartLabel(chart.value);
 }
@@ -63,7 +63,7 @@ function chartView(db, data) {
 	const chart = currentView().chart;
 	if (drawnChart?.view !== currentView().id) drawnChart = null;
 	if (!chart) {
-		db.innerHTML = '<p class="chart-note">This chart\'s properties are unavailable.</p>';
+		db.innerHTML = '<p class="chart-note">This chart\'s columns are unavailable.</p>';
 		return;
 	}
 	db.innerHTML =
@@ -124,7 +124,7 @@ async function drawChart(data = visibleRows()) {
 		chart.bucket && chartAdds(chart) && !chart.running && result.labels.length > 1
 			? result.amount(sum / result.labels.length) + ' per ' + chart.bucket
 			: '',
-		moreRows ? 'only the first ' + data.length + ' pages' : '',
+		moreRows ? 'only the first ' + data.length + ' rows' : '',
 		result.skipped ? result.skipped + ' without a date left out' : ''
 	]
 		.filter(Boolean)
@@ -370,7 +370,7 @@ function chartOptionRows() {
 		row('kind', 'Draw as', chartKinds[chart.kind], icon('chart')) +
 		'<div class="divider"></div>' +
 		menuLabel('Horizontal axis') +
-		row('x', 'Property', chartLabel(chart.x), propIcon(chartColumn(chart.x))) +
+		row('x', 'Column', chartLabel(chart.x), propIcon(chartColumn(chart.x))) +
 		(dated
 			? row('bucket', 'Group by', chartBuckets[chart.bucket], icon('grid')) +
 				row('range', 'Range', chartRangeLabel(chart, result.days), icon('minus'))
@@ -394,7 +394,7 @@ function chartOptionRows() {
 			: '') +
 		(chartCounts(chart)
 			? ''
-			: row('value', 'Property', chartLabel(chart.value), propIcon(chartColumn(chart.value)))) +
+			: row('value', 'Column', chartLabel(chart.value), propIcon(chartColumn(chart.value)))) +
 		row('series', 'Split by', chart.series ? chartLabel(chart.series) : 'None', icon('layers')) +
 		(chart.series
 			? row(
@@ -499,7 +499,7 @@ function chartChoices(section) {
 			),
 			chart.measure
 		],
-		value: ['Number property', numbers, chart.value],
+		value: ['Number column', numbers, chart.value],
 		ends: ['Ends', ends, chart.ends],
 		dayStart: [
 			'Day starts',

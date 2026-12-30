@@ -18,7 +18,7 @@ export function resourceType(
 export function resourceIds(value: unknown): string[] {
 	const ids = typeof value === 'string' ? JSON.parse(value) : (value ?? []);
 	if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string' || !id))
-		throw new Error('This property contains invalid document or file references.');
+		throw new Error('This column contains invalid document or file references.');
 	return [...new Set(ids)];
 }
 

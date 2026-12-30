@@ -120,7 +120,7 @@ try {
     await expect(row).toHaveCount(1);
     await expect(peek.locator(".pill")).toHaveText("Active");
     await shot("page-" + mode.split(" ")[0].toLowerCase());
-    await page.getByRole("button", { name: "Close page", exact: true }).click();
+    await page.getByRole("button", { name: "Close row", exact: true }).click();
     await expect(peek).toBeHidden();
     await expect(
       project.getByRole("button", { name: "Open Garden redesign" }),
@@ -163,7 +163,7 @@ try {
   await page.goBack();
   await expect(heading).toContainText("Widgets");
   await expect(peek.locator(".record-title")).toHaveValue("Garden plan");
-  await page.getByRole("button", { name: "Close page", exact: true }).click();
+  await page.getByRole("button", { name: "Close row", exact: true }).click();
 
   // The column's own menu goes to the table it points at.
   await page
@@ -244,7 +244,7 @@ try {
   await expect(peek.locator(".record-title")).toHaveValue("Kitchen refresh");
   await page.goBack();
   await expect(peek.locator(".record-title")).toHaveValue("Fixture record");
-  await page.getByRole("button", { name: "Close page", exact: true }).click();
+  await page.getByRole("button", { name: "Close row", exact: true }).click();
 
   expect(
     await page.evaluate(() =>
@@ -272,7 +272,7 @@ try {
 
   // Trash acts on the linked page, never on the row that links to it.
   await related.getByRole("button", { name: "Open Kitchen refresh" }).click();
-  await peek.getByRole("button", { name: "Page actions" }).click();
+  await peek.getByRole("button", { name: "Row actions" }).click();
   await page
     .locator("#menu")
     .getByRole("button", { name: "Move to trash" })

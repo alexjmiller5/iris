@@ -52,7 +52,7 @@ export async function synced(
 	);
 }
 
-/** Record pages save themselves: leave the focused field, then wait until the open
+/** Rows save themselves: leave the focused field, then wait until the open
  * record has nothing pending (or a refusal is showing). */
 export async function recordSaved(
 	page: {

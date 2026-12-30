@@ -49,8 +49,8 @@ try {
 		.click({ timeout: 45_000 });
 	await expect(sync).toHaveAccessibleName('Up to date', { timeout: 45_000 });
 	await widgets.click();
-	const newPage = page.locator('#database table').getByRole('button', { name: 'New page' });
-	const footerCell = page.getByRole('cell', { name: 'New page', exact: true });
+	const newPage = page.locator('#database table').getByRole('button', { name: 'New row' });
+	const footerCell = page.getByRole('cell', { name: 'New row', exact: true });
 	// A background refresh can redraw the footer between these steps.
 	await expect(async () => {
 		await footerCell.scrollIntoViewIfNeeded({ timeout: 1000 });
@@ -133,7 +133,7 @@ try {
 	await tabs.getByRole('tab', { name: 'Widgets', exact: true }).click();
 	await expect(heading).toHaveText('Widgets');
 	await page.getByRole('button', { name: 'Close tab: Projects fixture', exact: true }).click();
-	await page.getByRole('button', { name: 'Page menu', exact: true }).click();
+	await page.getByRole('button', { name: 'Row menu', exact: true }).click();
 	await page.getByRole('button', { name: 'Reopen closed tab', exact: true }).click();
 	await expect(heading).toHaveText('Projects fixture');
 

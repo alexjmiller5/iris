@@ -82,7 +82,7 @@
 		aria-label="Close record"
 		hidden
 	></button>
-	<aside id="peek" role="dialog" aria-label="Record page" hidden>
+	<aside id="peek" role="dialog" aria-label="Row details" hidden>
 		<div class="peek-top"></div>
 		<div id="record-scroll"><div class="paper"></div></div>
 	</aside>
@@ -148,14 +148,14 @@
 
 	<dialog class="creation-popover" id="add-property-dialog" aria-labelledby="add-property-title">
 		<form id="add-property-form">
-			<h2 id="add-property-title">Add property</h2>
+			<h2 id="add-property-title">Add column</h2>
 			<fieldset>
 				<label
 					>Name<input
 						name="name"
 						maxlength="100"
 						autocomplete="off"
-						placeholder="Property name"
+						placeholder="Column name"
 						required
 						autofocus
 				/></label>
@@ -187,12 +187,12 @@
 						<span id="property-type-search-icon" aria-hidden="true"></span>
 						<input
 							type="search"
-							aria-label="Search property types"
-							placeholder="Search property types…"
+							aria-label="Search column types"
+							placeholder="Search column types…"
 							autocomplete="off"
 						/>
 					</label>
-					<div id="property-type-results" aria-label="Property types" role="group"></div>
+					<div id="property-type-results" aria-label="Column types" role="group"></div>
 				</div>
 				<label
 					>Description<textarea
@@ -239,7 +239,7 @@
 					><select name="field"></select
 				></label>
 				<label hidden id="new-view-end-label"
-					>End date property<select name="endField" aria-label="End date property"></select
+					>End date column<select name="endField" aria-label="End date column"></select
 				></label>
 				<div id="new-view-chart" hidden>
 					<label
@@ -252,14 +252,14 @@
 					>
 					<label
 						>Show<select name="measure" aria-label="Show">
-							<option value="count">Number of pages</option>
+							<option value="count">Number of rows</option>
 							<option value="sum">Sum of a number</option>
 							<option value="average">Average of a number</option>
 							<option value="closing">Number on the last day</option>
 						</select></label
 					>
 					<label hidden id="new-view-value-label"
-						>Number property<select name="valueField" aria-label="Number property"></select
+						>Number column<select name="valueField" aria-label="Number column"></select
 					></label>
 					<label>Split by<select name="seriesField" aria-label="Split by"></select></label>
 					<label
@@ -301,8 +301,8 @@
 						><input
 							type="search"
 							data-view-property-search="filter"
-							aria-label="Search filter properties"
-							placeholder="Search properties…"
+							aria-label="Search filter columns"
+							placeholder="Search columns…"
 					/></label>
 					<div id="view-filter-properties" class="query-property-results"></div>
 				</div>
@@ -322,8 +322,8 @@
 						><input
 							type="search"
 							data-view-property-search="sort"
-							aria-label="Search sort properties"
-							placeholder="Search properties…"
+							aria-label="Search sort columns"
+							placeholder="Search columns…"
 					/></label>
 					<div id="view-sort-properties" class="query-property-results"></div>
 				</div>

@@ -288,7 +288,7 @@ function renderTop() {
 					favoriteState.unavailable ? 'disabled' : '',
 					favoriteState.unavailable || (favorite ? 'Remove from favorites' : 'Add to favorites')
 				)
-			: '') + glyph('page-menu', 'Page menu', 'more', '');
+			: '') + glyph('page-menu', 'Row menu', 'more', '');
 	window.irisWorkspaceConnectionChanged();
 }
 function heading() {
@@ -1196,7 +1196,7 @@ function database({ append = false } = {}) {
 							? action(
 									'new',
 									'',
-									icon('plus') + ' New page',
+									icon('plus') + ' New row',
 									'footer-new',
 									field
 										? 'data-group-field="' + esc(field) + '" data-group-value="' + esc(value) + '"'
@@ -1307,12 +1307,12 @@ function database({ append = false } = {}) {
 			'<th>' +
 			action(
 				'add-property',
-				'Add property',
+				'Add column',
 				icon('plus'),
 				'tool',
 				'aria-haspopup="dialog" aria-controls="add-property-dialog"' +
 					(writable && backend?.addProperty ? '' : ' disabled'),
-				writable ? 'Add property' : 'This table is read-only'
+				writable ? 'Add column' : 'This table is read-only'
 			) +
 			'</th></tr></thead><tbody>';
 		// Only extend a stable prefix. Sorting or promoting a retained record
@@ -1351,14 +1351,14 @@ function database({ append = false } = {}) {
 					? '<tr><td class="selection-cell"></td><td colspan="' +
 						(cols.length + 1) +
 						'" class="empty">' +
-						'No matching pages' +
+						'No matching rows' +
 						'</td></tr>'
 					: '') +
 			(!moreRows && canCreate()
 				? '<tr><td class="selection-cell"></td><td colspan="' +
 					(cols.length + 1) +
 					'">' +
-					action('new', '', icon('plus') + ' New page', 'footer-new') +
+					action('new', '', icon('plus') + ' New row', 'footer-new') +
 					'</td></tr>'
 				: '');
 		const tail = moreRows
@@ -1458,7 +1458,7 @@ function peek(shouldFocus = false) {
 	const same = node.dataset.row === String(row.id);
 	node.dataset.row = row.id;
 	const tools =
-		glyph('close-peek', 'Close page', 'close', '') +
+		glyph('close-peek', 'Close row', 'close', '') +
 		(linkedPage
 			? action(
 					'open-table',
@@ -1473,7 +1473,7 @@ function peek(shouldFocus = false) {
 		'</span>' +
 		action(
 			'peek-menu',
-			'Page actions',
+			'Row actions',
 			icon('more'),
 			'',
 			'aria-haspopup="dialog" aria-controls="menu" aria-expanded="false"'
@@ -1488,7 +1488,7 @@ function peek(shouldFocus = false) {
 	paper.innerHTML =
 		'<div class="record-heading" data-title="' +
 		title +
-		'"><textarea class="record-title" rows="1" aria-label="Page title" aria-required="true" aria-describedby="record-error" placeholder="Untitled" data-row="' +
+		'"><textarea class="record-title" rows="1" aria-label="Row title" aria-required="true" aria-describedby="record-error" placeholder="Untitled" data-row="' +
 		esc(row.id) +
 		'"' +
 		(editable ? '' : ' readonly') +
@@ -1512,7 +1512,7 @@ function peek(shouldFocus = false) {
 			)
 			.join('') +
 		'</div>' +
-		(row === newRecord ? action('save-record', '', 'Create page', 'new-button save-record') : '');
+		(row === newRecord ? action('save-record', '', 'Create row', 'new-button save-record') : '');
 	if (row !== newRecord && backend.linkGroups) void showLinkGroups(pageTable(true), row.id, paper);
 	if (row !== newRecord && backend.recordSyncIssues)
 		void showRecordSyncIssues(pageTable(true), row.id, paper.querySelector('.properties'));
@@ -1654,7 +1654,7 @@ function openRow(id, focus = true, linked = null) {
 	const panel = $('#peek');
 	const opening = panel.hidden || peekId === null;
 	if (recordTitleDraft && peekId !== id) {
-		showWriteError('Finish or close your edit before opening another page.', true);
+		showWriteError('Finish or close your edit before opening another row.', true);
 		return;
 	}
 	panel.getAnimations().forEach((animation) => animation.cancel());
@@ -1714,7 +1714,7 @@ async function saveNewRecord() {
 	const input = $('#peek .record-title');
 	row.name = input.value.trim();
 	if (!row.name) {
-		showWriteError('Enter a page title.', true);
+		showWriteError('Enter a row title.', true);
 		input.focus();
 		return;
 	}
@@ -1765,8 +1765,8 @@ function showCellNotice(anchor, message, untilEdit = false, tone = 'info') {
 }
 function announceNewRecord(row, anchor) {
 	if (!visibleRows().includes(row) && anchor) {
-		showCellNotice(anchor, 'Page saved. Find it with workspace search.');
-	} else announce('Page created');
+		showCellNotice(anchor, 'Row saved. Find it with workspace search.');
+	} else announce('Row created');
 }
 function dismissScrolledPopups() {
 	hideColumnDescription();
@@ -2025,7 +2025,7 @@ function sameValue(left, right) {
 async function writeValue(row, col, value, fromPeek = false) {
 	if (!pageWritable(fromPeek) || !col || col.readOnly) return false;
 	if (col.id === 'name' && !String(value ?? '').trim()) {
-		showWriteError('Enter a page title.', fromPeek);
+		showWriteError('Enter a row title.', fromPeek);
 		return false;
 	}
 	return writeValues(row, { [col.id]: value }, fromPeek);
@@ -2352,7 +2352,7 @@ function menuFor(kind, button) {
 			);
 		case 'peek-menu':
 			return row === newRecord
-				? item('discard-new', 'Discard new page', 'close')
+				? item('discard-new', 'Discard new row', 'close')
 				: row && pageWritable(true)
 					? item('undo-saved', 'Undo last saved change') +
 						item('delete', 'Move to trash', 'trash', rowId, 'danger')

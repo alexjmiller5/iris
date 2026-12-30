@@ -1,7 +1,7 @@
 # Offline attachment acceptance contract
 
 The browser stages attachments in private file outboxes before inserting
-references into ordinary drafts. Catalog properties tagged `file` use the same
+references into ordinary drafts. Catalog columns tagged `file` use the same
 staging and authenticated open/download path.
 
 An attachment selected without connectivity must remain available after closing
@@ -23,7 +23,7 @@ show a retryable state and survive restart. Interrupted uploads resume as pendin
 The editor shows pending uploads and can preview staged images locally. Once
 uploaded, the same reference uses the existing authenticated retained-file reader.
 Adding a file changes the ordinary editor draft; it never silently saves unrelated
-input. Catalogued file properties use the same reference and upload controls.
+input. Catalogued file columns use the same reference and upload controls.
 Changing workspace or credentials stops new upload admission and prevents late
 results from being presented in a different workspace.
 
@@ -43,6 +43,6 @@ raster limit; refusing a preview does not discard the original file. Browser blo
 The outbox is operational app state, not a backup or a file-collection schema.
 
 `scripts/test-attachments.ts` exercises mounted web selection, ordinary row save,
-offline restart, exact-byte property download and same-key reconnect against a
+offline restart, exact-byte column download and same-key reconnect against a
 synthetic hub. `scripts/test-attachment-staging-web.ts` tests OPFS interruption and
 corruption handling on an explicitly owned synthetic origin.

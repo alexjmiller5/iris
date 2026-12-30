@@ -121,9 +121,9 @@ try {
 	await dialog.getByLabel('Layout').selectOption('chart');
 	await dialog.getByLabel('Horizontal axis').selectOption({ label: 'Made' });
 	await expect(dialog.getByLabel('Group dates by')).toHaveValue('month');
-	await expect(dialog.getByLabel('Number property')).toBeHidden();
+	await expect(dialog.getByLabel('Number column')).toBeHidden();
 	await dialog.getByLabel('Show').selectOption('sum');
-	await dialog.getByLabel('Number property').selectOption({ label: 'Quantity' });
+	await dialog.getByLabel('Number column').selectOption({ label: 'Quantity' });
 	await dialog.getByLabel('Split by').selectOption({ label: 'Kind' });
 	await dialog.getByRole('button', { name: 'Create view', exact: true }).click();
 
@@ -264,18 +264,18 @@ try {
 	await expect.poll(presentation, { timeout: 20_000 }).toMatchObject({ runningFromFirst: true });
 	await menu.getByRole('switch', { name: 'Running total' }).click();
 	await choose(/^Range/, 'All dates', /^Show/, 'Open on each day', 'Closed');
-	await expect(note).toHaveText('Open pages by Made · Now 400');
+	await expect(note).toHaveText('Open rows by Made · Now 400');
 	await expect
 		.poll(presentation, { timeout: 20_000 })
 		.toMatchObject({ measure: 'open', endColumn: 'closed' });
-	await choose(/^Show/, 'Number of pages', /^Property Made/, 'Checked', /^Group by/, 'Day');
+	await choose(/^Show/, 'Number of rows', /^Column Made/, 'Checked', /^Group by/, 'Day');
 	await expect(page.locator('[data-chart-day=end]')).toContainText('Mar 10');
 	await choose(/^Day starts/, '3:00 AM');
 	await expect(page.locator('.chart-range')).toBeHidden();
 	await expect
 		.poll(() => JSON.parse((saved.get() as { definition: string }).definition), { timeout: 20_000 })
 		.toMatchObject({ timeZone: 'America/New_York', dayStartMinutes: 180 });
-	await choose(/^Property Checked/, 'Made', /^Group by/, 'Month', /^Show/, 'Sum');
+	await choose(/^Column Checked/, 'Made', /^Group by/, 'Month', /^Show/, 'Sum');
 	await page.keyboard.press('Escape');
 	await expect(note).toHaveText('Sum of Quantity by Made · Total 900 · 225 per month');
 	console.log('PASS: markers, first-record totals, open counts and the day boundary save');

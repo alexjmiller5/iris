@@ -25,7 +25,7 @@ lookups, display labels, editing availability and these callbacks:
 A cell draft contains `{ cell: { rowId, column }, baseline, raw }`. Its parent
 binding participates in navigation/unload guards. Pending writes lock navigation.
 Saved-view projections and rendered labels are never writable row snapshots.
-The host sends one changed property and `expectedUpdatedAt` through the shared
+The host sends one changed column and `expectedUpdatedAt` through the shared
 writer. It does not rebase a retained draft after a conflicting refresh. Core
 continues to validate catalog types, references, revisions and rules.
 
@@ -38,7 +38,7 @@ including Save and Discard, without retrying the rejected write. The first Recor
 configuration; system, generated, deprecated and immutable fields remain locked.
 Numeric inputs preserve incomplete values for the shared writer to reject;
 empty or whitespace-only numeric values serialize as null, never zero. Missing
-rows or removed properties retain the cell draft outside the virtual row.
+rows or removed columns retain the cell draft outside the virtual row.
 
 Duplicate reads the current full source row and copies user-settable creation
 values, including set-once fields. IDs, timestamps, derived and deprecated values

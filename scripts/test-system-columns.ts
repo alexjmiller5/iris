@@ -112,7 +112,7 @@ try {
   // Visibility is the ordinary per-view setting and survives a reload.
   await tab("Plain");
   await head("quantity").locator(".head-cell").click();
-  await menu.getByRole("button", { name: "Property visibility" }).click();
+  await menu.getByRole("button", { name: "Column visibility" }).click();
   if (shots) await page.screenshot({ path: `${shots}/visibility.png` });
   for (const name of [
     "Show Added by",
@@ -210,7 +210,7 @@ try {
   await dialog.getByLabel("Name").fill("Made on");
   await dialog.getByLabel("Layout").selectOption("calendar");
   await dialog
-    .getByLabel("Date property", { exact: true })
+    .getByLabel("Date column", { exact: true })
     .selectOption({ label: "Created" });
   await dialog
     .getByRole("button", { name: "Create view", exact: true })
@@ -238,9 +238,9 @@ try {
     )
     .toEqual({ n: 2 });
   await tab("Plain");
-  await page.getByRole("button", { name: "New page", exact: true }).click();
+  await page.getByRole("button", { name: "New row", exact: true }).click();
   const draft = page.getByRole("textbox", {
-    name: "New page title",
+    name: "New row title",
     exact: true,
   });
   await draft.fill("Delta");

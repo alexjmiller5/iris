@@ -9,7 +9,7 @@ function openInlineRecord(button) {
 		return;
 	}
 	const title =
-		'<input class="inline-record-title" data-inline-title aria-label="New page title" autocomplete="off" placeholder="Type a name…">';
+		'<input class="inline-record-title" data-inline-title aria-label="New row title" autocomplete="off" placeholder="Type a name…">';
 	const footer = button.closest('tr');
 	const lane = button.closest('[data-lane]');
 	const host = document.createElement(footer ? 'tr' : 'div');

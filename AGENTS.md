@@ -23,8 +23,8 @@ The project title is Iris and the slug is `iris`.
   the saved view definition so the core applies them before pagination. Complete
   filter edits apply automatically through the revisioned write session.
   Deprecated filters stay in the saved definition and the editor draft so
-  re-enabling a property restores its filters. The toolbar, editor and
-  query preview omit those filters while the property is deprecated.
+  restoring a column restores its filters. The toolbar, editor and
+  query preview omit those filters while the column is deleted.
   A multi_ref column with Soma's `ordered` flag, Note Files and Files included, reorders its chips by drag or
   Alt+arrow and writes the new id order; other lists keep a fixed order.
   The `button:copy-id` view layout entry is a Copy ID button column that uses the browser clipboard.
@@ -97,7 +97,7 @@ The project title is Iris and the slug is `iris`.
   or a view that reads it, is open. Ghost rows stand in for rows on their way, and
   the sync indicator stays on "Up to date" while a round only asks for changes.
 - A record shows the rows of each link table (catalog `kind` `link`, ends
-  in `catalog_tables.ends`) that point at it, below its properties: the far
+  in `catalog_tables.ends`) that point at it, below its columns: the far
   end as a chip and the link's own fields. The pencil opens the link row as a
   linked page, where those fields are edited.
 - Homescreen install: `apps/web/static` holds the manifest and PNG icons

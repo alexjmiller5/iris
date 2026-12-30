@@ -43,15 +43,15 @@ changes, offline edits, or a sync issue, and for connection settings.
 Right-click a view tab and choose **Make default view** to open the table on that
 view. Without one, a table opens on its first tab.
 
-Right-click a view tab or a column and choose **Property visibility** to show or
-hide that view's properties. Drag a six-dot
+Right-click a view tab or a column and choose **Column visibility** to show or
+hide that view's columns. Drag a six-dot
 handle to rearrange the list, or focus it and use Up or Down. Escape cancels
-a drag. The table updates on drop and keeps the order of hidden properties.
+a drag. The table updates on drop and keeps the order of hidden columns.
 
-Use the pencil beside **New** to change new page defaults for every view of a
-writable table. Search includes hidden properties. Choose a value or type and
-press Enter. **Empty** clears an optional field for new pages. **Use Soma default**
-restores inheritance. Both New and the inline New page row use these settings.
+Use the pencil beside **New** to change new row defaults for every view of a
+writable table. Search includes hidden columns. Choose a value or type and
+press Enter. **Empty** clears an optional column for new rows. **Use Soma default**
+restores inheritance. Both New and the inline New row use these settings.
 Overrides sync through Soma's Iris preferences and leave existing rows and
 other clients' creation rules unchanged.
 
@@ -90,11 +90,11 @@ cargo test --locked --manifest-path apps/desktop/Cargo.toml
 nix flake check
 ```
 
-## Reference properties
+## Reference columns
 
 A column that points at rows in another table shows each target as a box with
-its title. Click a box to open that page over the current table, in the
-table's own page layout. The button at the top of the opened page goes to the
+its title. Click a box to open that row over the current table, in the
+table's own layout. The button at the top of the opened row goes to the
 table it belongs to. Click elsewhere in the cell to change the reference.
 **Unavailable** marks a target that is missing or in the trash.
 
@@ -103,24 +103,24 @@ bun run --cwd apps/web dev --port 19640 --strictPort
 IRIS_CHROME=/path/to/chrome bun scripts/test-reference-columns.ts /path/to/soma
 ```
 
-## Document and file properties
+## Document and file columns
 
 **Note Files** links independently editable Markdown documents. **Files** links
 retained binary uploads. Each cell can reference several items, and an item can
 be linked from more than one record. Removing a link leaves the underlying item
 available for other records.
 
-An operator can enable the properties on a Soma workspace through its catalog.
+An operator can enable the columns on a Soma workspace through its catalog.
 Register live tables with these columns and use `title` as the display column:
 
-| Table | Catalog properties |
+| Table | Columns |
 | --- | --- |
 | `documents` | `title:text!`, `body:markdown`, `draft_key:text` |
 | `files` | `title:text!`, `file_key:text!`, `size:int!` |
 
-Sync the schema, then use **Add property** on any writable parent table. Iris
-creates a typed `multi_ref` property targeting the matching table. Adding a
-property requires catalog write access. Creating or linking items requires
+Sync the schema, then use **Add column** on any writable parent table. Iris
+creates a typed `multi_ref` column targeting the matching table. Adding a
+column requires catalog write access. Creating or linking items requires
 write access to the corresponding records.
 
 For binary uploads and downloads, the enrolled Soma connection also needs the

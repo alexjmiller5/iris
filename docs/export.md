@@ -15,7 +15,7 @@ needed.
 
 `ExportPanel.svelte` accepts `snapshot: ExportSnapshot | null`, `disabled`, and
 optional `selectedIds`. The host supplies a detached copy of committed rows and
-catalog properties from the current dataset/table/view generation, invalidating
+catalog columns from the current dataset/table/view generation, invalidating
 it before row or context requests. The component synchronously serializes all
 files before the first download. Neither module acquires records or writes data.
 

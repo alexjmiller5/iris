@@ -262,7 +262,7 @@ try {
 			await expect(page.getByRole('alert')).toHaveCount(0);
 		}
 	});
-	// Record pages save themselves: a save still waiting for its receipt never blocks
+	// Rows save themselves: a save still waiting for its receipt never blocks
 	// leaving, and it lands after the editor closes.
 	await check('a pending autosave leaves reference navigation open and still lands', async () => {
 		// Make the fixture valid for an independent selective run, too.

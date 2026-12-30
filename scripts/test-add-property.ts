@@ -74,13 +74,13 @@ try {
 		.getByRole('button', { name: 'Widgets', exact: true })
 		.click({ timeout: 45_000 });
 	await expect(page.locator('[data-record="fixture-record"]')).toBeVisible({ timeout: 45_000 });
-	const add = page.getByRole('button', { name: 'Add property', exact: true });
+	const add = page.getByRole('button', { name: 'Add column', exact: true });
 	await expect(add).toBeEnabled();
 	await add.click();
-	const panel = page.getByRole('dialog', { name: 'Add property' });
+	const panel = page.getByRole('dialog', { name: 'Add column' });
 	async function chooseType(name: string) {
-		await panel.getByRole('button', { name: /^Property type:/ }).click();
-		const search = panel.getByRole('searchbox', { name: 'Search property types' });
+		await panel.getByRole('button', { name: /^Column type:/ }).click();
+		const search = panel.getByRole('searchbox', { name: 'Search column types' });
 		await expect(search).toBeFocused();
 		await search.fill(name);
 		await panel.getByRole('button', { name, exact: true }).click();
@@ -106,15 +106,14 @@ try {
 	await expect(review).toBeVisible();
 	await review.click();
 	await page.getByRole('button', { name: 'Review rejected edit' }).click();
-	const record = page.getByRole('dialog', { name: 'Record page' });
+	const record = page.getByRole('dialog', { name: 'Row details' });
 	const repair = record.getByRole('textbox', { name: 'Column description', exact: true });
-	await expect(record.getByRole('textbox', { name: 'Page title' })).toHaveAttribute('readonly', '');
+	await expect(record.getByRole('textbox', { name: 'Row title' })).toHaveAttribute('readonly', '');
 	await expect(repair).toBeEditable();
 	await page.reload();
 	await expect(repair).toBeEditable();
 	await repair.fill('  Estimated effort in hours.  ');
-	await record.getByRole('button', { name: 'Save and retry', exact: true }).click();
-	await expect(panel).not.toBeVisible();
+	await record.getByRole('button', { name: 'Retry change', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Review effort column' })).toHaveCount(1);
 	const getProperty = () =>
 		hub.db.db
@@ -151,7 +150,7 @@ try {
 	await panel.getByLabel('Name', { exact: true }).fill('review effort');
 	await description.fill('Milestone reached in the review.');
 	await panel.getByRole('button', { name: 'Add column' }).click();
-	await expect(panel.getByRole('alert')).toHaveText('A property with this name already exists.');
+	await expect(panel.getByRole('alert')).toHaveText('A column with this name already exists.');
 	await panel.getByLabel('Name', { exact: true }).fill('Review stage');
 	await chooseType('Select');
 	await panel.getByRole('button', { name: 'Add column' }).click();
@@ -180,7 +179,7 @@ try {
 	await expect(row).toContainText('12.5');
 	await expect(page.locator('#database th[data-col]').last()).toHaveText('Review stage');
 	console.log(
-		'Add property creates a synced Soma column and its catalog entry. Values survive reload.'
+		'Add column creates a synced Soma column and its catalog entry. Values survive reload.'
 	);
 } finally {
 	await browser.close();

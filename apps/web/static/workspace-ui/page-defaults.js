@@ -11,7 +11,7 @@ function newPageButton() {
 		create +
 		action(
 			'page-defaults',
-			'New page defaults',
+			'New row defaults',
 			icon('pencil'),
 			'defaults-pencil',
 			'aria-haspopup="dialog" aria-controls="menu" aria-expanded="false"'
@@ -78,7 +78,7 @@ function openPageDefaults(anchor) {
 	const fields = defaultFields();
 	function description() {
 		const rule = fields.find((c) => c.dateRule && pageSetting(c).relative === 'Today')?.dateRule;
-		let note = 'New pages in every view of this table.';
+		let note = 'New rows in every view of this table.';
 		if (rule) {
 			const start = Number(rule.day_start_minutes);
 			note +=
@@ -96,9 +96,9 @@ function openPageDefaults(anchor) {
 	}
 	showMenu(
 		anchor,
-		'<div class="page-defaults"><div class="defaults-heading"><strong>New page defaults</strong><button type="button" aria-label="Close defaults">' +
+		'<div class="page-defaults"><div class="defaults-heading"><strong>New row defaults</strong><button type="button" aria-label="Close defaults">' +
 			icon('close') +
-			'</button></div><input class="menu-input" aria-label="Find a property" placeholder="Find a property"><div class="defaults-list"></div><div class="defaults-note">' +
+			'</button></div><input class="menu-input" aria-label="Find a column" placeholder="Find a column"><div class="defaults-list"></div><div class="defaults-note">' +
 			esc(description()) +
 			'</div></div>',
 		'.menu-input'
@@ -129,7 +129,7 @@ function openPageDefaults(anchor) {
 						icon('down') +
 						'</button>'
 				)
-				.join('') || '<div class="empty">No matching properties</div>';
+				.join('') || '<div class="empty">No matching columns</div>';
 	}
 	panel.querySelector('button').onclick = closeMenu;
 	search.oninput = draw;

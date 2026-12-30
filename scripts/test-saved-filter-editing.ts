@@ -136,7 +136,7 @@ try {
 	const funnel = page.locator('#toolbar').getByRole('button', { name: 'Filter', exact: true });
 	await funnel.click();
 	const editor = page.getByRole('dialog', { name: 'Filters', exact: true });
-	await expect(editor.getByRole('button', { name: 'Property: Status' })).toBeVisible();
+	await expect(editor.getByRole('button', { name: 'Column: Status' })).toBeVisible();
 	await expect(page.locator('#filterbar')).toBeVisible();
 	await editor.getByRole('button', { name: 'Add filter', exact: true }).click();
 	await editor.getByRole('button', { name: 'Due date', exact: true }).click();
@@ -295,8 +295,8 @@ try {
 	await draft.press('Enter');
 	await expect.poll(() => hub.db.db.query("SELECT status FROM fixture_record WHERE description='Created from the toolbar'").get()).toMatchObject({ status: 'To Do' });
 	await page.keyboard.press('Escape');
-	await page.getByRole('button', { name: 'New page', exact: true }).click();
-	const inline = page.getByRole('textbox', { name: 'New page title', exact: true });
+	await page.getByRole('button', { name: 'New row', exact: true }).click();
+	const inline = page.getByRole('textbox', { name: 'New row title', exact: true });
 	await inline.fill('Created inline');
 	await inline.press('Enter');
 	await expect.poll(() => hub.db.db.query("SELECT status FROM fixture_record WHERE description='Created inline'").get()).toMatchObject({ status: 'To Do' });

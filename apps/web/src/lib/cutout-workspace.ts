@@ -608,7 +608,7 @@ export class CutoutWorkspace {
 					: {})
 			};
 		});
-		if (!views.length) views.push({ name: 'All pages', type: 'table' });
+		if (!views.length) views.push({ name: 'All rows', type: 'table' });
 		return { properties, columns, views, view, defaultView };
 	}
 
@@ -1276,7 +1276,7 @@ export class CutoutWorkspace {
 		const propertyOf = (field?: string) =>
 			this.columnsByTable.get(table)?.find(({ column }) => column.id === field)?.property;
 		const x = propertyOf(chart.x);
-		if (!x) throw new Error('Choose a property for the horizontal axis.');
+		if (!x) throw new Error('Choose a column for the horizontal axis.');
 		const dated = ['date', 'datetime', 'date_or_datetime'].includes(x.type ?? '');
 		const measure = dated
 			? chart.measure
@@ -1287,9 +1287,9 @@ export class CutoutWorkspace {
 					: chart.measure;
 		const counting = measure === 'count' || measure === 'open';
 		const value = counting ? undefined : propertyOf(chart.value)?.col;
-		if (!counting && !value) throw new Error('Choose a number property to chart.');
+		if (!counting && !value) throw new Error('Choose a number column to chart.');
 		const ends = measure === 'open' ? propertyOf(chart.ends)?.col : undefined;
-		if (measure === 'open' && !ends) throw new Error('Choose the property that ends each page.');
+		if (measure === 'open' && !ends) throw new Error('Choose the column that ends each row.');
 		const series = propertyOf(chart.series)?.col;
 		const adds = measure === 'count' || measure === 'sum';
 		const presentation: ViewPresentation = {
@@ -1348,7 +1348,7 @@ export class CutoutWorkspace {
 			};
 			const saved = await this.database.request('saveView', {
 				table,
-				name: current?.name ?? 'All pages',
+				name: current?.name ?? 'All rows',
 				definition,
 				...(current ? { id: current.id, expectedUpdatedAt: revision } : {})
 			});
@@ -1412,13 +1412,13 @@ export class CutoutWorkspace {
 			const propertyOf = (field?: string) =>
 				this.columnsByTable.get(table)?.find(({ column }) => column.id === field)?.property;
 			const property = propertyOf(input.field);
-			if (!property) throw new Error('Choose a property for this view.');
+			if (!property) throw new Error('Choose a column for this view.');
 			if (input.kind === 'board') presentation.groupColumn = property.col;
 			else if (input.kind === 'chart') {
 				const dated = ['date', 'datetime', 'date_or_datetime'].includes(property.type ?? '');
 				const measure = input.chart?.measure ?? 'count';
 				const value = measure === 'count' ? undefined : propertyOf(input.chart?.valueField)?.col;
-				if (measure !== 'count' && !value) throw new Error('Choose a number property to chart.');
+				if (measure !== 'count' && !value) throw new Error('Choose a number column to chart.');
 				const series = propertyOf(input.chart?.seriesField || undefined)?.col;
 				Object.assign(presentation, {
 					xColumn: property.col,
@@ -1435,7 +1435,7 @@ export class CutoutWorkspace {
 						.get(table)
 						?.find(({ column }) => column.id === input.endField)?.property;
 					if (!end || end.col === property.col || end.type !== property.type)
-						throw new Error('Choose a different end date property of the same type.');
+						throw new Error('Choose a different end date column of the same type.');
 					presentation.endDateColumn = end.col;
 				}
 			}
@@ -1450,10 +1450,10 @@ export class CutoutWorkspace {
 
 	async addProperty(table: string, input: NewProperty) {
 		const name = input.name.trim();
-		if (!name || name.length > 100) throw new Error('Enter a property name up to 100 characters.');
+		if (!name || name.length > 100) throw new Error('Enter a column name up to 100 characters.');
 		const description = input.description.trim();
 		if (!description) throw new Error('Enter a description for this column.');
-		if (!creatableTypes.has(input.type)) throw new Error('Choose a supported property type.');
+		if (!creatableTypes.has(input.type)) throw new Error('Choose a supported column type.');
 		const { catalog } = await this.database.request('snapshot');
 		const target = catalog.tables.find((item) => item.id === table);
 		if (!target || target.readOnly) throw new Error('This table is read-only.');
@@ -1472,7 +1472,7 @@ export class CutoutWorkspace {
 					)
 				))
 		)
-			throw new Error('Set up the matching Soma resource table before adding this property.');
+			throw new Error('Set up the matching Soma resource table before adding this column.');
 		const type = typedResource ? 'multi_ref' : input.type;
 		const existing = properties.find(
 			(property) =>
@@ -1486,7 +1486,7 @@ export class CutoutWorkspace {
 				(await this.retryPropertyDescription(table, existing, description))
 			)
 				return existing.col;
-			throw new Error('A property with this name already exists.');
+			throw new Error('A column with this name already exists.');
 		}
 		const slug = name
 			.normalize('NFKD')
@@ -1722,7 +1722,7 @@ export class CutoutWorkspace {
 		const kind = resourceType(entry?.property);
 		const current = this.revisions.get(table)?.get(row);
 		if (!current || !entry?.property || !kind)
-			throw new Error('Refresh this record before opening the property.');
+			throw new Error('Refresh this record before opening the column.');
 		const field = entry.property.col;
 		return { kind, field, ids: resourceIds(current[field]), readOnly: entry.column.readOnly };
 	}
@@ -1768,7 +1768,7 @@ export class CutoutWorkspace {
 		link: boolean
 	) {
 		const member = this.resourceMember(table, row, column);
-		if (member.readOnly) throw new Error('This property is read-only.');
+		if (member.readOnly) throw new Error('This column is read-only.');
 		const ids = link
 			? [...new Set([...member.ids, id])]
 			: member.ids.filter((value) => value !== id);
@@ -1788,7 +1788,7 @@ export class CutoutWorkspace {
 		return this.queue(async () => {
 			const member = this.resourceMember(table, row, column);
 			if (member.kind !== 'document' || member.readOnly)
-				throw new Error('This property is read-only.');
+				throw new Error('This column is read-only.');
 			if (!title.trim() || title.length > 250)
 				throw new Error('Enter a document title up to 250 characters.');
 			if (existing && (!member.ids.includes(existing.id) || !validEditTimestamp(existing.revision)))
@@ -1814,7 +1814,7 @@ export class CutoutWorkspace {
 	reorderResources(table: string, row: string, column: string, ids: string[]) {
 		return this.queue(async () => {
 			const member = this.resourceMember(table, row, column);
-			if (member.readOnly) throw new Error('This property is read-only.');
+			if (member.readOnly) throw new Error('This column is read-only.');
 			if (
 				new Set(ids).size !== member.ids.length ||
 				ids.length !== member.ids.length ||
@@ -1860,7 +1860,7 @@ export class CutoutWorkspace {
 			const member = this.resourceMember(table, row, column);
 			const connection = this.connection();
 			if (member.kind !== 'attachment' || member.readOnly)
-				throw new Error('This property is read-only.');
+				throw new Error('This column is read-only.');
 			if (!connection) throw new Error('Connect to Soma to upload files.');
 			const key = await transferFile(connection, id, file);
 			if (this.connection() !== connection)
@@ -1885,7 +1885,7 @@ export class CutoutWorkspace {
 		return this.queue(async () => {
 			const member = this.resourceMember(table, row, column);
 			if (member.kind !== 'attachment' || member.readOnly)
-				throw new Error('This property is read-only.');
+				throw new Error('This column is read-only.');
 			const target = resourceTables.attachment;
 			const record = await this.getResource(table, row, column, id);
 			if (typeof record.title !== 'string' || !/\.(md|markdown)$/i.test(record.title))
@@ -1997,7 +1997,7 @@ export class CutoutWorkspace {
 		for (const [id, value] of Object.entries(values)) {
 			if (id === 'id') continue;
 			const entry = columns.find(({ column }) => column.id === id);
-			if (!entry?.property || entry.column.readOnly) throw new Error('This property is read-only.');
+			if (!entry?.property || entry.column.readOnly) throw new Error('This column is read-only.');
 			if (resourceType(entry.property) === 'document')
 				throw new Error('Edit Note Files from their editor.');
 			patch[entry.property.col] = value;

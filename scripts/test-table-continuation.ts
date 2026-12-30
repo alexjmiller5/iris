@@ -298,8 +298,8 @@ try {
 	await expect(creator).toBeVisible();
 	await creator.getByLabel('Name', { exact: true }).fill('Schedule');
 	await layout.selectOption('calendar');
-	await creator.getByLabel('Date property', { exact: true }).selectOption('due');
-	await creator.getByLabel('End date property', { exact: true }).selectOption('finish');
+	await creator.getByLabel('Date column', { exact: true }).selectOption('due');
+	await creator.getByLabel('End date column', { exact: true }).selectOption('finish');
 	await saveView.click();
 	const calendar = page.getByRole('tab', { name: 'Schedule', exact: true });
 	await expect(calendar).toHaveAttribute('aria-selected', 'true');
@@ -384,7 +384,7 @@ try {
 	await page.getByRole('tab', { name: 'Fixture list', exact: true }).click({ button: 'right' });
 	await page.getByRole('button', { name: 'Open icon in Soma', exact: true }).click();
 	await expect(
-		page.getByRole('dialog', { name: 'Record page' }).getByRole('textbox', { name: 'Page title' })
+		page.getByRole('dialog', { name: 'Row details' }).getByRole('textbox', { name: 'Row title' })
 	).toHaveValue('tabler:map-pin');
 
 	console.log(

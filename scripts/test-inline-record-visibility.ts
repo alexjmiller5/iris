@@ -53,8 +53,8 @@ try {
 	}
 	await page.setViewportSize({ width: 1280, height: 800 });
 
-	await grid.getByRole('button', { name: 'New page' }).click();
-	const input = grid.getByRole('textbox', { name: 'New page title' });
+	await grid.getByRole('button', { name: 'New row' }).click();
+	const input = grid.getByRole('textbox', { name: 'New row title' });
 	await input.fill('Inline fixture');
 	await page.locator('#iris-workspace-main').evaluate(el => { el.scrollTop = el.scrollHeight; });
 	const position = () => page.locator('#iris-workspace-main').evaluate(el => el.scrollTop);

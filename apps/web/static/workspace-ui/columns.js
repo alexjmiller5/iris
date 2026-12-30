@@ -28,7 +28,7 @@ function columnMark(col) {
 			? 'Soma keeps this value itself.'
 			: col.derived
 				? 'This value is calculated from other data. Edit the source values to change it.'
-				: 'This property cannot be edited directly.'
+				: 'This column cannot be edited directly.'
 	);
 }
 function columnInfoMarkup(col) {
@@ -274,7 +274,7 @@ function installPropertyCreator() {
 	type.addEventListener('change', () => {
 		closeTypes();
 		const label = type.selectedOptions[0].textContent;
-		trigger.setAttribute('aria-label', 'Property type: ' + label);
+		trigger.setAttribute('aria-label', 'Column type: ' + label);
 		trigger.innerHTML =
 			propIcon({ type: type.value }) + '<span>' + esc(label) + '</span>' + icon('right');
 		$('#new-property-options').hidden = !['select', 'multi_select'].includes(type.value);
@@ -353,8 +353,8 @@ function installPropertyCreator() {
 const visibilityItem = (target) =>
 	action(
 		'property-visibility',
-		'Property visibility',
-		icon('eye') + 'Property visibility<span class="tick">' + icon('right') + '</span>',
+		'Column visibility',
+		icon('eye') + 'Column visibility<span class="tick">' + icon('right') + '</span>',
 		'option',
 		target
 	);
@@ -381,7 +381,7 @@ function followVisibilityAnchor() {
 }
 function visibilityList() {
 	return (
-		menuLabel('Property visibility') +
+		menuLabel('Column visibility') +
 		'<div class="property-order">' +
 		gridColumns(true)
 			.filter((c) => !c.secondary || currentView()?.showSecondary)

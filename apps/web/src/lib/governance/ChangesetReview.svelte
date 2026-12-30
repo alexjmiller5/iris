@@ -194,7 +194,7 @@
 				<details><summary>Record identity</summary><code>{change.id}</code></details>
 				<div class="table-scroll">
 					<table>
-						<thead><tr><th>Property</th><th>Before</th><th>After</th></tr></thead><tbody>
+						<thead><tr><th>Column</th><th>Before</th><th>After</th></tr></thead><tbody>
 							{#each fields(change.before, change.after) as field}<tr
 									><th scope="row">{field}</th><td>{value(change.before?.[field])}</td><td
 										>{value(change.after?.[field])}</td

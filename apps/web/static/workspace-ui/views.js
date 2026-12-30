@@ -186,11 +186,11 @@ function ruleMarkup(node, path = '') {
 	return (
 		'<div class="query-condition"><div class="query-criteria">' +
 		queryPicker(
-			'Property',
+			'Column',
 			'data-rule-control="field" ' + attr,
 			editorFieldOptions(),
 			node.field,
-			node.saved?.label ?? 'Choose property',
+			node.saved?.label ?? 'Choose column',
 			true
 		) +
 		(spec
@@ -233,7 +233,7 @@ function renderViewProperties(section) {
 			})
 			.join('') ||
 		'<p class="query-no-properties">' +
-			(search.value.trim() ? 'No matching properties.' : 'No more properties.') +
+			(search.value.trim() ? 'No matching columns.' : 'No more columns.') +
 			'</p>';
 }
 function savedFilterLabels(view) {
@@ -311,14 +311,14 @@ function renderViewEditor() {
 				icon('grip') +
 				'</button><div class="query-criteria">' +
 				queryPicker(
-					'Property',
+					'Column',
 					'data-sort-control="field" ' + attr,
 					{
 						...editorFieldOptions(true),
 						...(sort.saved ? { [sort.field]: sort.saved.label } : {})
 					},
 					sort.field,
-					'Choose property',
+					'Choose column',
 					true
 				) +
 				queryPicker(
@@ -1080,7 +1080,7 @@ function installViewCreator() {
 		}
 		if (!label.hidden) {
 			const fieldLabel =
-				{ board: 'Group by', chart: 'Horizontal axis' }[layout.value] ?? 'Date property';
+				{ board: 'Group by', chart: 'Horizontal axis' }[layout.value] ?? 'Date column';
 			label.firstElementChild.textContent = fieldLabel;
 			field.setAttribute('aria-label', fieldLabel);
 			field.replaceChildren(

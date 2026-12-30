@@ -101,7 +101,7 @@ try {
 	page = await context.newPage();
 	await page.goto(origin + '/workspace?table=widgets&row=fixture-record');
 	sync = page.locator('#workspace-sync');
-	const recordPage = page.getByRole('dialog', { name: 'Record page' });
+	const recordPage = page.getByRole('dialog', { name: 'Row details' });
 	await expect(recordPage).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(recordPage).toBeHidden();
@@ -211,10 +211,10 @@ try {
 	await syncedRow.getByRole('button', {name:'Open Title with deleted link'}).click();
 	const issue = page.getByText('The linked record was deleted or is unavailable.', {exact:true});
 	await expect(issue).toBeVisible();
-	await expect(page.getByRole('dialog', {name:'Record page'}).getByRole('button', {
+	await expect(page.getByRole('dialog', {name:'Row details'}).getByRole('button', {
 		name:'Add to Related record'
 	})).toHaveAccessibleDescription('The linked record was deleted or is unavailable.');
-	await page.getByRole('dialog', {name:'Record page'}).getByRole('button', {
+	await page.getByRole('dialog', {name:'Row details'}).getByRole('button', {
 		name:'Add to Related record'
 	}).click();
 	await page.getByRole('textbox', {name:'Search Related record'}).fill('Legacy record');

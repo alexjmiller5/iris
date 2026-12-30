@@ -245,7 +245,7 @@ async function sampleWalk(page: Page, scheme: string) {
   await tabTo(select, true);
   await page.keyboard.press("Space");
 
-  // Record page with properties and the Markdown editor: Cmd/Ctrl+Enter opens it
+  // Row with properties and the Markdown editor: Cmd/Ctrl+Enter opens it
   // from the grid, Tab reaches every control without a trap, Escape closes it.
   await tabTo(grid.locator('td[tabindex="0"]'));
   await page.keyboard.press("ControlOrMeta+Enter");

@@ -7,7 +7,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (Focus enables keyboard scrolling of long diffs.) -->
 <div class="diff" role="region" aria-label="Proposed changes" tabindex="0">
 	<table>
-		<thead><tr><th>Property</th><th>Current</th><th>Proposed</th></tr></thead>
+		<thead><tr><th>Column</th><th>Current</th><th>Proposed</th></tr></thead>
 		<tbody>
 			{#each changes as change (change.column)}
 				<tr>
