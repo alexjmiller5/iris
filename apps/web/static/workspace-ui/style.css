@@ -3727,6 +3727,16 @@ button,
 	height: 300px;
 	margin-right: 4px;
 }
+/* A chart always fits; only the touch area of its last range handle reaches past the edge. */
+#database:has(> .chart-view) {
+	overflow-x: clip;
+}
+/* A finger drawn sideways reads the chart instead of scrolling the page. */
+.chart-box canvas {
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+}
 @media (min-width: 640px) {
 	.chart-box {
 		height: 420px;

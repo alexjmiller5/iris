@@ -76,10 +76,17 @@ function chartView(db, data) {
 		db.innerHTML = '<p class="chart-note">This chart\'s columns are unavailable.</p>';
 		return;
 	}
+	// New rows redraw the same canvas: replacing it would end a finger's drag across it.
+	const dated = chartDated(chart);
+	const open = drawnChart && db.querySelector('.chart-view');
+	if (open && Boolean(open.querySelector('.chart-range')) === dated) {
+		void drawChart(data);
+		return;
+	}
 	db.innerHTML =
 		'<div class="chart-view"><p class="chart-note" aria-live="polite"></p>' +
 		'<div class="chart-box"><canvas role="img"></canvas></div>' +
-		(chartDated(chart)
+		(dated
 			? '<div class="chart-range"><button type="button" data-chart-day="start"></button>' +
 				'<div class="chart-track"><div class="chart-span" data-chart-handle="span"></div>' +
 				['start', 'end']

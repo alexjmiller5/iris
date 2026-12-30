@@ -428,6 +428,51 @@ try {
   expect((await page.locator(".chart-detail").boundingBox())!.y).toBeLessThan(
     (await page.locator(".chart-markers").boundingBox())!.y,
   );
+  // A finger drawn sideways across the chart reads each bucket and moves nothing.
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const finger = (type: "touchStart" | "touchMove" | "touchEnd", at?: number) =>
+    touch.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints:
+        at === undefined
+          ? []
+          : [{ x: plot.x + plot.width * at, y: plot.y + plot.height * 0.6 }],
+    });
+  const read = new Set<string>();
+  await finger("touchStart", 0.95);
+  for (let at = 0.93; at > 0.15; at -= 0.02) {
+    await finger("touchMove", at);
+    // Rows that arrive under the finger redraw the chart without ending the drag.
+    if (read.size === 1) await page.evaluate("database()");
+    await page.waitForTimeout(16);
+    read.add(
+      (await page
+        .locator(".chart-detail > div:first-child > span:first-child")
+        .textContent())!,
+    );
+  }
+  await finger("touchEnd");
+  expect([...read]).toEqual(["Apr 2026", "Mar 2026", "Feb 2026", "Jan 2026"]);
+  const sideways = await page.locator("#database canvas").evaluate((canvas) => {
+    const found: string[] = [];
+    for (let box = canvas.parentElement; box; box = box.parentElement)
+      if (
+        box.scrollLeft ||
+        (box.scrollWidth > box.clientWidth &&
+          ["auto", "scroll"].includes(getComputedStyle(box).overflowX))
+      )
+        found.push(
+          `${box.id || box.className}: ${box.scrollWidth} in ${box.clientWidth}`,
+        );
+    return found;
+  });
+  expect(sideways).toEqual([]);
+  await expect(page.locator("#database canvas")).toHaveCSS(
+    "touch-action",
+    "pan-y",
+  );
+  await touch.send("Emulation.setTouchEmulationEnabled", { enabled: false });
   // An open chart follows a theme change.
   const grid = () =>
     page.locator("#database canvas").evaluate((canvas) => {

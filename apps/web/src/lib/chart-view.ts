@@ -323,7 +323,7 @@ export async function renderChart(
 				maintainAspectRatio: false,
 				layout: { padding: { top: Math.min(shown.length, 3) * 15 } },
 				interaction: timeline
-					? { mode: 'nearest', intersect: true }
+					? { mode: 'nearest', axis: onPick ? 'x' : 'xy', intersect: !onPick }
 					: { mode: 'index', intersect: false },
 				scales: {
 					x: {
@@ -371,7 +371,8 @@ export async function renderChart(
 					tooltip: {
 						enabled: !onPick,
 						external: ({ tooltip }) => {
-							const index = tooltip.dataPoints?.[0]?.dataIndex;
+							// The tooltip leaves out empty amounts, but an empty bucket can be picked too.
+							const index = tooltip.getActiveElements()[0]?.index;
 							if (onPick && index !== undefined) onPick(timeline ? spans[index].day : index);
 						},
 						usePointStyle: true,

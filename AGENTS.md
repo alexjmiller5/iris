@@ -63,7 +63,9 @@ The project title is Iris and the slug is `iris`.
   `chart-rows.ts` aggregates them, and `chart-view.ts` draws with Chart.js using the
   `--chart-N` tokens in `static/workspace-ui/style.css`. A color belongs to a value
   of the whole view, so narrowing the range never repaints it.
-  A date, a label or a number can be the axis. `scripts/test-chart-view.ts` covers charts in a browser.
+  A date, a label or a number can be the axis. On a phone a chart never scrolls sideways:
+  a finger drawn across it lists each bucket below, and new rows redraw the same canvas so
+  the drag goes on. `scripts/test-chart-view.ts` covers charts in a browser.
 - A timeline chart (`chartKind` `timeline`) draws each row from its `xColumn` to its `endColumn`,
   one column per day with midnight on top. A value column whose name ends in `minutes` reads as
   hours and minutes.
