@@ -202,14 +202,11 @@ async function toggleFavorite(button) {
 		flushDeferredRefresh();
 	}
 }
-function tableLinks(section) {
-	const favorites = section === 'favorite';
+function tableLinks(favorites) {
 	const ordered =
 		favorites && !favoriteState.unavailable
 			? activeFavoritePins().flatMap((pin) => tableEntries.filter((table) => table.id === pin.tbl))
-			: tableEntries.filter((table) =>
-					favorites ? table.favorite : Boolean(table.sqlView) === (section === 'calculated')
-				);
+			: tableEntries.filter((table) => !favorites || table.favorite);
 	return ordered
 		.map((table) =>
 			action(

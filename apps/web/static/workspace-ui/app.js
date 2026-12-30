@@ -190,7 +190,7 @@ function sidebarSection(id, label, extra = '') {
 		'-pages" ' +
 		(open ? '' : 'hidden') +
 		'>' +
-		tableLinks(id) +
+		tableLinks(id === 'favorite') +
 		'</div>'
 	);
 }
@@ -220,8 +220,7 @@ function sidebar() {
 		) +
 		action('home', '', icon('home') + ' Home') +
 		(tableEntries.some((table) => table.favorite) ? sidebarSection('favorite', 'Favorites') : '') +
-		sidebarSection('private', 'Private') +
-		(tableEntries.some((table) => table.sqlView) ? sidebarSection('calculated', 'Calculated') : '');
+		sidebarSection('private', 'Private');
 }
 const syncIcons = {
 	connect: 'link',

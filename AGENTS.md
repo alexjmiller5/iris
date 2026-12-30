@@ -88,8 +88,8 @@ The project title is Iris and the slug is `iris`.
   `/v1/views/snapshot` (20,000 rows at most) and `hub-views.ts` keeps them on this device, where
   every query of that view reads them in place of the view, offline too.
 - `viewSources` in `database.worker.ts` prepares every SQL view and `view-sources.ts` keeps the tables
-  the view names itself. The interface marks views with the `table-shortcut` icon, lists them under
-  Calculated in the sidebar, and the link button beside a title opens what a table reads and what reads it.
+  the view names itself. The interface marks views with the `table-shortcut` icon, also in
+  the sidebar, and the link button beside a title opens what a table reads and what reads it.
   `scripts/test-read-only-indicators.ts` covers this in a browser.
 - Chart markers are rows of an optional `chart_markers` table (`title`, `starts_on`,
   `ends_on`, `color`, `topics`), read like `view_icons` when the workspace has it. A

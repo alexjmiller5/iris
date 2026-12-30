@@ -43,14 +43,9 @@ try {
 	const view = '[data-hint-label="SQL view"]';
 	await page.getByRole('button', { name: 'Expand sidebar', exact: true }).click();
 	await expect(page.locator('#sidebar ' + mark)).toHaveCount(1);
-	await expect(page.locator('#private-pages [data-table]')).toHaveText(['Input']);
-	await expect(page.locator('#calculated-pages [data-table]')).toHaveText(['Totals']);
-	await expect(page.locator('#calculated-pages ' + view + ' svg[data-icon=table-shortcut]')).toHaveCount(1);
-	const calculated = page.getByRole('button', { name: 'Calculated', exact: true });
-	await calculated.click();
-	await expect(page.locator('#calculated-pages')).toBeHidden();
-	await calculated.click();
-	await expect(page.locator('#calculated-pages')).toBeVisible();
+	await expect(page.locator('#private-pages [data-table]')).toHaveText(['Input', 'Totals']);
+	await expect(page.locator('#sidebar ' + view)).toHaveCount(1);
+	await expect(page.locator('#sidebar [data-table=report] ' + view + ' svg[data-icon=table-shortcut]')).toHaveCount(1);
 	await expect(page.locator('th ' + mark)).toHaveCount(1);
 	await expect(page.locator('th [data-column-info]')).toHaveCount(1);
 	const tip = page.locator('#column-tooltip');
