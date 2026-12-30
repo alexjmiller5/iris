@@ -18,7 +18,7 @@ logDDL(
 	'CREATE VIEW widget_stats AS SELECT id, quantity * 2 AS doubled, deleted_at FROM widgets'
 );
 hub.db.db.exec(`INSERT INTO catalog_tables(id,kind,extends) VALUES ('widget_stats','table','widgets');
-	INSERT INTO catalog_properties(id,tbl,col,label,sort,type)
+	INSERT INTO catalog_columns(id,tbl,col,label,sort,type)
 	VALUES ('widget_stats.doubled','widget_stats','doubled','Doubled',9,'int');
 	UPDATE widgets SET quantity=7 WHERE id='fixture-record';
 	UPDATE widgets SET quantity=3 WHERE id='second-record';

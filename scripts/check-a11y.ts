@@ -385,12 +385,12 @@ async function hubWalk(page: Page, scheme: string) {
     // A file property, so the record shows the attachment control.
     const stamp = new Date().toISOString();
     fixture.db.db
-      .query("UPDATE catalog_properties SET type='file',updated_at=?,hub_at=? WHERE tbl='widgets' AND col='quantity'")
+      .query("UPDATE catalog_columns SET type='file',updated_at=?,hub_at=? WHERE tbl='widgets' AND col='quantity'")
       .run(stamp, stamp);
     // A table this device skips, for its download prompt.
     logDDL(fixture.db, "CREATE TABLE wiki_archive (id TEXT PRIMARY KEY NOT NULL, created_at TEXT, updated_at TEXT, deleted_at TEXT, hub_at TEXT, title TEXT)");
     fixture.db.db.exec(`INSERT INTO catalog_tables(id,kind,display,purpose) VALUES ('wiki_archive','table','title','Synthetic archive');
-      INSERT INTO catalog_properties(id,tbl,col,label,type) VALUES ('wiki_archive.title','wiki_archive','title','Title','text');
+      INSERT INTO catalog_columns(id,tbl,col,label,type) VALUES ('wiki_archive.title','wiki_archive','title','Title','text');
       INSERT INTO wiki_archive(id,title,updated_at) VALUES ('a','Archived','${stamp}');`);
     await page.goto(url!);
     await page.evaluate(() => localStorage.setItem("iris:replica", JSON.stringify({ maxRows: 50000, tables: { wiki_archive: false } })));
@@ -474,7 +474,7 @@ async function hubWalk(page: Page, scheme: string) {
     await audit("hub-offline-pending");
     const later = new Date().toISOString();
     fixture.db.db
-      .query("UPDATE catalog_properties SET pattern='Allowed',updated_at=?,hub_at=? WHERE tbl='widgets' AND col='title'")
+      .query("UPDATE catalog_columns SET pattern='Allowed',updated_at=?,hub_at=? WHERE tbl='widgets' AND col='title'")
       .run(later, later);
     await page.context().setOffline(false);
     await page.evaluate(() => window.dispatchEvent(new Event("online")));

@@ -18,7 +18,7 @@ function wideWorkspace(rows = 10_000) {
 		'id TEXT PRIMARY KEY NOT NULL, created_at TEXT, updated_at TEXT, deleted_at TEXT, hub_at TEXT';
 	db.exec(`CREATE TABLE catalog_tables (${system}, kind TEXT, display TEXT)`);
 	db.exec(
-		`CREATE TABLE catalog_properties (${system}, tbl TEXT, col TEXT, label TEXT, sort INTEGER, type TEXT, required INTEGER, options TEXT, ref_table TEXT, inputs TEXT, description TEXT)`
+		`CREATE TABLE catalog_columns (${system}, tbl TEXT, col TEXT, label TEXT, sort INTEGER, type TEXT, required INTEGER, options TEXT, ref_table TEXT, inputs TEXT, description TEXT)`
 	);
 	db.exec(
 		`CREATE TABLE catalog_rules (${system}, tbl TEXT, col TEXT, kind TEXT, text TEXT, sql TEXT, enforce INTEGER)`
@@ -31,10 +31,10 @@ function wideWorkspace(rows = 10_000) {
 		`INSERT INTO catalog_tables(id,kind,display) VALUES ('targets','table','title'),('wide','table','title')`
 	);
 	db.exec(
-		`INSERT INTO catalog_properties(id,tbl,col,type) VALUES ('targets.title','targets','title','text'),('wide.title','wide','title','text'),('wide.body','wide','body','text')`
+		`INSERT INTO catalog_columns(id,tbl,col,type) VALUES ('targets.title','targets','title','text'),('wide.title','wide','title','text'),('wide.body','wide','body','text')`
 	);
 	for (const p of refs)
-		db.prepare('INSERT INTO catalog_properties(id,tbl,col,type,ref_table) VALUES (?,?,?,?,?)').run(
+		db.prepare('INSERT INTO catalog_columns(id,tbl,col,type,ref_table) VALUES (?,?,?,?,?)').run(
 			`wide.${p.col}`,
 			'wide',
 			p.col,
@@ -46,7 +46,7 @@ function wideWorkspace(rows = 10_000) {
 	);
 	// Unrelated catalog bulk, as on a large estate.
 	db.exec(
-		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1000) INSERT INTO catalog_properties(id,tbl,col,type,description) SELECT 'bulk.'||i,'bulk_'||(i%50),'field_'||i,'text',printf('%.400c','x') FROM n`
+		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1000) INSERT INTO catalog_columns(id,tbl,col,type,description) SELECT 'bulk.'||i,'bulk_'||(i%50),'field_'||i,'text',printf('%.400c','x') FROM n`
 	);
 	db.prepare(
 		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<?) INSERT INTO wide(id,title,body,a,b,c,d,e)

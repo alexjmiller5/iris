@@ -52,7 +52,7 @@ test('a successful retry is currently a conflict, never an idempotent approval r
 test('an inverse invalid under the current catalog changes no row, history or event', async () => {
   const f = await setup();
   expect((await f.patch()).status).toBe(200);
-  f.db.db.exec(`UPDATE catalog_properties SET options='[{"v":"closed"}]' WHERE col='status'`);
+  f.db.db.exec(`UPDATE catalog_columns SET options='[{"v":"closed"}]' WHERE col='status'`);
   const before = f.state();
   const response = await f.patch({ values: { status: 'open' }, expected_revision: { updated_at: f.row().updated_at, hub_at: f.row().hub_at } });
   expect(response.status).toBe(422);

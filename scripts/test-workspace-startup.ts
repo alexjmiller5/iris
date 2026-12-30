@@ -22,7 +22,7 @@ logDDL(
 );
 hub.db.db.exec(`
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('projects','table','title');
-	INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES ('projects.title','projects','title','Title',0,'text');
+	INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES ('projects.title','projects','title','Title',0,'text');
 	INSERT INTO projects(id,title) VALUES ('garden','Garden redesign');
 `);
 const browser = await chromium.launch({

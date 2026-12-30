@@ -141,7 +141,7 @@ try {
   const stamp = new Date().toISOString();
   fixture.db.db
     .query(
-      "UPDATE catalog_properties SET pattern='Allowed',updated_at=?,hub_at=? WHERE col='title'",
+      "UPDATE catalog_columns SET pattern='Allowed',updated_at=?,hub_at=? WHERE col='title'",
     )
     .run(stamp, stamp);
   await page
@@ -249,11 +249,11 @@ try {
   });
   await expect(reviewButtons()).toHaveCount(100);
   await probe("__test_run", {
-    sql: "UPDATE catalog_properties SET immutable=1 WHERE tbl='widgets' AND col='body'",
+    sql: "UPDATE catalog_columns SET immutable=1 WHERE tbl='widgets' AND col='body'",
   });
   for (const col of ["id", "created_at", "updated_at", "deleted_at", "hub_at"])
     await probe("__test_run", {
-      sql: "INSERT INTO catalog_properties(id,tbl,col,label,type) VALUES (?,?,?,?,?)",
+      sql: "INSERT INTO catalog_columns(id,tbl,col,label,type) VALUES (?,?,?,?,?)",
       params: [`widgets.${col}`, "widgets", col, `System ${col}`, "text"],
     });
   await reviewButtons().first().click();
@@ -269,7 +269,7 @@ try {
   ).not.toHaveAttribute("contenteditable", "true");
   await page.getByRole("button", { name: "Close record", exact: true }).click();
   await probe("__test_run", {
-    sql: "UPDATE catalog_properties SET immutable=0 WHERE tbl='widgets' AND col='body'",
+    sql: "UPDATE catalog_columns SET immutable=0 WHERE tbl='widgets' AND col='body'",
   });
   await reviewButtons().first().click();
   console.log(

@@ -37,7 +37,7 @@ if (dueSoon.slice(0, 10) !== today) throw Error('Run outside the last minutes be
 const { server, db } = await regressionHub(source, origin);
 await installCoreSchemas(db, source, ['saved-views', 'view-defaults']);
 logDDL(db, 'ALTER TABLE widgets ADD COLUMN due TEXT');
-db.db.exec(`INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES ('widgets.due','widgets','due','Due',5,'date_or_datetime');
+db.db.exec(`INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES ('widgets.due','widgets','due','Due',5,'date_or_datetime');
 	UPDATE widgets SET due='${today}' WHERE id='fixture-record';
 	UPDATE widgets SET due='${dueSoon}' WHERE id='second-record';
 	UPDATE widgets SET due='2999-01-01T09:00' WHERE id='legacy-record';`);

@@ -1115,7 +1115,7 @@ export class CutoutWorkspace {
 			const props = catalog.properties.filter((p) => p.tbl === link.id && !p.deprecated);
 			const extras = props
 				.filter((p) => !ends.includes(p.col))
-				.sort((a, b) => Number(a.sort ?? 0) - Number(b.sort ?? 0));
+				.sort((a, b) => Number(a.sort ?? 1e9) - Number(b.sort ?? 1e9));
 			for (const [here, there] of [ends, [...ends].reverse()]) {
 				const near = props.find((p) => p.col === here);
 				const far = props.find((p) => p.col === there);
@@ -1573,7 +1573,10 @@ export class CutoutWorkspace {
 			'_' +
 			crypto.randomUUID().replaceAll('-', '').slice(0, 12) +
 			(typedResource ? '_ids' : '');
-		const sort = properties.reduce((last, property) => Math.max(last, property.sort ?? 0), 0) + 1;
+		// Columns without a saved place are shown last, newest at the end: a new one joins them there.
+		const sort = properties.some((property) => property.sort == null)
+			? null
+			: properties.reduce((last, property) => Math.max(last, property.sort ?? 0), 0) + 1;
 		const choiceType = input.type === 'select' || input.type === 'multi_select';
 		const choices = [
 			...new Set(
@@ -1668,7 +1671,7 @@ export class CutoutWorkspace {
 			if (
 				page.rejections.some(
 					(edit) =>
-						edit.table === 'catalog_properties' &&
+						edit.table === 'catalog_columns' &&
 						edit.rowID === property.id &&
 						edit.submitted.updated_at === revision
 				)

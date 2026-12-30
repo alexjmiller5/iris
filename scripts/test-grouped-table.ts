@@ -17,7 +17,7 @@ await installCoreSchemas(hub.db, source, ['saved-views', 'view-defaults']);
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN made TEXT');
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN kind TEXT');
 // 450 dated rows over three months, so one group holds more than a page, and one undated row.
-hub.db.db.exec(`INSERT INTO catalog_properties(id,tbl,col,label,sort,type,options)
+hub.db.db.exec(`INSERT INTO catalog_columns(id,tbl,col,label,sort,type,options)
 	VALUES ('widgets.made','widgets','made','Made',5,'date',NULL),
 	('widgets.kind','widgets','kind','Kind',6,'select','[{"v":"Small"},{"v":"Large"}]');
 	INSERT INTO views(id,tbl,name,definition) VALUES ('all','widgets','All','{"version":2}');

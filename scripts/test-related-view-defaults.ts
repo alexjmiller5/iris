@@ -22,8 +22,8 @@ const { server, db, auth } = await regressionHub(source, origin);
 let page: Awaited<ReturnType<typeof sourceNavigationCDP>> | undefined;
 try {
   for (const ddl of [
-    "ALTER TABLE catalog_properties ADD COLUMN source TEXT",
-    "ALTER TABLE catalog_properties ADD COLUMN source_ref TEXT",
+    "ALTER TABLE catalog_columns ADD COLUMN source TEXT",
+    "ALTER TABLE catalog_columns ADD COLUMN source_ref TEXT",
   ]) {
     db.db.exec(ddl);
     db.db
@@ -44,7 +44,7 @@ try {
     }
     for (const [table, rows] of [
       ["catalog_tables", [storage.table]],
-      ["catalog_properties", storage.properties],
+      ["catalog_columns", storage.properties],
     ] as const)
       for (const row of rows) {
         const keys = Object.keys(row);
@@ -73,7 +73,7 @@ try {
     .query("INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)")
     .run("2026-01-01T00:00:00.000Z", ddl);
   db.db.exec(
-    "INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table) VALUES ('widgets.parent','widgets','parent','Parent',5,'ref','widgets'); UPDATE widgets SET parent='second-record' WHERE id IN ('fixture-record','legacy-record');",
+    "INSERT INTO catalog_columns(id,tbl,col,label,sort,type,ref_table) VALUES ('widgets.parent','widgets','parent','Parent',5,'ref','widgets'); UPDATE widgets SET parent='second-record' WHERE id IN ('fixture-record','legacy-record');",
   );
   db.db.query("INSERT INTO views(id,name,tbl,definition) VALUES (?,?,?,?)").run(
     "linked-opaque",

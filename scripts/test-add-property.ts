@@ -16,7 +16,7 @@ logDDL(
 hub.db.db
 	.query(
 		`INSERT INTO catalog_rules (id,scope,tbl,kind,text,sql,enforce)
-	VALUES (?,'table','catalog_properties','invariant',?,?,1)`
+	VALUES (?,'table','catalog_columns','invariant',?,?,1)`
 	)
 	.run(
 		'fixture-requires-property-description',
@@ -24,7 +24,7 @@ hub.db.db
 		`SELECT id FROM changed WHERE deleted_at IS NULL AND trim(coalesce(description,'')) = ''`
 	);
 hub.db.db.exec(`INSERT INTO catalog_tables(id,kind,display)
-	VALUES ('catalog_properties','system','id')`);
+	VALUES ('catalog_columns','system','id')`);
 const browser = await chromium.launch({
 	executablePath: process.env.IRIS_CHROME,
 	headless: true
@@ -50,7 +50,7 @@ try {
 					if (
 						data.result?.rejected?.page?.rejections.some(
 							(entry) =>
-								entry.table === 'catalog_properties' && entry.submitted.label === 'Review effort'
+								entry.table === 'catalog_columns' && entry.submitted.label === 'Review effort'
 						)
 					) {
 						sessionStorage.setItem('fixture-column-rejected', 'true');
@@ -118,7 +118,7 @@ try {
 	const getProperty = () =>
 		hub.db.db
 			.query(
-				"SELECT col,type,description FROM catalog_properties WHERE tbl='widgets' AND label='Review effort'"
+				"SELECT col,type,description FROM catalog_columns WHERE tbl='widgets' AND label='Review effort'"
 			)
 			.get() as { col: string; type: string } | null;
 	await expect
@@ -163,7 +163,7 @@ try {
 			() =>
 				hub.db.db
 					.query(
-						"SELECT options FROM catalog_properties WHERE tbl='widgets' AND label='Review stage'"
+						"SELECT options FROM catalog_columns WHERE tbl='widgets' AND label='Review stage'"
 					)
 					.get(),
 			{ timeout: 20_000 }

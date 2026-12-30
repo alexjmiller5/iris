@@ -31,7 +31,7 @@ for (const [col, type, sql, value] of [
     .run("2026-01-01T00:00:00.000Z", ddl);
   db.db
     .query(
-      "INSERT INTO catalog_properties(id,tbl,col,label,type,ref_table,immutable) VALUES (?,?,?,?,?,?,?)",
+      "INSERT INTO catalog_columns(id,tbl,col,label,type,ref_table,immutable) VALUES (?,?,?,?,?,?,?)",
     )
     .run(
       `widgets.${col}`,

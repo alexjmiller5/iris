@@ -19,7 +19,7 @@ db.db
   .run("2026-01-01T00:00:00.000Z", ddl);
 db.db
   .exec(`INSERT INTO catalog_tables(id,kind,display) VALUES ('entries','table','name');
- INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table) VALUES
+ INSERT INTO catalog_columns(id,tbl,col,label,sort,type,ref_table) VALUES
  ('entries.name','entries','name','Name',0,'text',NULL),('entries.detail','entries','detail','Detail',1,'text',NULL),
  ('entries.owner','entries','owner','Owner',2,'ref','widgets'),('entries.related','entries','related','Related',3,'multi_ref','widgets');`);
 for (let i = 0; i < 25; i++)
@@ -359,7 +359,7 @@ try {
       const revision = new Date().toISOString();
       db.db
         .query(
-          "UPDATE catalog_properties SET label=?,updated_at=?,hub_at=? WHERE id=?",
+          "UPDATE catalog_columns SET label=?,updated_at=?,hub_at=? WHERE id=?",
         )
         .run("Guardian", revision, revision, "entries.owner");
       await sync.click();
@@ -372,7 +372,7 @@ try {
       const restored = new Date().toISOString();
       db.db
         .query(
-          "UPDATE catalog_properties SET label=?,updated_at=?,hub_at=? WHERE id=?",
+          "UPDATE catalog_columns SET label=?,updated_at=?,hub_at=? WHERE id=?",
         )
         .run("Owner", restored, restored, "entries.owner");
       await sync.click();

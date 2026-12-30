@@ -40,7 +40,7 @@ function localCore() {
 		people: 'name TEXT, role TEXT, met TEXT, email TEXT',
 		companies: 'name TEXT, domain TEXT, score INTEGER',
 		catalog_tables: 'kind TEXT, display TEXT, purpose TEXT',
-		catalog_properties:
+		catalog_columns:
 			'tbl TEXT, col TEXT, label TEXT, sort INTEGER, type TEXT, required INTEGER, default_value TEXT, options TEXT, options_sql TEXT, min_items INTEGER, max_items INTEGER, pattern TEXT, ref_table TEXT, derived_by TEXT, inputs TEXT, immutable INTEGER, deprecated INTEGER, description TEXT',
 		catalog_rules:
 			'scope TEXT, tbl TEXT, col TEXT, kind TEXT, text TEXT, sql TEXT, cmd TEXT, enforce INTEGER',
@@ -52,7 +52,7 @@ function localCore() {
 	);
 	for (const p of [...people, ...companies])
 		db.prepare(
-			'INSERT INTO catalog_properties(id,tbl,col,type,required,default_value,derived_by) VALUES (?,?,?,?,?,?,?)'
+			'INSERT INTO catalog_columns(id,tbl,col,type,required,default_value,derived_by) VALUES (?,?,?,?,?,?,?)'
 		).run(
 			`${p.tbl}.${p.col}`,
 			p.tbl!,

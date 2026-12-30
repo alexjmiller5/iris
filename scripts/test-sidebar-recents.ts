@@ -16,8 +16,8 @@ const schema = await Bun.file(
   resolve(import.meta.dir, "../packages/core/schema/saved-views.json"),
 ).json();
 for (const ddl of [
-  "ALTER TABLE catalog_properties ADD COLUMN source TEXT",
-  "ALTER TABLE catalog_properties ADD COLUMN source_ref TEXT",
+  "ALTER TABLE catalog_columns ADD COLUMN source TEXT",
+  "ALTER TABLE catalog_columns ADD COLUMN source_ref TEXT",
   "CREATE TABLE projects (id TEXT PRIMARY KEY,created_at TEXT,updated_at TEXT,deleted_at TEXT,hub_at TEXT,headline TEXT,detail TEXT)",
   ...schema.ddl,
 ]) {
@@ -28,7 +28,7 @@ for (const ddl of [
 }
 for (const [table, records] of [
   ["catalog_tables", [schema.table]],
-  ["catalog_properties", schema.properties],
+  ["catalog_columns", schema.properties],
 ] as const) {
   for (const record of records) {
     const columns = Object.keys(record);
@@ -41,7 +41,7 @@ for (const [table, records] of [
 }
 db.db.exec(`
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('projects','table','headline');
-	INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES
 	('projects.headline','projects','headline','Headline',0,'text'),
 	('projects.detail','projects','detail','Detail',1,'text');
 	INSERT INTO projects(id,headline,detail,updated_at,hub_at) VALUES ('project-record','Project signal','Hidden detail','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z');

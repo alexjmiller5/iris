@@ -11,7 +11,7 @@ const hub = await enrollmentHub(source, origin);
 await installCoreSchemas(hub.db, source, ['saved-views']);
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due_date TEXT');
 hub.db.db.exec(`
-	INSERT INTO catalog_properties(id,tbl,col,type)
+	INSERT INTO catalog_columns(id,tbl,col,type)
 	VALUES ('widgets.due_date','widgets','due_date','date');
 	WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<60)
 	INSERT INTO widgets(id,title,due_date) SELECT 'w'||n,'Widget '||n,'2000-01-01' FROM nums;

@@ -17,7 +17,7 @@ logDDL(
 );
 hub.db.db.exec(`
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('view_icons','table','icon');
-	INSERT INTO catalog_properties(id,tbl,col,type,ref_table) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,type,ref_table) VALUES
 		('view_icons.view_id','view_icons','view_id','ref','views'),
 		('view_icons.icon','view_icons','icon','text',NULL);
 	INSERT INTO views(id,tbl,name,definition) VALUES ('sample-view','widgets','Fixture list','{"version":2}');
@@ -29,13 +29,13 @@ hub.db.db.exec(`
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN due TEXT');
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN appointment TEXT');
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN finish TEXT');
-hub.db.db.exec(`INSERT INTO catalog_properties(id,tbl,col,label,sort,type)
+hub.db.db.exec(`INSERT INTO catalog_columns(id,tbl,col,label,sort,type)
 	VALUES ('widgets.due','widgets','due','Due date',5,'date'),
  ('widgets.appointment','widgets','appointment','Appointment',6,'date_or_datetime'),
  ('widgets.finish','widgets','finish','Finish date',7,'date');
  UPDATE widgets SET due='2026-12-11',appointment='2026-12-11' WHERE id='fixture-record'`);
 hub.db.db.exec(`
-	UPDATE catalog_properties SET description='A synthetic property description.' WHERE id='widgets.body';
+	UPDATE catalog_columns SET description='A synthetic property description.' WHERE id='widgets.body';
 	WITH RECURSIVE sample(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM sample WHERE n<1005)
 	INSERT INTO widgets(id,title) SELECT printf('sample-%04d',n),printf('Sample %04d',n) FROM sample;
 `);

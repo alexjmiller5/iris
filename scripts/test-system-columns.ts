@@ -26,7 +26,7 @@ logDDL(
 );
 hub.db.db
   .exec(`INSERT INTO catalog_tables(id,kind,display) VALUES ('iris_preferences','config','key');
-	INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES
 		('iris_preferences.key','iris_preferences','key','Key',0,'text'),
 		('iris_preferences.scope','iris_preferences','scope','Scope',1,'text'),
 		('iris_preferences.value','iris_preferences','value','Value',2,'json')`);

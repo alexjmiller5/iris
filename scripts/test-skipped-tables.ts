@@ -43,7 +43,7 @@ const system = `id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))
 logDDL(db, `CREATE TABLE "archive" (${system},title TEXT,note TEXT)`);
 db.db
   .exec(`INSERT INTO catalog_tables(id,kind,display,purpose) VALUES ('archive','table','title','Synthetic archive');
-	INSERT INTO catalog_properties(id,tbl,col,label,sort,type,required) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,label,sort,type,required) VALUES
 	('archive.title','archive','title','Title',0,'text',1),('archive.note','archive','note','Note',1,'text',0);`);
 for (let i = 1; i <= 5; i++)
   db.db

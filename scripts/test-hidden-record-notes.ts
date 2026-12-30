@@ -19,7 +19,7 @@ logDDL(hub.db, `CREATE TABLE documents (
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN note_document_ids TEXT');
 hub.db.db.exec(`
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('documents','table','title');
-	INSERT INTO catalog_properties(id,tbl,col,label,type,ref_table) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,label,type,ref_table) VALUES
 		('documents.title','documents','title','Title','text',NULL),
 		('documents.body','documents','body','Body','markdown',NULL),
 		('documents.draft_key','documents','draft_key','Draft key','text',NULL),

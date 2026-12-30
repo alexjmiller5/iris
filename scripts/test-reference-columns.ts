@@ -27,21 +27,21 @@ logDDL(hub.db, "ALTER TABLE widgets ADD COLUMN related_ids TEXT");
 logDDL(hub.db, "ALTER TABLE widgets ADD COLUMN lead_ids TEXT");
 hub.db.db.exec(`
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('projects','table','title');
-	INSERT INTO catalog_tables(id,kind,display) VALUES ('catalog_properties','system','id');
-	INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table,options) VALUES
+	INSERT INTO catalog_tables(id,kind,display) VALUES ('catalog_columns','system','id');
+	INSERT INTO catalog_columns(id,tbl,col,label,sort,type,ref_table,options) VALUES
 		('projects.title','projects','title','Title',0,'text',NULL,NULL),
 		('projects.status','projects','status','Status',1,'select',NULL,'[{"v":"Active","color":"blue"},{"v":"Paused"}]'),
 		('widgets.project_id','widgets','project_id','Project',7,'ref','projects',NULL),
 		('widgets.related_ids','widgets','related_ids','Related projects',8,'multi_ref','projects',NULL),
 		('widgets.lead_ids','widgets','lead_ids','Lead project',9,'multi_ref','projects',NULL);
-	UPDATE catalog_properties SET max_items=1 WHERE id='widgets.lead_ids';
+	UPDATE catalog_columns SET max_items=1 WHERE id='widgets.lead_ids';
 	INSERT INTO projects(id,title,status) VALUES
 		('garden','Garden redesign','Active'),('kitchen','Kitchen refresh','Paused'),
 		('archive','Photo archive','Active');
 	INSERT INTO projects(id,title,deleted_at) VALUES ('gone','Trashed project','2026-01-01T00:00:00.000Z');
 	UPDATE widgets SET project_id='garden', related_ids='["kitchen","archive"]', lead_ids='["archive"]' WHERE id='fixture-record';
 	UPDATE widgets SET project_id='gone' WHERE id='second-record';
-	UPDATE catalog_properties SET updated_at='2026-01-01T00:00:00.000Z' WHERE updated_at IS NULL;
+	UPDATE catalog_columns SET updated_at='2026-01-01T00:00:00.000Z' WHERE updated_at IS NULL;
 `);
 const browser = await chromium.launch({
   executablePath: process.env.IRIS_CHROME,

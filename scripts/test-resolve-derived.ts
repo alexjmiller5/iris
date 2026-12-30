@@ -49,7 +49,7 @@ try {
   }
   db.db
     .exec(`INSERT INTO catalog_tables(id,kind,display) VALUES ('provenance','system','field');
-    INSERT INTO catalog_properties(id,tbl,col,label,sort,type,derived_by,inputs) VALUES
+    INSERT INTO catalog_columns(id,tbl,col,label,sort,type,derived_by,inputs) VALUES
     ('widgets.computed','widgets','computed','Computed',9,'text','http:fixture','["title"]');
     UPDATE widgets SET computed='Old fixture value' WHERE id='fixture-record';`);
   page = await sourceNavigationCDP(url);

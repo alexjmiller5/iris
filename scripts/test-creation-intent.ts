@@ -17,9 +17,9 @@ for (const [col, sql, type, value] of [
  const ddl=`ALTER TABLE widgets ADD COLUMN ${col} ${sql}`;
  db.db.exec(ddl);
  db.db.query('INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)').run('2026-01-01T00:00:00.000Z',ddl);
- db.db.query('INSERT INTO catalog_properties(id,tbl,col,label,type,default_value,immutable) VALUES (?,?,?,?,?,?,?)').run(`widgets.${col}`,'widgets',col,col,type,value,col==='code'?1:0);
+ db.db.query('INSERT INTO catalog_columns(id,tbl,col,label,type,default_value,immutable) VALUES (?,?,?,?,?,?,?)').run(`widgets.${col}`,'widgets',col,col,type,value,col==='code'?1:0);
 }
-db.db.exec("UPDATE catalog_properties SET ref_table='widgets' WHERE col='links'");
+db.db.exec("UPDATE catalog_columns SET ref_table='widgets' WHERE col='links'");
 db.db.exec("UPDATE widgets SET links='[\"second-record\"]',empty='',body='',code='SET-ONCE' WHERE id='fixture-record'");
 const browser = await chromium.connectOverCDP(
   process.env.IRIS_TEST_CDP ?? "http://127.0.0.1:9222",
@@ -168,7 +168,7 @@ try {
   await check('untouched literal preview uses current core default at Save',async()=>{
    await fresh();await expect(editor.getByLabel('literal',{exact:true})).toHaveValue('Old default');
    // Replicas pull by arrival: a direct hub edit stamps hub_at.
-   db.db.exec("UPDATE catalog_properties SET default_value='New default',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),hub_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id='widgets.literal'");
+   db.db.exec("UPDATE catalog_columns SET default_value='New default',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),hub_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id='widgets.literal'");
    await local('sync',{endpoint:server.url.href.replace(/\/$/,''),token:'fixture'});
    expect((await save('Current default')).literal).toBe('New default');
   });

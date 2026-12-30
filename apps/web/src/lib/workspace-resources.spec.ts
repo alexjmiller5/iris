@@ -62,7 +62,7 @@ describe('workspace resources', () => {
 				return { catalog: { tables: [{ id: 'widgets' }], properties: [property] } };
 			if (method === 'rejections')
 				return {
-					rejections: [{ table: 'catalog_properties', rowID: property.id, submitted: property }],
+					rejections: [{ table: 'catalog_columns', rowID: property.id, submitted: property }],
 					nextOffset: null
 				};
 			return {};

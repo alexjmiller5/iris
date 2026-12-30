@@ -20,7 +20,7 @@ const system=`id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),
 for(const [name,columns] of Object.entries({
   widgets:'title TEXT, body TEXT, quantity INTEGER',
   catalog_tables:'kind TEXT,display TEXT,purpose TEXT',
-  catalog_properties:'tbl TEXT,col TEXT,label TEXT,sort INTEGER,type TEXT,required INTEGER,default_value TEXT,options TEXT,options_sql TEXT,min_items INTEGER,max_items INTEGER,pattern TEXT,ref_table TEXT,derived_by TEXT,inputs TEXT,immutable INTEGER,deprecated INTEGER,description TEXT',
+  catalog_columns:'tbl TEXT,col TEXT,label TEXT,sort INTEGER,type TEXT,required INTEGER,default_value TEXT,options TEXT,options_sql TEXT,min_items INTEGER,max_items INTEGER,pattern TEXT,ref_table TEXT,derived_by TEXT,inputs TEXT,immutable INTEGER,deprecated INTEGER,description TEXT',
   catalog_rules:'scope TEXT,tbl TEXT,col TEXT,kind TEXT,text TEXT,sql TEXT,cmd TEXT,enforce INTEGER',
   history:'tbl TEXT,row_id TEXT,col TEXT,old TEXT,new TEXT,origin TEXT',
 })){
@@ -29,7 +29,7 @@ for(const [name,columns] of Object.entries({
   db.db.query('INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)').run('2026-01-01T00:00:00.000Z',ddl);
 }
 db.db.exec(`INSERT INTO catalog_tables(id,kind,display,purpose) VALUES ('widgets','table','title','Synthetic integration workspace');
-INSERT INTO catalog_properties(id,tbl,col,label,sort,type,required) VALUES ('widgets.title','widgets','title','Title',0,'text',1),('widgets.body','widgets','body','Body',1,'markdown',0),('widgets.quantity','widgets','quantity','Quantity',2,'int',0);
+INSERT INTO catalog_columns(id,tbl,col,label,sort,type,required) VALUES ('widgets.title','widgets','title','Title',0,'text',1),('widgets.body','widgets','body','Body',1,'markdown',0),('widgets.quantity','widgets','quantity','Quantity',2,'int',0);
 INSERT INTO widgets(id,title,body,quantity) VALUES ('fixture-record','Fixture record','# From the hub',4);`);
 const changes=await fixtureChanges(source);
 const port=Number(process.env.IRIS_TEST_HUB_PORT??5200);

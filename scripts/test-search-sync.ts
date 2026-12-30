@@ -13,7 +13,7 @@ const ddl = `CREATE TABLE journals (id TEXT PRIMARY KEY NOT NULL,created_at TEXT
 db.db.exec(ddl);
 db.db.query('INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)').run('2026-01-01T00:00:00.000Z', ddl);
 db.db.exec(`INSERT INTO catalog_tables(id,kind,display,purpose) VALUES ('journals','table','headline','Synthetic search records');
- INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES
+ INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES
  ('journals.headline','journals','headline','Headline',0,'text'),
  ('journals.body','journals','body','Body',1,'markdown');
  INSERT INTO journals(id,headline,body,updated_at,hub_at) VALUES

@@ -77,7 +77,7 @@ db.db
   .run(original, "fixture-record");
 db.db
   .query(
-    "UPDATE catalog_properties SET type='file' WHERE tbl='widgets' AND col='quantity'",
+    "UPDATE catalog_columns SET type='file' WHERE tbl='widgets' AND col='quantity'",
   )
   .run();
 const cdp = await sourceNavigationCDP(url);

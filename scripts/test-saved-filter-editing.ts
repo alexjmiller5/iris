@@ -22,14 +22,14 @@ logDDL(hub.db, `CREATE TABLE iris_preferences (
 	deleted_at TEXT, hub_at TEXT
 )`);
 hub.db.db.exec(`
-	INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
+	INSERT INTO catalog_columns (id,tbl,col,label,sort,type)
 	VALUES ('widgets.due','widgets','due','Due date',5,'date');
 	INSERT INTO catalog_tables (id,kind,display) VALUES ('fixture_record','table','description');
-	INSERT INTO catalog_properties (id,tbl,col,label,sort,type,required)
+	INSERT INTO catalog_columns (id,tbl,col,label,sort,type,required)
 	VALUES ('fixture_record.description','fixture_record','description','Description',0,'text',1);
-	INSERT INTO catalog_properties (id,tbl,col,label,sort,type,options)
+	INSERT INTO catalog_columns (id,tbl,col,label,sort,type,options)
 	VALUES ('fixture_record.lane','fixture_record','lane','Lane',1,'select','[{"v":"Queue","color":"blue"}]');
-	INSERT INTO catalog_properties (id,tbl,col,label,sort,type,options,required,default_value)
+	INSERT INTO catalog_columns (id,tbl,col,label,sort,type,options,required,default_value)
 	VALUES ('fixture_record.status','fixture_record','status','Status',2,'select','[{"v":"To Do"}]',1,'To Do');
 	INSERT INTO fixture_record (id,description,lane,status) VALUES ('lane-fixture','Lane fixture','Queue','To Do');
 	UPDATE widgets SET due='2026-12-10',body=replace(hex(zeroblob(48)),'00','Long text ') WHERE id='fixture-record';
@@ -39,7 +39,7 @@ hub.db.db.exec(`
 	INSERT INTO views (id,tbl,name,definition) VALUES ('fixture-filter','widgets','Ready',
 		'{"version":2,"filters":[{"column":"status","op":"eq","value":"Dynamic"}],"wrap":["title"],"actions":[{"id":"done","label":"Done","values":{"status":"Completed"}}],"layout":[{"kind":"action","id":"done","width":88},{"kind":"column","id":"title"}]}');
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('iris_preferences','table','id');
-	INSERT INTO catalog_properties(id,tbl,col,type) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,type) VALUES
 		('iris_preferences.key','iris_preferences','key','text'),
 		('iris_preferences.scope','iris_preferences','scope','text'),
 		('iris_preferences.value','iris_preferences','value','json');

@@ -3,7 +3,7 @@ import {chromium,expect} from '@playwright/test';
 const url=process.env.IRIS_TEST_URL??'http://localhost:5196/workspace';
 const hub=process.env.IRIS_TEST_HUB??'http://127.0.0.1:5201';
 async function pattern(value:string|null){
-  const response=await fetch(`${hub}/v1/rows/push`,{method:'POST',headers:{Authorization:'Bearer fixture','Content-Type':'application/json'},body:JSON.stringify({table:'catalog_properties',columns:['id','pattern','updated_at'],rows:[{id:'widgets.title',pattern:value,updated_at:new Date().toISOString()}]})});
+  const response=await fetch(`${hub}/v1/rows/push`,{method:'POST',headers:{Authorization:'Bearer fixture','Content-Type':'application/json'},body:JSON.stringify({table:'catalog_columns',columns:['id','pattern','updated_at'],rows:[{id:'widgets.title',pattern:value,updated_at:new Date().toISOString()}]})});
   const result=await response.json() as {upserted:number};
   expect(result.upserted).toBe(1);
 }

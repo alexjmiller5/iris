@@ -64,9 +64,9 @@ try {
     "INSERT INTO catalog_tables(id,kind,display) VALUES ('provenance','system','detail')",
   );
   db.db
-    .exec(`UPDATE catalog_properties SET description='Short fixture title.' WHERE id='widgets.title';
-    UPDATE catalog_properties SET options='[{"v":"Dynamic","d":"Ready for review."}]',description='Choose a fixture state.' WHERE id='widgets.status';
-    INSERT INTO catalog_properties(id,tbl,col,label,type,description,immutable,derived_by) VALUES
+    .exec(`UPDATE catalog_columns SET description='Short fixture title.' WHERE id='widgets.title';
+    UPDATE catalog_columns SET options='[{"v":"Dynamic","d":"Ready for review."}]',description='Choose a fixture state.' WHERE id='widgets.status';
+    INSERT INTO catalog_columns(id,tbl,col,label,type,description,immutable,derived_by) VALUES
       ('widgets.detail','widgets','detail','Detail','text','A second independent edit.',0,NULL),
       ('widgets.locked','widgets','locked','Locked','text','Set once by the creator.',1,NULL),
       ('widgets.computed','widgets','computed','Computed','text','Filled by the fixture derivation.',0,'fixture-derivation');

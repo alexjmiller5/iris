@@ -31,7 +31,7 @@ hub.db.db
 			dayStartMinutes: 180
 		})
 	);
-hub.db.db.exec(`INSERT INTO catalog_properties(id,tbl,col,label,sort,type)
+hub.db.db.exec(`INSERT INTO catalog_columns(id,tbl,col,label,sort,type)
 	VALUES ('widgets.appointment','widgets','appointment','Appointment',6,'date_or_datetime');
 	UPDATE widgets SET appointment='2026-12-11' WHERE id='fixture-record';
 	WITH RECURSIVE sample(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM sample WHERE n<200)

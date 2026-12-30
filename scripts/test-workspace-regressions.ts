@@ -16,7 +16,7 @@ const { server, db, auth } = await regressionHub(source, origin);
 // Saved views give the table a default view, which the filter bar edits.
 await installCoreSchemas(db, source, ['saved-views', 'view-defaults']);
 logDDL(db, 'ALTER TABLE widgets ADD COLUMN active INTEGER');
-db.db.exec(`INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES ('widgets.active','widgets','active','Active',5,'bool');
+db.db.exec(`INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES ('widgets.active','widgets','active','Active',5,'bool');
 	UPDATE widgets SET active=1 WHERE id='fixture-record';
 	UPDATE widgets SET active=0 WHERE id='second-record';`);
 const browser = await chromium.connectOverCDP(process.env.IRIS_TEST_CDP ?? 'http://127.0.0.1:9222');

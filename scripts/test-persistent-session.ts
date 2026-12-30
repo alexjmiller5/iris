@@ -15,7 +15,7 @@ const hub = await enrollmentHub(source, origin, async (request) => {
 	await delay.release;
 });
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN related TEXT');
-hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type,ref_table)
+hub.db.db.exec(`INSERT INTO catalog_columns (id,tbl,col,label,sort,type,ref_table)
 	VALUES ('widgets.related','widgets','related','Related record',8,'ref','widgets')`);
 const body = 'A wrapped description that stays visible while editing the cell. '.repeat(6).trim();
 const longTitle = 'Fixture record with a title long enough to wrap when edited and fill a tall row';

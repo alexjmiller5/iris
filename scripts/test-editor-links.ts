@@ -23,7 +23,7 @@ try {
     "id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),deleted_at TEXT,hub_at TEXT";
   logDDL(db, `CREATE TABLE "people" (${system},full_name TEXT)`);
   db.db.exec(`INSERT INTO catalog_tables(id,kind,display) VALUES ('people','table','full_name');
-    INSERT INTO catalog_properties(id,tbl,col,label,sort,type,required) VALUES ('people.full_name','people','full_name','Full name',0,'text',1);
+    INSERT INTO catalog_columns(id,tbl,col,label,sort,type,required) VALUES ('people.full_name','people','full_name','Full name',0,'text',1);
     INSERT INTO people(id,full_name) VALUES ('p-ada','Ada Lovelace'),('p-grace','Grace Hopper');
     UPDATE widgets SET body='Mentions [Gone person](iris://table/people/row/p-gone) here.' WHERE id='second-record';`);
   db.db

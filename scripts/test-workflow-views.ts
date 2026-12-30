@@ -6,12 +6,12 @@ const url=process.env.IRIS_TEST_URL??'http://iris-markdown.localhost:5252/worksp
 const source=process.argv[2];if(!source)throw Error('Provide the Soma source checkout');
 const {server,db,auth}=await regressionHub(source,disposableOrigin(url));
 const schema=await Bun.file(resolve(source,'core/schema/saved-views.json')).json();
-for(const ddl of ['ALTER TABLE catalog_properties ADD COLUMN source TEXT','ALTER TABLE catalog_properties ADD COLUMN source_ref TEXT','ALTER TABLE widgets ADD COLUMN due TEXT',...schema.ddl]){
+for(const ddl of ['ALTER TABLE catalog_columns ADD COLUMN source TEXT','ALTER TABLE catalog_columns ADD COLUMN source_ref TEXT','ALTER TABLE widgets ADD COLUMN due TEXT',...schema.ddl]){
  db.db.exec(ddl);db.db.query('INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)').run('2026-01-01T00:00:00.000Z',ddl);
 }
-for(const [table,records] of [['catalog_tables',[schema.table]],['catalog_properties',schema.properties]] as const)for(const record of records){const columns=Object.keys(record);db.db.query(`INSERT INTO ${table} (${columns.map(c=>'"'+c+'"').join(',')}) VALUES (${columns.map(()=>'?').join(',')})`).run(...Object.values(record));}
-db.db.exec(`INSERT INTO catalog_properties(id,tbl,col,type,label) VALUES ('widgets.due','widgets','due','date','Due');
- UPDATE catalog_properties SET options_sql=NULL,default_value=NULL,options='[{"v":"Open","sort":0},{"v":"Pending","sort":1},{"v":"Reviewed","sort":2},{"v":"Problem","sort":3}]' WHERE id='widgets.status';
+for(const [table,records] of [['catalog_tables',[schema.table]],['catalog_columns',schema.properties]] as const)for(const record of records){const columns=Object.keys(record);db.db.query(`INSERT INTO ${table} (${columns.map(c=>'"'+c+'"').join(',')}) VALUES (${columns.map(()=>'?').join(',')})`).run(...Object.values(record));}
+db.db.exec(`INSERT INTO catalog_columns(id,tbl,col,type,label) VALUES ('widgets.due','widgets','due','date','Due');
+ UPDATE catalog_columns SET options_sql=NULL,default_value=NULL,options='[{"v":"Open","sort":0},{"v":"Pending","sort":1},{"v":"Reviewed","sort":2},{"v":"Problem","sort":3}]' WHERE id='widgets.status';
  UPDATE widgets SET status='Open',due='2026-03-08' WHERE id='fixture-record';
  UPDATE widgets SET status='Pending',due='2026-03-09' WHERE id='second-record';
  UPDATE widgets SET status='Open',due=NULL WHERE id='legacy-record';`);

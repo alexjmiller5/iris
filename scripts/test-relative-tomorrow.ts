@@ -19,7 +19,7 @@ const day = (offset: number) => {
   return date.toLocaleDateString("sv-SE");
 };
 hub.db.db.exec(`
-	INSERT INTO catalog_properties (id,tbl,col,label,sort,type) VALUES ('widgets.due','widgets','due','Due date',5,'date');
+	INSERT INTO catalog_columns (id,tbl,col,label,sort,type) VALUES ('widgets.due','widgets','due','Due date',5,'date');
 	UPDATE widgets SET due='${day(0)}' WHERE id='fixture-record';
 	UPDATE widgets SET due='${day(1)}' WHERE id='second-record';
 	UPDATE widgets SET due='${day(2)}' WHERE id='legacy-record';

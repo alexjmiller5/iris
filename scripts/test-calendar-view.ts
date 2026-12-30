@@ -35,7 +35,7 @@ try {
 		INSERT INTO widgets (id,title,created_at,updated_at,hub_at)
 			SELECT 'filler-' || i, 'Filler ' || i, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z' FROM n;
 		INSERT INTO catalog_tables (id,display,purpose) VALUES ('made_widgets','title','Fixture view');
-		INSERT INTO catalog_properties (id,tbl,col,label,sort,type,options,ref_table) VALUES
+		INSERT INTO catalog_columns (id,tbl,col,label,sort,type,options,ref_table) VALUES
 			('made_widgets.title','made_widgets','title','Title',0,'text',NULL,NULL),
 			('made_widgets.made','made_widgets','made','Made',1,'date',NULL,NULL),
 			('made_widgets.medium','made_widgets','medium','Medium',2,'select','[{"v":"Film","color":"blue"},{"v":"Book","color":"orange"}]',NULL),

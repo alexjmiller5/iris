@@ -11,7 +11,7 @@ await installCoreSchemas(hub.db, source, ['saved-views']);
 hub.db.db.exec(`
 	WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<180)
 	INSERT INTO widgets(id,title,status) SELECT 'w'||n,'Widget '||n,'Dynamic' FROM nums;
-	UPDATE catalog_properties
+	UPDATE catalog_columns
 	SET options_sql = 'SELECT ''Dynamic'' AS value UNION ALL SELECT ''Completed'''
 	WHERE id='widgets.status';
 	INSERT INTO views(id,name,tbl,definition) VALUES (

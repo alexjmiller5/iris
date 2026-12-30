@@ -34,7 +34,7 @@ db.db.exec(`
  INSERT INTO catalog_tables(id,kind,display,purpose) VALUES
  ('people','table','name','Synthetic people'),('companies','table','name','Synthetic companies'),
  ('rooms','table','code','Synthetic rooms'),('meetings','table','title','Synthetic meetings');
- INSERT INTO catalog_properties(id,tbl,col,label,sort,type,required,default_value,options,ref_table,derived_by,immutable) VALUES
+ INSERT INTO catalog_columns(id,tbl,col,label,sort,type,required,default_value,options,ref_table,derived_by,immutable) VALUES
  ('people.name','people','name','Name',0,'text',1,NULL,NULL,NULL,NULL,0),
  ('people.role','people','role','Role',1,'select',0,'Friend','[{"v":"Friend"},{"v":"Colleague"}]',NULL,NULL,0),
  ('people.email','people','email','Email',2,'email',0,NULL,NULL,NULL,NULL,0),

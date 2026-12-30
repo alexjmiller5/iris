@@ -16,14 +16,14 @@ for (const ddl of [
 	`ALTER TABLE widgets ADD COLUMN related TEXT`,
 	`ALTER TABLE widgets ADD COLUMN fixed_parent TEXT`,
 	`ALTER TABLE widgets ADD COLUMN absent TEXT`,
-	'ALTER TABLE catalog_properties ADD COLUMN source TEXT',
-	'ALTER TABLE catalog_properties ADD COLUMN source_ref TEXT',
+	'ALTER TABLE catalog_columns ADD COLUMN source TEXT',
+	'ALTER TABLE catalog_columns ADD COLUMN source_ref TEXT',
 	...schema.ddl
 ]) {
 	db.db.exec(ddl);
 	db.db.query('INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)').run('2026-01-01T00:00:00.000Z', ddl);
 }
-for (const [table, records] of [['catalog_tables', [schema.table]], ['catalog_properties', schema.properties]] as const) {
+for (const [table, records] of [['catalog_tables', [schema.table]], ['catalog_columns', schema.properties]] as const) {
 	for (const record of records) {
 		const columns = Object.keys(record);
 		db.db.query(`INSERT INTO ${table} (${columns.map(c => '"' + c + '"').join(',')}) VALUES (${columns.map(() => '?').join(',')})`).run(...Object.values(record));
@@ -32,7 +32,7 @@ for (const [table, records] of [['catalog_tables', [schema.table]], ['catalog_pr
 db.db.query('INSERT INTO views(id,name,tbl,definition) VALUES (?,?,?,?)').run('project-view', 'Project headlines', 'projects', JSON.stringify({ version: 1, columns: ['headline'] }));
 db.db.exec(`
  INSERT INTO catalog_tables(id,kind,display,purpose) VALUES ('projects','table','headline','Synthetic reference targets');
- INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table,immutable) VALUES
+ INSERT INTO catalog_columns(id,tbl,col,label,sort,type,ref_table,immutable) VALUES
  ('projects.headline','projects','headline','Headline',0,'text',NULL,0),
  ('projects.detail','projects','detail','Detail',1,'text',NULL,0),
  ('projects.code','projects','code','Code',2,'text',NULL,0),

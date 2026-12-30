@@ -19,8 +19,8 @@ let acceptDiscard=true,dialogs=0;
 let page: Awaited<ReturnType<typeof sourceNavigationCDP>> | undefined;
 try {
   const ddls = [
-    'ALTER TABLE catalog_properties ADD COLUMN source TEXT',
-    'ALTER TABLE catalog_properties ADD COLUMN source_ref TEXT',
+    'ALTER TABLE catalog_columns ADD COLUMN source TEXT',
+    'ALTER TABLE catalog_columns ADD COLUMN source_ref TEXT',
     'CREATE TABLE projects(id TEXT PRIMARY KEY, title TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT, hub_at TEXT)',
   ];
   const manifestPath = resolve(root, 'packages/core/schema/sidebar-pins.json');
@@ -33,9 +33,9 @@ try {
     hub.db.db.query('INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)').run('2026-01-01T00:00:00.000Z', ddl);
   }
   hub.db.db.exec("INSERT INTO catalog_tables(id,kind,display) VALUES ('projects','table','title')");
-  hub.db.db.exec("INSERT INTO catalog_properties(id,tbl,col,type) VALUES ('projects.title','projects','title','text')");
+  hub.db.db.exec("INSERT INTO catalog_columns(id,tbl,col,type) VALUES ('projects.title','projects','title','text')");
   if (manifest) for (const [table, rows] of [
-    ['catalog_tables', [manifest.table]], ['catalog_properties', manifest.properties],
+    ['catalog_tables', [manifest.table]], ['catalog_columns', manifest.properties],
   ] as const) for (const row of rows) {
     const columns = Object.keys(row);
     hub.db.db.query(`INSERT INTO ${table} (${columns.map(c => '"' + c + '"').join(',')}) VALUES (${columns.map(() => '?').join(',')})`)

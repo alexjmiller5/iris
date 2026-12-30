@@ -13,7 +13,7 @@ try {
 	logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN starts TEXT');
 	logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN ends TEXT');
 	hub.db.db.exec(`
-		INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
+		INSERT INTO catalog_columns (id,tbl,col,label,sort,type)
 		VALUES ('widgets.starts','widgets','starts','Starts',5,'date_or_datetime'),
 			('widgets.ends','widgets','ends','Ends',6,'date_or_datetime');
 		UPDATE widgets SET starts='2026-03-07T15:11:42.321Z', ends='2026-03-08T15:00:00.000Z' WHERE id='fixture-record';

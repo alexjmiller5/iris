@@ -21,7 +21,7 @@ for (const name of names) {
 	hub.db.db.query("INSERT INTO catalog_tables(id,kind,display) VALUES (?,'table','title')").run(table);
 	for (const col of ['title', name + '_note'])
 		hub.db.db
-			.query("INSERT INTO catalog_properties(id,tbl,col,label,type) VALUES (?,?,?,?,'text')")
+			.query("INSERT INTO catalog_columns(id,tbl,col,label,type) VALUES (?,?,?,?,'text')")
 			.run(`${table}.${col}`, table, col, col);
 	for (let n = 0; n < 80; n++)
 		hub.db.db

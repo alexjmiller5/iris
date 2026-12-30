@@ -24,17 +24,17 @@ export async function prepareLocalTable(db: SqlDriver, storage: {ddl:string[];ta
     const propertyIDs=storage.properties.map(row=>String(row.id));
     if ((await db.all("SELECT name FROM main.sqlite_master WHERE name IN (?,?)",[tableID,`${tableID}_updated_at`])).length
       || (await db.all("SELECT id FROM catalog_tables WHERE id=?",[tableID])).length
-      || (await db.all(`SELECT id FROM catalog_properties WHERE tbl=? OR id IN (${propertyIDs.map(()=>'?').join(',')})`,[tableID,...propertyIDs])).length) return false;
-    const columns = new Set((await db.all('PRAGMA main.table_info(catalog_properties)')).map(row => row.name));
+      || (await db.all(`SELECT id FROM catalog_columns WHERE tbl=? OR id IN (${propertyIDs.map(()=>'?').join(',')})`,[tableID,...propertyIDs])).length) return false;
+    const columns = new Set((await db.all('PRAGMA main.table_info(catalog_columns)')).map(row => row.name));
     const ddl = [
-      ...['source', 'source_ref'].filter(column => !columns.has(column)).map(column => `ALTER TABLE catalog_properties ADD COLUMN ${qident(column)} TEXT`),
+      ...['source', 'source_ref'].filter(column => !columns.has(column)).map(column => `ALTER TABLE catalog_columns ADD COLUMN ${qident(column)} TEXT`),
       ...storage.ddl,
     ];
     for (const statement of ddl) {
       await db.run(statement);
       await db.run('INSERT INTO _schema_log (ddl) VALUES (?)', [statement]);
     }
-    for (const [table, records] of [['catalog_tables', [storage.table]], ['catalog_properties', storage.properties]] as const) {
+    for (const [table, records] of [['catalog_tables', [storage.table]], ['catalog_columns', storage.properties]] as const) {
       for (const row of records) {
         const keys = Object.keys(row);
         await db.run(`INSERT INTO ${qident(table)} (${keys.map(qident).join(',')}) VALUES (${keys.map(() => '?').join(',')})`, Object.values(row) as Value[]);

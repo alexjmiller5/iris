@@ -14,7 +14,7 @@ for (const [index, column] of ['Region', 'Season', 'Trail', 'Terrain', 'Guide', 
 	const id = column.toLowerCase();
 	logDDL(hub.db, `ALTER TABLE widgets ADD COLUMN ${id} TEXT`);
 	hub.db.db
-		.query('INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES (?,?,?,?,?,?)')
+		.query('INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES (?,?,?,?,?,?)')
 		.run('widgets.' + id, 'widgets', id, column, 10 + index, 'text');
 }
 hub.db.db.exec(`

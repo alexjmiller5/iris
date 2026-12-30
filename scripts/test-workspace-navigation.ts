@@ -23,8 +23,8 @@ const system =
   "id TEXT PRIMARY KEY NOT NULL,created_at TEXT,updated_at TEXT,deleted_at TEXT,hub_at TEXT";
 for (const ddl of [
   `CREATE TABLE projects (${system},headline TEXT,detail TEXT,code TEXT,count INTEGER)`,
-  "ALTER TABLE catalog_properties ADD COLUMN source TEXT",
-  "ALTER TABLE catalog_properties ADD COLUMN source_ref TEXT",
+  "ALTER TABLE catalog_columns ADD COLUMN source TEXT",
+  "ALTER TABLE catalog_columns ADD COLUMN source_ref TEXT",
   ...schema.ddl,
 ]) {
   db.db.exec(ddl);
@@ -34,7 +34,7 @@ for (const ddl of [
 }
 for (const [table, records] of [
   ["catalog_tables", [schema.table]],
-  ["catalog_properties", schema.properties],
+  ["catalog_columns", schema.properties],
 ] as const) {
   for (const record of records) {
     const columns = Object.keys(record);
@@ -55,7 +55,7 @@ db.db
   );
 db.db.exec(`
  INSERT INTO catalog_tables(id,kind,display,purpose) VALUES ('projects','table','headline','Synthetic reference targets');
- INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table,immutable) VALUES
+ INSERT INTO catalog_columns(id,tbl,col,label,sort,type,ref_table,immutable) VALUES
  ('projects.headline','projects','headline','Headline',0,'text',NULL,0),
  ('projects.detail','projects','detail','Detail',1,'text',NULL,0),
  ('projects.code','projects','code','Code',2,'text',NULL,0),

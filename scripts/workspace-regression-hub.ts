@@ -19,7 +19,7 @@ export async function regressionHub(source: string, origin: string, port = 0, op
 	for (const [name, columns] of Object.entries({
 		widgets: 'title TEXT,body TEXT,quantity INTEGER DEFAULT 42,status TEXT,tags TEXT',
 		catalog_tables: 'kind TEXT,display TEXT,purpose TEXT',
-		catalog_properties: 'tbl TEXT,col TEXT,label TEXT,sort INTEGER,type TEXT,required INTEGER,default_value TEXT,options TEXT,options_sql TEXT,min_items INTEGER,max_items INTEGER,pattern TEXT,ref_table TEXT,derived_by TEXT,inputs TEXT,immutable INTEGER,deprecated INTEGER,description TEXT',
+		catalog_columns: 'tbl TEXT,col TEXT,label TEXT,sort INTEGER,type TEXT,required INTEGER,default_value TEXT,options TEXT,options_sql TEXT,min_items INTEGER,max_items INTEGER,pattern TEXT,ref_table TEXT,derived_by TEXT,inputs TEXT,immutable INTEGER,deprecated INTEGER,description TEXT',
 		catalog_rules: 'scope TEXT,tbl TEXT,col TEXT,kind TEXT,text TEXT,sql TEXT,cmd TEXT,enforce INTEGER',
 		history: 'tbl TEXT,row_id TEXT,col TEXT,old TEXT,new TEXT,origin TEXT'
 	})) {
@@ -28,7 +28,7 @@ export async function regressionHub(source: string, origin: string, port = 0, op
 		db.db.query('INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)').run('2026-01-01T00:00:00.000Z', ddl);
 	}
 	db.db.exec(`INSERT INTO catalog_tables(id,kind,display,purpose) VALUES ('widgets','table','title','Synthetic regression workspace');
-		INSERT INTO catalog_properties(id,tbl,col,label,sort,type,required,default_value,options,options_sql) VALUES
+		INSERT INTO catalog_columns(id,tbl,col,label,sort,type,required,default_value,options,options_sql) VALUES
 		('widgets.title','widgets','title','Title',0,'text',1,NULL,NULL,NULL),
 		('widgets.body','widgets','body','Body',1,'markdown',0,NULL,NULL,NULL),
 		('widgets.quantity','widgets','quantity','Quantity',2,'int',0,NULL,NULL,NULL),
@@ -56,12 +56,12 @@ export function logDDL(db: any, ddl: string) {
 /** Install core's canonical storage manifests (saved-views, view-defaults, ...) as logged hub schema. */
 export async function installCoreSchemas(db: any, source: string, names: string[]) {
 	for (const column of ['source', 'source_ref'])
-		if (!db.db.query("SELECT 1 FROM pragma_table_info('catalog_properties') WHERE name=?").get(column))
-			logDDL(db, `ALTER TABLE catalog_properties ADD COLUMN ${column} TEXT`);
+		if (!db.db.query("SELECT 1 FROM pragma_table_info('catalog_columns') WHERE name=?").get(column))
+			logDDL(db, `ALTER TABLE catalog_columns ADD COLUMN ${column} TEXT`);
 	for (const name of names) {
 		const storage = await Bun.file(resolve(source, `core/schema/${name}.json`)).json();
 		for (const ddl of storage.ddl) logDDL(db, ddl);
-		for (const [table, rows] of [['catalog_tables', [storage.table]], ['catalog_properties', storage.properties]] as const)
+		for (const [table, rows] of [['catalog_tables', [storage.table]], ['catalog_columns', storage.properties]] as const)
 			for (const row of rows) {
 				const keys = Object.keys(row);
 				db.db.query(`INSERT INTO ${table}(${keys.map(k => `"${k}"`).join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...Object.values(row) as any[]);

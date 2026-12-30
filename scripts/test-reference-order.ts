@@ -25,11 +25,11 @@ logDDL(
 if (
   !hub.db.db
     .query(
-      "SELECT 1 FROM pragma_table_info('catalog_properties') WHERE name='ordered'",
+      "SELECT 1 FROM pragma_table_info('catalog_columns') WHERE name='ordered'",
     )
     .get()
 )
-  logDDL(hub.db, "ALTER TABLE catalog_properties ADD COLUMN ordered INTEGER");
+  logDDL(hub.db, "ALTER TABLE catalog_columns ADD COLUMN ordered INTEGER");
 logDDL(
   hub.db,
   `CREATE TABLE documents (
@@ -44,12 +44,12 @@ logDDL(hub.db, "ALTER TABLE widgets ADD COLUMN step_ids TEXT");
 logDDL(hub.db, "ALTER TABLE widgets ADD COLUMN related_ids TEXT");
 hub.db.db.exec(`
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('projects','table','title');
-	INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table,ordered) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,label,sort,type,ref_table,ordered) VALUES
 		('projects.title','projects','title','Title',0,'text',NULL,NULL),
 		('widgets.step_ids','widgets','step_ids','Steps',7,'multi_ref','projects',1),
 		('widgets.related_ids','widgets','related_ids','Related',8,'multi_ref','projects',NULL);
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('documents','table','title');
-	INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table,ordered) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,label,sort,type,ref_table,ordered) VALUES
 		('documents.title','documents','title','Title',0,'text',NULL,NULL),
 		('documents.body','documents','body','Body',1,'markdown',NULL,NULL),
 		('documents.draft_key','documents','draft_key','Draft key',2,'text',NULL,NULL),
@@ -58,7 +58,7 @@ hub.db.db.exec(`
 	UPDATE widgets SET note_document_ids='["d1","d2","d3"]' WHERE id='fixture-record';
 	INSERT INTO projects(id,title) VALUES ('a','Alpha'),('b','Bravo'),('c','Charlie');
 	UPDATE widgets SET step_ids='["a","b","c"]', related_ids='["a","b"]' WHERE id='fixture-record';
-	UPDATE catalog_properties SET updated_at='2026-01-01T00:00:00.000Z' WHERE updated_at IS NULL;
+	UPDATE catalog_columns SET updated_at='2026-01-01T00:00:00.000Z' WHERE updated_at IS NULL;
 `);
 const browser = await chromium.launch({
   executablePath: process.env.IRIS_CHROME,

@@ -61,7 +61,7 @@ const nested = (last: string) => [
 ];
 // 450 rows over three months: more than one page, so the chart must load the rest.
 hub.db.db
-  .exec(`INSERT INTO catalog_properties(id,tbl,col,label,sort,type,options)
+  .exec(`INSERT INTO catalog_columns(id,tbl,col,label,sort,type,options)
 	VALUES ('widgets.made','widgets','made','Made',5,'date',NULL),
 	('widgets.kind','widgets','kind','Kind',6,'select','[{"v":"Small"},{"v":"Large"}]'),
 	('widgets.closed','widgets','closed','Closed',7,'date',NULL),

@@ -7,7 +7,7 @@ if (!source) throw new Error('Usage: bun scripts/test-sql-integrity.ts <soma-che
 const url = process.env.IRIS_TEST_URL ?? 'http://iris-sql-integrity.localhost:5198/workspace?review';
 const origin = disposableOrigin(url);
 const { server, db: hub } = await regressionHub(source, origin);
-hub.db.query('UPDATE catalog_properties SET options_sql=? WHERE id=?').run("SELECT 'Fixed'); DELETE FROM widgets; --", 'widgets.tags');
+hub.db.query('UPDATE catalog_columns SET options_sql=? WHERE id=?').run("SELECT 'Fixed'); DELETE FROM widgets; --", 'widgets.tags');
 const browser = await chromium.connectOverCDP(process.env.IRIS_TEST_CDP ?? 'http://127.0.0.1:9222');
 try {
 	const page = workspacePage(browser.contexts().flatMap(c => c.pages()), url);
@@ -77,10 +77,10 @@ try {
 	console.log('PASS: opening catalog options rejects the escaped DELETE and preserves all rows');
 
 	// Repair only synthetic metadata using the test-only run seam.
-	expect((await probe('__test_run', { sql: 'UPDATE catalog_properties SET options_sql=? WHERE id=?', params: ["SELECT 'Dynamic' AS value", 'widgets.tags'] })).ok).toBe(true);
+	expect((await probe('__test_run', { sql: 'UPDATE catalog_columns SET options_sql=? WHERE id=?', params: ["SELECT 'Dynamic' AS value", 'widgets.tags'] })).ok).toBe(true);
 	const snapshot = async () => (await probe('snapshot')).value;
 	const beforeWrite = await snapshot();
-	expect((await probe('__test_run', { sql: 'UPDATE catalog_properties SET default_value=? WHERE id=?', params: ["sql:'Dynamic') AS value; DELETE FROM widgets; --", 'widgets.status'] })).ok).toBe(true);
+	expect((await probe('__test_run', { sql: 'UPDATE catalog_columns SET default_value=? WHERE id=?', params: ["sql:'Dynamic') AS value; DELETE FROM widgets; --", 'widgets.status'] })).ok).toBe(true);
 	const write = await probe('write', { table: 'widgets', patch: { title: 'Rejected default' } });
 	expect(write.ok).toBe(false);
 	expect(write.name).toBe('ValidationError');
@@ -132,7 +132,7 @@ try {
 	expect((await probe('__test_run', { sql: "CREATE TEMP TABLE ddl_probe(value TEXT); INSERT INTO ddl_probe VALUES ('kept;literal');" })).ok).toBe(true);
 	expect((await probe('__test_all', { sql: 'SELECT * FROM ddl_probe' })).value).toEqual([{ value: 'kept;literal' }]);
 	expect((await probe('__test_run', { sql: 'DROP TABLE ddl_probe' })).ok).toBe(true);
-	expect((await probe('__test_run', { sql: 'UPDATE catalog_properties SET default_value=? WHERE id=?', params: ["sql:'Dynamic'", 'widgets.status'] })).ok).toBe(true);
+	expect((await probe('__test_run', { sql: 'UPDATE catalog_columns SET default_value=? WHERE id=?', params: ["sql:'Dynamic'", 'widgets.status'] })).ok).toBe(true);
 	const saved = await probe('write', { table: 'widgets', patch: { title: 'Valid after rejection', tags: '["Fixed","Dynamic"]' } });
 	expect(saved.ok).toBe(true);
 	expect(saved.value.status).toBe('Dynamic');
@@ -140,7 +140,7 @@ try {
 	expect((await probe('__test_all', { sql: 'SELECT col FROM history WHERE row_id=?', params: [saved.value.id] })).value).toEqual([{ col: 'body' }]);
 	// Use a fresh, uninstrumented worker for the transport check. Chromium's
 	// worker fetch interception can outlive removal of a Playwright route.
-	hub.db.query('UPDATE catalog_properties SET options_sql=? WHERE id=?').run("SELECT 'Dynamic' AS value", 'widgets.tags');
+	hub.db.query('UPDATE catalog_columns SET options_sql=? WHERE id=?').run("SELECT 'Dynamic' AS value", 'widgets.tags');
 	await page.evaluate(() => (window as any).sqlProbe.close());
 	// The workspace reopens by itself, offline until it connects again.
 	await page.reload();

@@ -16,7 +16,7 @@ logDDL(hub.db, `CREATE TABLE iris_preferences (
 )`);
 hub.db.db.exec(`
 	INSERT INTO catalog_tables(id,kind,display) VALUES ('iris_preferences','table','id');
-	INSERT INTO catalog_properties(id,tbl,col,type) VALUES
+	INSERT INTO catalog_columns(id,tbl,col,type) VALUES
 		('iris_preferences.key','iris_preferences','key','text'),
 		('iris_preferences.scope','iris_preferences','scope','text'),
 		('iris_preferences.value','iris_preferences','value','json');
@@ -29,20 +29,20 @@ if (process.env.IRIS_TEST_PAGE_DEFAULTS) {
 	);
 	hub.db.db
 		.exec(`INSERT INTO catalog_tables(id,kind,display) VALUES ('catalog_date_defaults','config','col');
- INSERT INTO catalog_properties(id,tbl,col,type) VALUES ('catalog_date_defaults.tbl','catalog_date_defaults','tbl','text'),('catalog_date_defaults.col','catalog_date_defaults','col','text');
+ INSERT INTO catalog_columns(id,tbl,col,type) VALUES ('catalog_date_defaults.tbl','catalog_date_defaults','tbl','text'),('catalog_date_defaults.col','catalog_date_defaults','col','text');
  INSERT INTO catalog_date_defaults(id,tbl,col,time_zone,day_start_minutes,exclude_col,exclude_values,created_at,updated_at) VALUES ('rule','widgets','scheduled_on','UTC',180,'tags','["Fixed"]','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')`);
 }
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN retired_source TEXT');
 logDDL(hub.db, 'ALTER TABLE widgets ADD COLUMN fragile INTEGER');
-hub.db.db.exec(`INSERT INTO catalog_properties (id,tbl,col,label,sort,type)
+hub.db.db.exec(`INSERT INTO catalog_columns (id,tbl,col,label,sort,type)
 	VALUES ('widgets.scheduled_on','widgets','scheduled_on','Scheduled on',5,'date'),
 	('widgets.retired_source','widgets','retired_source','Retired source',6,'text'),
 	('widgets.fragile','widgets','fragile','Fragile',7,'bool');
 	UPDATE widgets SET fragile=1 WHERE id='fixture-record';
-	UPDATE catalog_properties SET deprecated=1 WHERE id='widgets.retired_source';
+	UPDATE catalog_columns SET deprecated=1 WHERE id='widgets.retired_source';
 	UPDATE widgets SET scheduled_on='2027-02-03' WHERE id='fixture-record';
 	UPDATE widgets SET scheduled_on='Undated' WHERE id='legacy-record';`);
-hub.db.db.exec(`UPDATE catalog_properties
+hub.db.db.exec(`UPDATE catalog_columns
 	SET required = 1, default_value = 'To Do',
 	options_sql = 'SELECT ''Dynamic'' AS value UNION ALL SELECT ''Completed'' UNION ALL SELECT ''To Do'''
 	WHERE id = 'widgets.status'`);
@@ -58,7 +58,7 @@ hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').r
 		layout: [{ kind: 'action', id: 'complete' }, { kind: 'column', id: 'title' }]
 	})
 );
-hub.db.db.query("UPDATE catalog_properties SET description=? WHERE id='widgets.quantity'").run(
+hub.db.db.query("UPDATE catalog_columns SET description=? WHERE id='widgets.quantity'").run(
 	'Count the units assigned to this record and update the number when the allocation changes. '.repeat(15)
 );
 hub.db.db.query('INSERT INTO views (id,name,tbl,definition) VALUES (?,?,?,?)').run(
@@ -71,7 +71,7 @@ hub.db.db.query(
 const longTitle = 'fixture_' + '0123456789abcdef'.repeat(8);
 const longLabel = 'external_provider_account_reference_identifier';
 hub.db.db.query("UPDATE widgets SET title=? WHERE id='legacy-record'").run(longTitle);
-hub.db.db.query("UPDATE catalog_properties SET label=? WHERE id='widgets.body'").run(longLabel);
+hub.db.db.query("UPDATE catalog_columns SET label=? WHERE id='widgets.body'").run(longLabel);
 const cdp = process.env.IRIS_TEST_CDP;
 const browser = cdp
 	? await chromium.connectOverCDP(cdp)

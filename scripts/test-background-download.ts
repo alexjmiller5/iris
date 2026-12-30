@@ -41,7 +41,7 @@ for (const [table, column] of [['zoo', 'title'], ['provenance', 'to_ref']]) {
 	logDDL(hub.db, `CREATE TABLE ${table} (${system},${column} TEXT)`);
 	hub.db.db.query("INSERT INTO catalog_tables(id,kind,display) VALUES (?,'table',?)").run(table, column);
 	hub.db.db
-		.query("INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES (?,?,?,?,0,'text')")
+		.query("INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES (?,?,?,?,0,'text')")
 		.run(`${table}.${column}`, table, column, column === 'title' ? 'Title' : 'Record');
 	hub.db.db
 		.query(`INSERT INTO ${table}(id,created_at,updated_at,hub_at,${column}) VALUES (?,?,?,?,?)`)
@@ -53,7 +53,7 @@ hub.db.db
 const first = Promise.withResolvers<void>();
 const widgets = Promise.withResolvers<void>();
 const zoo = Promise.withResolvers<void>();
-held.set('catalog_properties', first.promise);
+held.set('catalog_columns', first.promise);
 held.set('widgets', widgets.promise);
 held.set('zoo', zoo.promise);
 const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true, args: ['--ignore-certificate-errors'] });

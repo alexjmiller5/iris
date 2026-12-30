@@ -24,7 +24,7 @@ for (const ddl of [
   "ALTER TABLE widgets ADD COLUMN related TEXT",
 ])
   logDDL(db, ddl);
-db.db.exec(`INSERT INTO catalog_properties(id,tbl,col,type,label,ref_table) VALUES
+db.db.exec(`INSERT INTO catalog_columns(id,tbl,col,type,label,ref_table) VALUES
   ('widgets.due','widgets','due','date','Due',NULL),
   ('widgets.done','widgets','done','bool','Done',NULL),
   ('widgets.related','widgets','related','ref','Related','widgets');

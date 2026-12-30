@@ -38,12 +38,12 @@ db.db
   .run(body, "legacy-record", "fixture-record");
 db.db
   .query(
-    "INSERT INTO catalog_properties(id,tbl,col,label,sort,type,ref_table) VALUES (?,?,?,?,?,?,?)",
+    "INSERT INTO catalog_columns(id,tbl,col,label,sort,type,ref_table) VALUES (?,?,?,?,?,?,?)",
   )
   .run("widgets.parent", "widgets", "parent", "Parent", 5, "ref", "widgets");
 db.db
   .query(
-    "INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES (?,?,?,?,?,?)",
+    "INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES (?,?,?,?,?,?)",
   )
   .run("widgets.output", "widgets", "output", "Output", 6, "text");
 db.db

@@ -41,13 +41,13 @@ const insert = (table: string, row: Record<string, unknown>) => {
 const hex = (s: string) => Buffer.from(s).toString("hex");
 let page: Awaited<ReturnType<typeof sourceNavigationCDP>> | undefined;
 try {
-  log("ALTER TABLE catalog_properties ADD COLUMN source TEXT");
-  log("ALTER TABLE catalog_properties ADD COLUMN source_ref TEXT");
+  log("ALTER TABLE catalog_columns ADD COLUMN source TEXT");
+  log("ALTER TABLE catalog_columns ADD COLUMN source_ref TEXT");
   for (const name of ["saved-views", "view-defaults", "related-view-defaults"]) {
     const storage = await Bun.file(`${source}/core/schema/${name}.json`).json();
     for (const ddl of storage.ddl) log(ddl);
     insert("catalog_tables", storage.table);
-    for (const row of storage.properties) insert("catalog_properties", row);
+    for (const row of storage.properties) insert("catalog_columns", row);
   }
   const system =
     "id TEXT PRIMARY KEY NOT NULL DEFAULT (lower(hex(randomblob(16)))),created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),deleted_at TEXT,hub_at TEXT";
@@ -77,8 +77,8 @@ try {
     review_reason: { type: "text", label: "Review reason" },
     trip_ids: { type: "multi_ref", label: "Trips", ref_table: "trips" },
   }))
-    insert("catalog_properties", { id: `notes.${col}`, tbl: "notes", col, ...props });
-  insert("catalog_properties", {
+    insert("catalog_columns", { id: `notes.${col}`, tbl: "notes", col, ...props });
+  insert("catalog_columns", {
     id: "trips.title",
     tbl: "trips",
     col: "title",

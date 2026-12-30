@@ -32,7 +32,7 @@ export function creationTarget(
 	const display = typeof table.display === 'string' ? table.display : '';
 	const properties = catalog.properties
 		.filter((p) => p.tbl === table.id)
-		.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.col.localeCompare(b.col));
+		.sort((a, b) => (a.sort ?? 1e9) - (b.sort ?? 1e9) || a.col.localeCompare(b.col));
 	const title = properties.find((p) => p.col === display);
 	if (!title || managed.has(display) || title.derived_by || title.deprecated) return null;
 	return { table: String(table.id), display, properties };

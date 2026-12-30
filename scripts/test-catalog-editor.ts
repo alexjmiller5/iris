@@ -11,10 +11,10 @@ const {server,db,auth}=await regressionHub(source,origin);
 let page:Awaited<ReturnType<typeof sourceNavigationCDP>>|undefined;
 try {
  const storage=await Bun.file(`${source}/core/schema/catalog-log.json`).json();
- for(const ddl of ['ALTER TABLE catalog_properties ADD COLUMN source TEXT','ALTER TABLE catalog_properties ADD COLUMN source_ref TEXT',...storage.ddl]){
+ for(const ddl of ['ALTER TABLE catalog_columns ADD COLUMN source TEXT','ALTER TABLE catalog_columns ADD COLUMN source_ref TEXT',...storage.ddl]){
   db.db.exec(ddl);db.db.query('INSERT INTO _schema_log(applied_at,ddl) VALUES (?,?)').run('2026-01-01T00:00:00.000Z',ddl);
  }
- for(const [table,rows] of [['catalog_tables',[storage.table]],['catalog_properties',storage.properties]] as const)for(const row of rows){
+ for(const [table,rows] of [['catalog_tables',[storage.table]],['catalog_columns',storage.properties]] as const)for(const row of rows){
   const keys=Object.keys(row);db.db.query(`INSERT INTO ${table}(${keys.join(',')}) VALUES (${keys.map(()=>'?').join(',')})`).run(...Object.values(row));
  }
  page=await sourceNavigationCDP(url);const cdp=page;
@@ -51,7 +51,7 @@ try {
  // New logged DDL invalidates old coverage. Real sync must reestablish it before ordinary writes.
  await sync();
  await expect.poll(()=>db.db.query('SELECT count(*) AS n FROM catalog_log').get()?.n).toBe(3);
- expect(JSON.parse(String(db.db.query("SELECT options FROM catalog_properties WHERE col='status'").get()?.options))[0]).toMatchObject({d:'Reviewed and ready',color:'blue'});
+ expect(JSON.parse(String(db.db.query("SELECT options FROM catalog_columns WHERE col='status'").get()?.options))[0]).toMatchObject({d:'Reviewed and ready',color:'blue'});
  expect(db.db.query('PRAGMA table_info(widgets)').all().some((r:any)=>r.name==='review_score')).toBe(true);
  await click('Fixture record');await cdp.fill(element('#field-quantity'),'-1');await cdp.evaluate('document.activeElement?.blur()');await has('Quantity cannot be negative.');
  expect(await cdp.evaluate(`(${element('#field-quantity')}).value`)).toBe('-1');

@@ -29,11 +29,11 @@ try {
   ])
     logDDL(db, ddl);
   db.db
-    .exec(`INSERT INTO catalog_properties(id,tbl,col,label,sort,type) VALUES
+    .exec(`INSERT INTO catalog_columns(id,tbl,col,label,sort,type) VALUES
     ('widgets.starts','widgets','starts','Starts',5,'date_or_datetime'),
     ('widgets.ends','widgets','ends','Ends',6,'date_or_datetime'),
     ('widgets.cover','widgets','cover','Cover',7,'url');
-    UPDATE catalog_properties SET options='[{"v":"Todo"},{"v":"Doing"},{"v":"Done"}]',options_sql=NULL,default_value=NULL WHERE id='widgets.status';
+    UPDATE catalog_columns SET options='[{"v":"Todo"},{"v":"Doing"},{"v":"Done"}]',options_sql=NULL,default_value=NULL WHERE id='widgets.status';
     UPDATE widgets SET status='Todo';
     UPDATE widgets SET cover='https://images.invalid/gallery.png' WHERE id='fixture-record';
     INSERT INTO catalog_rules(id,tbl,kind,enforce,sql,text) VALUES ('board-fixture','widgets','invariant',1,'SELECT id FROM changed WHERE id=''legacy-record'' AND status=''Done''','Legacy fixture cannot be done.');

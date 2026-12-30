@@ -1519,7 +1519,7 @@ function peek(shouldFocus = false) {
 	if (row !== newRecord && backend.linkGroups) void showLinkGroups(pageTable(true), row.id, paper);
 	if (row !== newRecord && backend.recordSyncIssues)
 		void showRecordSyncIssues(pageTable(true), row.id, paper.querySelector('.properties'));
-	if (pageTable(true) === 'catalog_properties' && !String(row.description ?? '').trim())
+	if (pageTable(true) === 'catalog_columns' && !String(row.description ?? '').trim())
 		void offerColumnDescriptionRepair(row.id, paper.querySelector('#record-error'));
 	if (!same) $('#record-scroll').scrollTop = 0;
 	if (shouldFocus) node.querySelector('.record-title').focus();
@@ -1601,7 +1601,7 @@ async function showRecordSyncIssues(table, id, properties) {
 async function offerColumnDescriptionRepair(id, anchor) {
 	if (!backend.columnDescriptionRepair) return;
 	const repair = await backend.columnDescriptionRepair(id).catch(() => null);
-	if (!repair || !anchor.isConnected || pageTable(true) !== 'catalog_properties' || peekId !== id)
+	if (!repair || !anchor.isConnected || pageTable(true) !== 'catalog_columns' || peekId !== id)
 		return;
 	anchor.insertAdjacentHTML(
 		'afterend',

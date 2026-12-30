@@ -326,7 +326,7 @@ async function seedDemo() {
 		notes: 'title TEXT, status TEXT, body TEXT',
 		catalog_tables:
 			'kind TEXT, display TEXT, purpose TEXT, id_semantics TEXT, provenance TEXT, owner TEXT, consumers TEXT, description TEXT',
-		catalog_properties:
+		catalog_columns:
 			'tbl TEXT, col TEXT, label TEXT, sort INTEGER, type TEXT, required INTEGER, default_value TEXT, options TEXT, options_sql TEXT, min_items INTEGER, max_items INTEGER, pattern TEXT, ref_table TEXT, derived_by TEXT, inputs TEXT, immutable INTEGER, deprecated INTEGER, description TEXT, source TEXT, source_ref TEXT',
 		catalog_rules:
 			'scope TEXT, tbl TEXT, col TEXT, kind TEXT, text TEXT, sql TEXT, cmd TEXT, enforce INTEGER',
@@ -352,7 +352,7 @@ async function seedDemo() {
 		['body', 'Body', 2, 'markdown', 0, null, null]
 	] satisfies Value[][]) {
 		await db.run(
-			'INSERT INTO catalog_properties(id,tbl,col,label,sort,type,required,options,default_value) VALUES (?,?,?,?,?,?,?,?,?)',
+			'INSERT INTO catalog_columns(id,tbl,col,label,sort,type,required,options,default_value) VALUES (?,?,?,?,?,?,?,?,?)',
 			[`notes.${col}`, 'notes', col, label, sort, type, required, options, defaultValue]
 		);
 	}
@@ -437,10 +437,10 @@ async function migrateDemo() {
 		);
 	}
 	await db.run(
-		'INSERT OR IGNORE INTO catalog_properties(id,tbl,col,label,sort,type,ref_table) VALUES (?,?,?,?,?,?,?)',
+		'INSERT OR IGNORE INTO catalog_columns(id,tbl,col,label,sort,type,ref_table) VALUES (?,?,?,?,?,?,?)',
 		['notes.related', 'notes', 'related', 'Related note', 3, 'ref', 'notes']
 	);
-	await db.run("UPDATE catalog_properties SET options=? WHERE id='notes.status' AND options=?", [
+	await db.run("UPDATE catalog_columns SET options=? WHERE id='notes.status' AND options=?", [
 		DEMO_STATUS_OPTIONS,
 		JSON.stringify([{ v: 'Draft' }, { v: 'Ready' }])
 	]);

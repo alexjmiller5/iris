@@ -13,7 +13,7 @@ for (const table of ['projects_fixture', 'notes_fixture']) {
 	)`);
 	hub.db.db.exec(`
 		INSERT INTO catalog_tables(id,kind,display) VALUES ('${table}','table','title');
-		INSERT INTO catalog_properties(id,tbl,col,type) VALUES ('${table}.title','${table}','title','text');
+		INSERT INTO catalog_columns(id,tbl,col,type) VALUES ('${table}.title','${table}','title','text');
 	`);
 }
 

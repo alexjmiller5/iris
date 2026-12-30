@@ -15,11 +15,11 @@ const env={DB:new D1Shim(),AUTH_DB:new D1Shim(),HUB_TOKEN:'synthetic-operator',L
 await hub.fetch(new Request('https://fixture.test/login',{method:'POST',headers:{Origin:'https://fixture.test','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({key:await hashToken('synthetic-user'),name:'Synthetic browser'})}),env,{access:{aud:'aud',getIdentity:async()=>({email:'user@example.test'})},waitUntil(){}});
 const old='2020-01-01T00:00:00.000Z';
 env.DB.db.exec(`CREATE TABLE catalog_tables(id TEXT PRIMARY KEY,kind TEXT,deleted_at TEXT);
-CREATE TABLE catalog_properties(id TEXT PRIMARY KEY,tbl TEXT,col TEXT,type TEXT,sort INTEGER,required INTEGER,options TEXT,options_sql TEXT,ref_table TEXT,default_value TEXT,derived_by TEXT,inputs TEXT,deleted_at TEXT);
+CREATE TABLE catalog_columns(id TEXT PRIMARY KEY,tbl TEXT,col TEXT,type TEXT,sort INTEGER,required INTEGER,options TEXT,options_sql TEXT,ref_table TEXT,default_value TEXT,derived_by TEXT,inputs TEXT,deleted_at TEXT);
 CREATE TABLE catalog_rules(id TEXT PRIMARY KEY,tbl TEXT,kind TEXT,enforce INTEGER,scope TEXT,sql TEXT,deleted_at TEXT);
 CREATE TABLE items(id TEXT PRIMARY KEY,label TEXT,updated_at TEXT,deleted_at TEXT,hub_at TEXT);
 INSERT INTO catalog_tables VALUES('items','table',NULL);
-INSERT INTO catalog_properties(id,tbl,col,type) VALUES('label','items','label','text');
+INSERT INTO catalog_columns(id,tbl,col,type) VALUES('label','items','label','text');
 INSERT INTO items VALUES('existing','Before','${old}',NULL,NULL);`);
 async function invoke(request:Request){const pending:Promise<unknown>[]=[];const r=await worker.fetch(request,env,{waitUntil:p=>pending.push(p)});await Promise.all(pending);return r;}
 async function call(path:string,body:object){return (await invoke(new Request('https://fixture.test/v1/'+path,{method:'POST',headers:{Authorization:'Bearer synthetic-user','Content-Type':'application/json'},body:JSON.stringify(body)}))).json();}
