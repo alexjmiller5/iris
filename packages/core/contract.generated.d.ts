@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "94ca7c44ebcc68a676f9a93b7f49d0268aa28c98a454efe2997e9c0cdf35e210";
+export declare const CORE_CONTRACT_HASH = "25da68c07c32c25031948c4e4d270649bf72ca6d315abe295960e0e74623b418";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -777,7 +777,7 @@ export type ViewPresentation = {
     valueColumn?: string;
     seriesColumn?: string;
     endColumn?: string;
-    chartKind?: "bar" | "area" | "line";
+    chartKind?: "bar" | "area" | "line" | "timeline";
     range?: "last_7_days" | "last_30_days" | "last_90_days" | "last_year" | "month_to_date" | "year_to_date";
     rangeStart?: string;
     rangeEnd?: string;

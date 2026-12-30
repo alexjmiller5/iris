@@ -77,6 +77,12 @@ export interface DatabaseOperations {
 	/** Whether only the hub can compute every row of this SQL view, and whether its rows are kept here. */
 	hubView: { args: { table: string }; result: { needed: boolean; stored: boolean } };
 	storeHubView: { args: { table: string; rows: Row[] }; result: { changed: boolean } };
+	/** What the hub last added up for a chart, or null when its settings were different. */
+	hubTotals: { args: { view: string; key: string }; result: Row[] | null };
+	storeHubTotals: {
+		args: { view: string; key: string; rows: Row[] };
+		result: { changed: boolean };
+	};
 	referenceSources: { args: CoreArgs<'referenceSources'>; result: CoreResult<'referenceSources'> };
 	referencedBy: { args: CoreArgs<'referencedBy'>; result: CoreResult<'referencedBy'> };
 	resolveSourceLink: {

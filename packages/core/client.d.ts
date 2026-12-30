@@ -1,2 +1,2 @@
-// Generated from soma-core. SHA-256: d52bcb2cc0bb897e6dabba78a6026945d968b29db7c76d0489b012509251138f
+// Generated from soma-core. SHA-256: 2f547ebed8e7081e6bc247c2942bebd50f861f1d83512643b973059887c5b731
 export * from './index.d.ts';

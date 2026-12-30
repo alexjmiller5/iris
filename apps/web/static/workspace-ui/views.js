@@ -1002,12 +1002,13 @@ function installViewOptions() {
 
 const calendarTypes = ['date', 'datetime', 'date_or_datetime'];
 const chartLabelTypes = ['select', 'text', 'bool'];
+const chartNumberTypes = ['number', 'int'];
 function viewCreationFields(layout) {
 	const types =
 		layout === 'board'
 			? ['select']
 			: layout === 'chart'
-				? [...calendarTypes, ...chartLabelTypes]
+				? [...calendarTypes, ...chartLabelTypes, ...chartNumberTypes]
 				: calendarTypes;
 	return columns.filter((column) => types.includes(column.type));
 }
@@ -1067,7 +1068,7 @@ function installViewCreator() {
 		label.hidden = !['board', 'calendar', 'chart'].includes(layout.value);
 		$('#new-view-chart').hidden = layout.value !== 'chart';
 		if (layout.value === 'chart') {
-			const numbers = columns.filter((column) => ['number', 'int'].includes(column.type));
+			const numbers = columns.filter((column) => chartNumberTypes.includes(column.type));
 			valueField.replaceChildren(...numbers.map((column) => new Option(column.label, column.id)));
 			for (const option of measure.options)
 				option.disabled = option.value !== 'count' && !numbers.length;

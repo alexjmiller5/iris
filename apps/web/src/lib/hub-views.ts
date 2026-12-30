@@ -43,15 +43,32 @@ export async function hubViewState(db: SqlDriver, view: string) {
 	return { needed, stored: stored && needed };
 }
 
+/** The totals the hub last added up for a chart of a table this device holds in part. */
+export async function hubTotals(db: SqlDriver, view: string, key: string): Promise<Row[] | null> {
+	const name = 'totals:' + view;
+	if (!(await storedView(db, name))) return null;
+	const [stored] = await db.all(`SELECT rows FROM ${STORE} WHERE name=?`, [name]);
+	const totals = JSON.parse(String(stored.rows)) as { key: string; rows: Row[] };
+	return totals.key === key ? totals.rows : null;
+}
+
+export async function storeHubTotals(db: SqlDriver, view: string, key: string, rows: Row[]) {
+	if (!Array.isArray(rows)) throw new Error('Invalid hub totals response.');
+	return store(db, 'totals:' + view, JSON.stringify({ key, rows }));
+}
+
 export async function storeHubView(db: SqlDriver, view: string, rows: Row[]) {
 	if (!Array.isArray(rows) || rows.some((row) => typeof row?.id !== 'string'))
 		throw new Error('Invalid hub view response.');
+	return store(db, view, JSON.stringify(rows));
+}
+
+async function store(db: SqlDriver, name: string, text: string) {
 	await db.run(`CREATE TABLE IF NOT EXISTS ${STORE} (name TEXT PRIMARY KEY, rows TEXT NOT NULL)`);
-	const text = JSON.stringify(rows);
 	const changed = await db.run(
 		`INSERT INTO ${STORE}(name,rows) VALUES (?,?)
 		ON CONFLICT(name) DO UPDATE SET rows=excluded.rows WHERE rows IS NOT excluded.rows`,
-		[view, text]
+		[name, text]
 	);
 	return { changed: changed > 0 };
 }

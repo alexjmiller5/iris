@@ -61,6 +61,15 @@ The project title is Iris and the slug is `iris`.
   `chart-rows.ts` aggregates them, and `chart-view.ts` draws with Chart.js using the
   `--chart-N` tokens in `static/workspace-ui/style.css`. A color belongs to a value
   of the whole view, so narrowing the range never repaints it.
+  A date, a label or a number can be the axis. `scripts/test-chart-view.ts` covers charts in a browser.
+- A timeline chart (`chartKind` `timeline`) draws each row from its `xColumn` to its `endColumn`,
+  one column per day with midnight on top. A value column whose name ends in `minutes` reads as
+  hours and minutes.
+- A chart of a windowed table draws what the hub added up: `chart-totals.ts` asks
+  `/v1/rows/totals` for one row per axis value and series, and `hub-views.ts` keeps the answer on
+  this device for offline use. A timeline asks only for the rows of its date range.
+- Chart colors and icons of known values are rows of an optional `chart_values` table (`title`,
+  `color` as `#rrggbb`, `icon` as an https URL). Other values take a palette color.
 - A table view can group its rows (`presentation.grouping`, up to three levels). The core's
   `groupedRows` does all the grouping and totals, so they cover every matching row on the device;
   a windowed table's totals cover its downloaded rows. `grouped-rows.ts` reads the groups and the

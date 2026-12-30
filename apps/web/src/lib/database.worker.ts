@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { prepareLocalCatalog } from '../../../../scripts/local-catalog';
 import { boundEnrollmentEndpoint, enrollmentEndpoint } from './enrollment-binding';
-import { hubViewState, readHubViews, storeHubView } from './hub-views';
+import { hubTotals, hubViewState, readHubViews, storeHubTotals, storeHubView } from './hub-views';
 import { rejectionSnapshot } from './rejection-inbox';
 import {
 	readCachedRows,
@@ -702,6 +702,10 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 			return hubViewState(db, args.table);
 		case 'storeHubView':
 			return storeHubView(db, args.table, args.rows);
+		case 'hubTotals':
+			return hubTotals(db, args.view, args.key);
+		case 'storeHubTotals':
+			return storeHubTotals(db, args.view, args.key, args.rows);
 		case 'referenceSources':
 			return local.referenceSources(args);
 		case 'referencedBy':
@@ -1030,6 +1034,7 @@ const DATA_CHANGES = [
 	'fetchWindowRows',
 	'fetchWindowRow',
 	'storeHubView',
+	'storeHubTotals',
 	'restoreReplica'
 ];
 
@@ -1067,7 +1072,8 @@ async function handleMessage(data: DatabaseRequest & { contractHash?: string; id
 					!!synced.pulled ||
 					!!synced.pushed ||
 					!!synced.rejected?.length) &&
-				(data.method !== 'storeHubView' || !!(result as { changed: boolean }).changed) &&
+				(!['storeHubView', 'storeHubTotals'].includes(data.method) ||
+					!!(result as { changed: boolean }).changed) &&
 				DATA_CHANGES.includes(data.method);
 			// A changed search table choice is applied by the index step, like a change to data.
 			if (data.method === 'open' || data.method === 'setSearchTable' || moved) scheduleIndex(true);

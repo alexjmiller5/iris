@@ -3830,6 +3830,47 @@ button,
 	border-radius: 3px;
 	background: var(--swatch);
 }
+.chart-icon {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	border-radius: 3px;
+	object-fit: contain;
+}
+.chart-find {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 2px 6px 6px;
+	padding: 0 8px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	color: var(--muted);
+}
+.chart-find input {
+	flex: 1;
+	min-width: 0;
+	height: 30px;
+	border: 0;
+	outline: 0;
+	background: none;
+	color: var(--text);
+}
+.chart-find:focus-within {
+	border-color: var(--blue);
+}
+.chart-all {
+	display: flex;
+	gap: 4px;
+	padding: 0 6px 6px;
+	color: var(--muted);
+}
+.chart-all button {
+	padding: 4px 8px;
+}
+.chart-options .option[hidden] {
+	display: none;
+}
 .chart-swatch.striped {
 	background: repeating-linear-gradient(
 		135deg,

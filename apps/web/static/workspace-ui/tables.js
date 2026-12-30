@@ -291,6 +291,7 @@ function installTable(payload, refreshing) {
 	hasViewIcons = Boolean(payload.hasViewIcons);
 	defaultViewId = payload.defaultView ?? null;
 	chartMarkers = payload.chartMarkers ?? null;
+	chartValues = payload.chartValues ?? [];
 	title = payload.title || 'Iris workspace';
 	writable = Boolean(activeTableId) && !payload.readOnly;
 	viewCreationError = payload.viewCreationError ?? 'Choose a table.';

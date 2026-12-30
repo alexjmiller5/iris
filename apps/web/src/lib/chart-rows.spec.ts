@@ -220,3 +220,76 @@ describe('chartRows', () => {
 		expect(markerSpan(chart, 'month', '2026-02-21')).toBeNull();
 	});
 });
+
+describe('rows the hub added up', () => {
+	it('count, sum and average as the rows they stand for', () => {
+		const totals = [
+			{ kind: 'Food', amount: 30, _rows: 3, _values: 2 },
+			{ kind: 'Food', amount: 5, _rows: 1, _values: 1 }
+		];
+		const of = (measure: 'count' | 'sum' | 'average') =>
+			chartRows(totals, { x: 'kind', measure, value: 'amount' }).series[0].values;
+		expect([of('count'), of('sum'), of('average')]).toEqual([[4], [35], [35 / 3]]);
+	});
+	it('open on a day by how many rows started and ended', () => {
+		const open = chartRows(
+			[{ from: '2026-01-01', to: '2026-01-03', _rows: 5 }],
+			{ x: 'from', ends: 'to', bucket: 'day', measure: 'open' },
+			new Date('2026-01-04T12:00:00')
+		);
+		expect(open.series[0].values).toEqual([5, 5, 0, 0]);
+	});
+});
+
+it('keeps every hour on a number axis, in number order', () => {
+	const result = chartRows([{ hour: 11 }, { hour: 9 }, { hour: 9 }], {
+		x: 'hour',
+		measure: 'count'
+	});
+	expect(result.labels).toEqual(['9', '10', '11']);
+	expect(result.series[0].values).toEqual([2, 0, 1]);
+});
+
+describe('a timeline', () => {
+	const config = {
+		x: 'from',
+		ends: 'to',
+		series: 'app',
+		kind: 'timeline',
+		measure: 'count',
+		bucket: 'day',
+		timeZone: 'America/New_York'
+	} as const;
+	it('splits a row at midnight in the zone of the chart', () => {
+		const result = chartRows(
+			[
+				{ from: '2026-07-02T03:30:00.000Z', to: '2026-07-02T04:15:00.000Z', app: 'Maps' },
+				{ from: '2026-07-02T09:00', to: '2026-07-02T09:30', app: 'Mail' },
+				{ from: '2026-07-04T12:00:00.000Z', to: null, app: 'Mail' }
+			],
+			config
+		);
+		expect(result.starts).toEqual(['2026-07-01', '2026-07-02']);
+		expect(result.spans).toEqual([
+			{ name: 'Maps', day: 0, from: 23.5, to: 24 },
+			{ name: 'Maps', day: 1, from: 0, to: 0.25 },
+			{ name: 'Mail', day: 1, from: 9, to: 9.5 }
+		]);
+		expect(result.series).toEqual([
+			{ name: 'Mail', values: [0, 30] },
+			{ name: 'Maps', values: [30, 15] }
+		]);
+		expect(result.skipped).toBe(1);
+	});
+	it('keeps the true length across a clock change and reads empty rows as range only', () => {
+		const result = chartRows(
+			[
+				{ from: '2026-03-08T06:30:00.000Z', to: '2026-03-08T07:30:00.000Z', app: 'Maps' },
+				{ from: '2026-03-01T12:00:00.000Z', to: '2026-03-01T12:00:00.000Z', _rows: 0 }
+			],
+			{ ...config, range: 'last_7_days' }
+		);
+		expect(result.spans).toEqual([{ name: 'Maps', day: 6, from: 1.5, to: 2.5 }]);
+		expect(result.days?.min).toBe('2026-03-01');
+	});
+});

@@ -222,6 +222,58 @@ describe('replacement workspace database adapter', () => {
 		expect(view).toHaveProperty('chart.x', 'due');
 		expect(view).toHaveProperty('chart.series', undefined);
 	});
+	it('charts a partly downloaded table from what the hub added up, and says so without it', async () => {
+		const { calls, request } = fixture();
+		const presentation = { kind: 'chart', xColumn: 'due', bucket: 'month', measure: 'count' };
+		let kept: { key: string; rows: object[] } | undefined;
+		const database = {
+			request: async (method: string, args: unknown) => {
+				if (method === 'status')
+					return { windowedTables: [{ table: 'widgets', local: 1, total: 9 }] };
+				if (method === 'listViews')
+					return {
+						views: [
+							{
+								id: 'saved',
+								name: 'S',
+								view: { table: 'widgets' },
+								definition: { version: 2, presentation }
+							}
+						]
+					};
+				if (method === 'hubTotals') return kept?.rows ?? null;
+				if (method === 'storeHubTotals') {
+					kept = args as typeof kept;
+					return { changed: true };
+				}
+				return request(method, args);
+			}
+		} as Pick<WorkspaceDatabase, 'request'>;
+		const offline = await new CutoutWorkspace(database).load('widgets', 'saved');
+		expect(offline).toMatchObject({ rows: [], window: { unreachable: true } });
+		vi.useFakeTimers();
+		const fetched = vi.fn(async (...request: [string, RequestInit]) => {
+			expect(request[0]).toBe('https://hub.example/v1/rows/totals');
+			return Response.json({ rows: [{ due: '2026-01-01', _rows: 9 }] });
+		});
+		vi.stubGlobal('fetch', fetched);
+		try {
+			const workspace = new CutoutWorkspace(database, () => ({
+				endpoint: 'https://hub.example',
+				token: 'fixture-token'
+			}));
+			await workspace.load('widgets', 'saved');
+			await vi.advanceTimersByTimeAsync(0);
+			expect(fetched).toHaveBeenCalledTimes(1);
+			const loaded = await workspace.load('widgets', 'saved');
+			expect(loaded.rows).toMatchObject([{ due: '2026-01-01', _rows: 9 }]);
+			expect(loaded).toHaveProperty('window', undefined);
+			expect(calls.some(([method]) => method === 'fetchWindowRows')).toBe(false);
+		} finally {
+			vi.useRealTimers();
+			vi.unstubAllGlobals();
+		}
+	});
 	describe('a SQL view this device can only compute in part', () => {
 		const connection = { endpoint: 'https://hub.example', token: 'fixture-token' };
 		function partial(state: { needed: boolean; stored: boolean }, connected = true) {

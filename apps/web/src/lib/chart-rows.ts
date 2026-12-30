@@ -5,7 +5,9 @@ export type ChartConfig = {
 	measure: 'count' | 'sum' | 'average' | 'closing' | 'open';
 	value?: string;
 	series?: string;
-	/** When each row ends, for the open measure; empty means still open. */
+	/** A timeline draws each row from its start to its end; the others draw amounts. */
+	kind?: 'bar' | 'area' | 'line' | 'timeline';
+	/** When each row ends, for a timeline and the open measure; empty means still open. */
 	ends?: string;
 	/** The zone and start of a day for timed values; the device's midnight without them. */
 	timeZone?: string;
@@ -33,7 +35,12 @@ export type ChartRows = {
 	days?: { min: string; max: string; start: string; end: string };
 	/** The visible series together, scaled to each bucket's drawn days. */
 	average?: (number | null)[];
+	/** A timeline's pieces, by day drawn, with the hours of the day each covers. */
+	spans?: { name: string; day: number; from: number; to: number }[];
 };
+/** Rows the hub added up stand for this many rows each, and this many numbers. */
+type Totals = { _rows?: number; _values?: number };
+const rowsOf = (row: Record<string, unknown>) => (row as Totals)._rows ?? 1;
 
 const empty = 'No value';
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -123,7 +130,7 @@ export function chartDays(config: ChartConfig, min: string, max: string) {
 	return { min, max, start: clamp(start), end: clamp(config.range ? max : (config.end ?? max)) };
 }
 
-type Point = { x: string; name: string; number: number | null };
+type Point = { x: string; name: string; number: number | null; n?: number };
 /** The rows open on every day from the first start to today, one point per day and series. */
 function openPoints(
 	rows: Record<string, unknown>[],
@@ -148,8 +155,8 @@ function openPoints(
 		const name = config.series ? label(row[config.series]) : '';
 		const series = changes.get(name) ?? new Map<string, number>();
 		changes.set(name, series);
-		series.set(start, (series.get(start) ?? 0) + 1);
-		if (end && end <= today) series.set(end, (series.get(end) ?? 0) - 1);
+		series.set(start, (series.get(start) ?? 0) + rowsOf(row));
+		if (end && end <= today) series.set(end, (series.get(end) ?? 0) - rowsOf(row));
 	}
 	const points: Point[] = [];
 	for (const [name, series] of changes)
@@ -178,6 +185,74 @@ export function markerSpan(
 	return { from, to: Math.max(from, at(addDays(end > days.end ? days.end : end, 1))) };
 }
 
+/** Every piece of a row between midnights, on the clock of the chart's zone. */
+function timeline(rows: Record<string, unknown>[], config: ChartConfig): ChartRows {
+	const clock = new Intl.DateTimeFormat('en-CA', {
+		timeZone: config.timeZone,
+		dateStyle: 'short',
+		timeStyle: 'medium',
+		hourCycle: 'h23'
+	});
+	const read = (value: unknown) => {
+		const at = typeof value === 'string' && value.length > 10 ? Date.parse(value) : NaN;
+		if (!Number.isFinite(at)) return null;
+		// A floating time is already wall-clock time where it happened.
+		const local = /(Z|[+-]\d{2}:?\d{2})$/.test(value as string)
+			? clock.format(at)
+			: (value as string);
+		const [hours, minutes, seconds = 0] = local.slice(-8).split(':').map(Number);
+		return local === value
+			? { at, day: local.slice(0, 10), hour: +local.slice(11, 13) + +local.slice(14, 16) / 60 }
+			: { at, day: local.slice(0, 10), hour: hours + minutes / 60 + seconds / 3600 };
+	};
+	const pieces: { name: string; day: string; from: number; to: number }[] = [];
+	let skipped = 0,
+		min = '',
+		max = '';
+	for (const row of rows) {
+		const start = read(row[config.x]),
+			end = read(row[config.ends ?? '']);
+		if (!start || !end || end.at < start.at) {
+			skipped++;
+			continue;
+		}
+		if (!min || start.day < min) min = start.day;
+		if (start.day > max) max = start.day;
+		const name = config.series ? label(row[config.series]) : '';
+		// The length comes from the instants, so a clock change never stretches it.
+		let from = start.hour,
+			left = (end.at - start.at) / 36e5;
+		for (let day = start.day; left > 0; day = addDays(day, 1), from = 0) {
+			const to = Math.min(24, from + left);
+			pieces.push({ name, day, from, to });
+			left -= to - from;
+		}
+	}
+	if (!min) return { labels: [], series: [], skipped, spans: [] };
+	const days = chartDays(config, min, max);
+	const starts: string[] = [];
+	for (let day = days.start; day <= days.end && starts.length < 5000; day = addDays(day, 1))
+		starts.push(day);
+	const at = new Map(starts.map((day, i) => [day, i]));
+	const series = new Map<string, number[]>();
+	const spans = pieces.flatMap(({ name, day, from, to }) => {
+		const index = at.get(day);
+		if (index === undefined) return [];
+		const values = series.get(name) ?? starts.map(() => 0);
+		series.set(name, values);
+		values[index] += (to - from) * 60;
+		return [{ name, day: index, from, to }];
+	});
+	return {
+		labels: starts.map((day) => dayLabel.format(midnight(day))),
+		starts,
+		series: [...series].sort(([a], [b]) => named(a, b)).map(([name, values]) => ({ name, values })),
+		skipped,
+		days,
+		spans
+	};
+}
+
 type Cell = { sum: number; n: number };
 /** Aggregate loaded rows for a chart: one value per x bucket and series. */
 export function chartRows(
@@ -185,7 +260,9 @@ export function chartRows(
 	config: ChartConfig,
 	now = new Date()
 ): ChartRows {
+	if (config.kind === 'timeline') return timeline(rows, config);
 	const { bucket, measure } = config;
+	const numeric = !bucket && rows.some((row) => typeof row[config.x] === 'number');
 	const closing = measure === 'closing' || measure === 'open';
 	const read = dayReader(config);
 	let points: Point[] = [];
@@ -202,7 +279,8 @@ export function chartRows(
 			points.push({
 				x: day ?? label(row[config.x]),
 				name: config.series ? label(row[config.series]) : '',
-				number: measure === 'count' ? 1 : Number.isFinite(raw) ? (raw as number) : null
+				number: measure === 'count' ? rowsOf(row) : Number.isFinite(raw) ? (raw as number) : null,
+				n: (row as Totals)._values
 			});
 		}
 	let days: ChartRows['days'];
@@ -223,7 +301,7 @@ export function chartRows(
 
 	const cells = new Map<string, Map<string, Cell>>();
 	const seriesNames = new Set<string>();
-	for (const { x, name, number } of drawn) {
+	for (const { x, name, number, n = 1 } of drawn) {
 		const at = group(x);
 		// A level is never added up over days: only the bucket's last recorded day counts.
 		if (closing && x !== lastDay.get(at)) continue;
@@ -234,7 +312,7 @@ export function chartRows(
 		column.set(name, cell);
 		if (number !== null) {
 			cell.sum += number;
-			cell.n++;
+			cell.n += n;
 		}
 	}
 	let keys = [...cells.keys()].sort(bucket ? undefined : named);
@@ -251,6 +329,15 @@ export function chartRows(
 			filled.push(key(at));
 		if (filled.length < 5000) keys = filled;
 	}
+	// Whole numbers close together, such as the hours of a day, leave no gap out either.
+	const whole = numeric ? keys.filter((at) => at !== empty).map(Number) : [];
+	const least = Math.min(...whole),
+		most = Math.max(...whole);
+	if (whole.length && whole.every(Number.isInteger) && most - least < 400)
+		keys = [
+			...Array.from({ length: most - least + 1 }, (_, i) => String(least + i)),
+			...keys.filter((at) => at === empty)
+		];
 	const adds = measure === 'count' || measure === 'sum';
 	const value = (at: string, name: string) => {
 		const cell = cells.get(at)?.get(name);

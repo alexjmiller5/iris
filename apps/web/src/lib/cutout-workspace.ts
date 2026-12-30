@@ -22,6 +22,7 @@ import {
 } from 'iris-core/client';
 import type { WorkspaceSnapshot } from './database-contract';
 import { calendarContext, localTimeInstant } from './calendar-context';
+import { fetchTotals, totalsKey, totalsRequest } from './chart-totals';
 import type { ChartSettings } from './chart-view';
 import type { WorkspaceDatabase } from './database';
 import {
@@ -98,6 +99,33 @@ type CutoutView = {
 	icon?: string;
 	iconRecord?: string;
 };
+/** A saved chart's settings, with its columns named as the caller knows them. */
+function chartSettings(
+	{ presentation, timeZone, dayStartMinutes }: SavedViewDefinition,
+	keyFor: (column?: string) => string | undefined
+): ChartSettings {
+	return {
+		x: keyFor(presentation!.xColumn)!,
+		bucket: presentation!.bucket,
+		measure: presentation!.measure ?? 'count',
+		value: keyFor(presentation!.valueColumn),
+		series: keyFor(presentation!.seriesColumn),
+		kind: presentation!.chartKind ?? 'bar',
+		range: presentation!.range,
+		start: presentation!.rangeStart,
+		end: presentation!.rangeEnd,
+		percent: presentation!.percent,
+		running: presentation!.runningTotal,
+		trailing: presentation!.trailingAverage,
+		hideAmounts: presentation!.hideAmounts,
+		hidden: presentation!.hiddenSeries,
+		ends: keyFor(presentation!.endColumn),
+		fromFirst: presentation!.runningFromFirst,
+		topics: presentation!.markerTopics,
+		timeZone,
+		dayStart: dayStartMinutes
+	};
+}
 /** The zone that decides which day a timed value groups under: the view's own, else the device's. */
 const groupCalendar = (definition?: SavedViewDefinition | null) => ({
 	timeZone: definition?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -416,8 +444,22 @@ export class CutoutWorkspace {
 	/** A SQL view over a table this device holds in part is computed by the hub. Loads that follow
 	 * each other share one request, and a last one runs after them to catch their changes. */
 	private refreshHubView(table: string) {
-		const state = this.hubViews.get(table) ?? { fetchedAt: 0, failed: false };
-		this.hubViews.set(table, state);
+		this.refreshFromHub(table, table, async (hub) => {
+			const { data } = await hub.post('/v1/views/snapshot', { views: [table] });
+			await this.database.request('storeHubView', {
+				table,
+				rows: (data as Record<string, Row[]>)[table]
+			});
+		});
+	}
+
+	private refreshFromHub(
+		table: string,
+		key: string,
+		read: (hub: ReturnType<typeof createHttpHub>) => Promise<void>
+	) {
+		const state = this.hubViews.get(key) ?? { fetchedAt: 0, failed: false };
+		this.hubViews.set(key, state);
 		if (state.timer) return;
 		state.timer = setTimeout(
 			async () => {
@@ -429,11 +471,7 @@ export class CutoutWorkspace {
 					const hub = createHttpHub(connection.endpoint, connection.token, (url, init) =>
 						fetch(url, { ...init, signal: AbortSignal.timeout(30_000) })
 					);
-					const { data } = await hub.post('/v1/views/snapshot', { views: [table] });
-					await this.database.request('storeHubView', {
-						table,
-						rows: (data as Record<string, Row[]>)[table]
-					});
+					await read(hub);
 					state.failed = false;
 				} catch {
 					state.failed = true;
@@ -583,27 +621,7 @@ export class CutoutWorkspace {
 					: {}),
 				...(presentation?.kind === 'chart' && keyFor(presentation.xColumn)
 					? {
-							chart: {
-								x: keyFor(presentation.xColumn)!,
-								bucket: presentation.bucket,
-								measure: presentation.measure ?? 'count',
-								value: keyFor(presentation.valueColumn),
-								series: keyFor(presentation.seriesColumn),
-								kind: presentation.chartKind ?? 'bar',
-								range: presentation.range,
-								start: presentation.rangeStart,
-								end: presentation.rangeEnd,
-								percent: presentation.percent,
-								running: presentation.runningTotal,
-								trailing: presentation.trailingAverage,
-								hideAmounts: presentation.hideAmounts,
-								hidden: presentation.hiddenSeries,
-								ends: keyFor(presentation.endColumn),
-								fromFirst: presentation.runningFromFirst,
-								topics: presentation.markerTopics,
-								timeZone: definition?.timeZone,
-								dayStart: definition?.dayStartMinutes
-							}
+							chart: chartSettings(definition!, keyFor)
 						}
 					: {})
 			};
@@ -771,7 +789,13 @@ export class CutoutWorkspace {
 		const pageSize = whole
 			? wholeViewRowLimit
 			: Math.max(minimumRows, viewType === 'table' ? 500 : 200);
+		const windowed = status?.windowedTables?.find((entry) => entry.table === id);
+		const totals =
+			charted && windowed && view?.definition?.presentation?.xColumn
+				? await this.chartTotals(id, view, query, calendar, properties)
+				: null;
 		const hasMarkers = charted && catalog.tables.some((entry) => entry.id === 'chart_markers');
+		const hasValues = charted && catalog.tables.some((entry) => entry.id === 'chart_values');
 		const grouping = viewType === 'table' ? view?.definition?.presentation?.grouping : undefined;
 		let groupError: string | undefined;
 		const readGrouped = async () => {
@@ -797,6 +821,7 @@ export class CutoutWorkspace {
 			}
 		};
 		const readRows = async () => {
+			if (totals) return { rows: totals.rows };
 			const groups = await readGrouped();
 			if (groups) return { groups, rows: groups.rows };
 			return {
@@ -808,39 +833,43 @@ export class CutoutWorkspace {
 					: await this.readPage({ ...query, calendar, table: id }, offset, pageSize)
 			};
 		};
-		const [dateRules, { rows, groups }, cellOptions, markers, markerTopics] = await Promise.all([
-			!offset &&
-			catalog.tables.some((t) => t.id === 'catalog_date_defaults') &&
-			properties.some((p) => p.type === 'date' || p.type === 'date_or_datetime')
-				? this.database
-						.request('rows', {
-							view: {
-								table: 'catalog_date_defaults',
-								filters: [{ column: 'tbl', op: 'eq', value: id }],
-								limit: 200
-							}
-						})
-						.catch(() => [])
-				: [],
-			readRows(),
-			this.columnOptions(id, columns),
-			hasMarkers
-				? this.readPage(
-						{ table: 'chart_markers', sort: [{ column: 'starts_on', direction: 'asc' }] },
-						0,
-						1000
-					)
-				: [],
-			hasMarkers
-				? this.database.request('options', { table: 'chart_markers', column: 'topics' })
-				: []
-		]);
+		const [dateRules, { rows, groups }, cellOptions, markers, markerTopics, chartValues] =
+			await Promise.all([
+				!offset &&
+				catalog.tables.some((t) => t.id === 'catalog_date_defaults') &&
+				properties.some((p) => p.type === 'date' || p.type === 'date_or_datetime')
+					? this.database
+							.request('rows', {
+								view: {
+									table: 'catalog_date_defaults',
+									filters: [{ column: 'tbl', op: 'eq', value: id }],
+									limit: 200
+								}
+							})
+							.catch(() => [])
+					: [],
+				readRows(),
+				this.columnOptions(id, columns),
+				hasMarkers
+					? this.readPage(
+							{ table: 'chart_markers', sort: [{ column: 'starts_on', direction: 'asc' }] },
+							0,
+							1000
+						)
+					: [],
+				hasMarkers
+					? this.database.request('options', { table: 'chart_markers', column: 'topics' })
+					: [],
+				hasValues ? this.readPage({ table: 'chart_values' }, 0, 1000) : []
+			]);
 		// A table left behind while it loaded must not redirect the one now on screen.
 		if (load === this.loads) this.lastTable = id;
 		this.columnsByTable.set(id, columns);
-		const windowed = status?.windowedTables?.find((entry) => entry.table === id);
 		let hubWindow;
-		if (windowed) {
+		if (totals) {
+			if (totals.missing)
+				hubWindow = { label: 'Waiting for the hub', more: false, unreachable: totals.failed };
+		} else if (windowed) {
 			const hub = hubQuery(query as Parameters<typeof hubQuery>[0]);
 			const key = JSON.stringify([id, hub]);
 			if (load === this.loads) this.lastHubKey = key;
@@ -893,7 +922,15 @@ export class CutoutWorkspace {
 			canonical.set(rowId, current);
 			return this.shapeResources(current, columns, labels);
 		};
-		const currentPage = page.map(shapeCurrentRow);
+		// A total stands for many rows: it has no record behind it to open or edit.
+		const currentPage = totals
+			? page.map((row, i): Patch => ({
+					...this.shapeResources(row, columns, labels),
+					id: 'total-' + i,
+					_rows: row._rows,
+					_values: row._values
+				}))
+			: page.map(shapeCurrentRow);
 		const retainedRows = retained.map(shapeCurrentRow);
 		this.revisions.set(id, canonical);
 		this.viewCreationError =
@@ -927,6 +964,7 @@ export class CutoutWorkspace {
 			activeView: view?.name ?? views[0].name,
 			defaultView: defaultView?.id,
 			hasViewIcons,
+			...(hasValues ? { chartValues } : {}),
 			...(hasMarkers ? { chartMarkers: { rows: markers, topics: markerTopics } } : {}),
 			preferences,
 			readOnly: !permissions.writable,
@@ -936,6 +974,33 @@ export class CutoutWorkspace {
 			...(groupError ? { groupError } : {}),
 			window: hubWindow,
 			downloading
+		};
+	}
+
+	/** What the hub added up for a chart of a table this device holds in part. */
+	private async chartTotals(
+		table: string,
+		view: SavedViewRecord,
+		query: object,
+		calendar: unknown,
+		properties: Property[]
+	) {
+		const chart = chartSettings(view.definition!, (column) => column);
+		const request = totalsRequest(
+			{ ...query, calendar, table },
+			chart,
+			new Map(properties.map((property) => [property.col, property]))
+		);
+		const key = totalsKey(request, chart);
+		const rows = await this.database.request('hubTotals', { view: view.id, key });
+		this.refreshFromHub(table, view.id + key, async (hub) => {
+			const fetched = await fetchTotals((route, body) => hub.post(route, body), request, chart);
+			await this.database.request('storeHubTotals', { view: view.id, key, rows: fetched });
+		});
+		return {
+			rows: rows ?? [],
+			missing: !rows,
+			failed: !this.connection() || Boolean(this.hubViews.get(view.id + key)?.failed)
 		};
 	}
 
@@ -1278,20 +1343,24 @@ export class CutoutWorkspace {
 		const x = propertyOf(chart.x);
 		if (!x) throw new Error('Choose a column for the horizontal axis.');
 		const dated = ['date', 'datetime', 'date_or_datetime'].includes(x.type ?? '');
-		const measure = dated
-			? chart.measure
-			: chart.measure === 'closing'
-				? 'sum'
-				: chart.measure === 'open'
-					? 'count'
-					: chart.measure;
+		const timeline = chart.kind === 'timeline';
+		const measure = timeline
+			? 'count'
+			: dated
+				? chart.measure
+				: chart.measure === 'closing'
+					? 'sum'
+					: chart.measure === 'open'
+						? 'count'
+						: chart.measure;
 		const counting = measure === 'count' || measure === 'open';
 		const value = counting ? undefined : propertyOf(chart.value)?.col;
 		if (!counting && !value) throw new Error('Choose a number column to chart.');
-		const ends = measure === 'open' ? propertyOf(chart.ends)?.col : undefined;
-		if (measure === 'open' && !ends) throw new Error('Choose the column that ends each row.');
+		const ends = timeline || measure === 'open' ? propertyOf(chart.ends)?.col : undefined;
+		if ((timeline || measure === 'open') && !ends)
+			throw new Error('Choose the column that ends each row.');
 		const series = propertyOf(chart.series)?.col;
-		const adds = measure === 'count' || measure === 'sum';
+		const adds = !timeline && (measure === 'count' || measure === 'sum');
 		const presentation: ViewPresentation = {
 			kind: 'chart',
 			xColumn: x.col,
@@ -1300,7 +1369,7 @@ export class CutoutWorkspace {
 			...(value ? { valueColumn: value } : {}),
 			...(series ? { seriesColumn: series } : {}),
 			...(series && chart.hidden?.length ? { hiddenSeries: chart.hidden } : {}),
-			...(chart.percent ? { percent: true } : {}),
+			...(chart.percent && !timeline ? { percent: true } : {}),
 			...(chart.hideAmounts ? { hideAmounts: true } : {}),
 			...(dated
 				? {
@@ -1315,7 +1384,7 @@ export class CutoutWorkspace {
 							? { runningTotal: true, ...(chart.fromFirst ? { runningFromFirst: true } : {}) }
 							: {}),
 						...(chart.topics?.length ? { markerTopics: chart.topics } : {}),
-						...(chart.trailing ? { trailingAverage: true } : {})
+						...(chart.trailing && !timeline ? { trailingAverage: true } : {})
 					}
 				: {})
 		};
