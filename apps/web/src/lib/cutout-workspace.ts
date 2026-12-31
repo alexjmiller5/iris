@@ -529,6 +529,8 @@ export class CutoutWorkspace {
 			sqlView: Boolean(table.sqlView),
 			sources: Array.isArray(table.sources) ? table.sources.map(String) : []
 		}));
+		// The catalog comes in id order, which need not match the titles.
+		tables.sort((a, b) => a.title.localeCompare(b.title));
 		return { availableTables, tables };
 	}
 

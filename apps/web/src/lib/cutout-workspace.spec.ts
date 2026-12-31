@@ -118,7 +118,13 @@ describe('replacement workspace database adapter', () => {
 	it('leaves a deleted table out of the table list', async () => {
 		const { workspace } = fixture();
 		const loaded = await workspace.load('widgets');
-		expect(loaded.tables.map((table) => table.id)).toEqual(['widgets', 'report']);
+		expect(loaded.tables.map((table) => table.id)).toEqual(['report', 'widgets']);
+	});
+
+	it('lists tables by title, whatever order their ids come in', async () => {
+		const { workspace } = fixture();
+		const { tables } = await workspace.load('widgets');
+		expect(tables.map(({ title }: { title: string }) => title)).toEqual(['Report', 'Widgets']);
 	});
 
 	it('reuses the catalog across loads until a database change, but always queries rows', async () => {
