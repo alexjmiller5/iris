@@ -47,7 +47,8 @@ export function workspaceSyncIndicator({
 	merging,
 	progress,
 	error,
-	snapshot
+	snapshot,
+	tableTitle
 }: {
 	connected: boolean;
 	bound: boolean;
@@ -58,6 +59,8 @@ export function workspaceSyncIndicator({
 	progress?: SyncActivity;
 	error: string;
 	snapshot?: SyncStatus;
+	/** The table's title once the catalog is loaded. */
+	tableTitle?: (table: string) => string | undefined;
 }) {
 	const rejected = snapshot?.rejected ?? 0;
 	const pending = Math.max(0, (snapshot?.pendingUiEdits ?? 0) - rejected);
@@ -99,7 +102,9 @@ export function workspaceSyncIndicator({
 		progress?.tablesDone === progress?.tablesTotal;
 	if (syncing && !quiet) {
 		const { activity, table, tablesDone, tablesTotal, rowsReceived } = progress ?? {};
-		const name = table?.replaceAll('_', ' ').replace(/^./, (initial) => initial.toUpperCase());
+		const name =
+			(table && tableTitle?.(table)) ||
+			table?.replaceAll('_', ' ').replace(/^./, (initial) => initial.toUpperCase());
 		const label = name ? activity + ' ' + name : activity;
 		if (tablesDone === undefined || tablesTotal === undefined || rowsReceived === undefined)
 			return { tone: 'syncing', label: 'Syncing…', detail: label ?? 'Checking Soma for updates.' };

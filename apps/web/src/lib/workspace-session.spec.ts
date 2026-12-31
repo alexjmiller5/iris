@@ -86,6 +86,10 @@ it('shows the current operation and round totals only during active sync', () =>
 		label: 'Sending Project notes',
 		detail: '8 of 12 tables checked\n1 row received this sync'
 	});
+	const tableTitle = (id: string) => (id === 'project_notes' ? 'Notes on Projects' : undefined);
+	expect(workspaceSyncIndicator({ ...active, tableTitle }).label).toBe(
+		'Receiving Notes on Projects'
+	);
 	expect(workspaceSyncIndicator({ ...active, syncing: false }).label).toBe('Up to date');
 	expect(workspaceSyncIndicator({ ...active, online: false }).tone).toBe('offline');
 	expect(workspaceSyncIndicator({ ...active, snapshot }).tone).toBe('review');

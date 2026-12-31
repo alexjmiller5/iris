@@ -631,6 +631,12 @@ export class CutoutWorkspace {
 		return { properties, columns, views, view, defaultView };
 	}
 
+	/** A table's title from the catalog already in memory. */
+	tableTitle(tableId: string) {
+		const table = this.knownCatalog?.tables.find((entry) => entry.id === tableId);
+		return table && titleOf(table);
+	}
+
 	/** Everything already known about a table, without waiting for the database: all but its rows. */
 	outline(tableId?: string, viewName?: string) {
 		const catalog = this.knownCatalog;

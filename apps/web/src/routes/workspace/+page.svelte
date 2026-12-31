@@ -400,7 +400,8 @@
 						merging,
 						progress,
 						error: syncError,
-						snapshot: syncSnapshot
+						snapshot: syncSnapshot,
+						tableTitle: (table) => workspace.tableTitle(table)
 					})
 			};
 			await tick();

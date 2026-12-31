@@ -41,6 +41,8 @@ The project title is Iris and the slug is `iris`.
   SQLite runs in a dedicated Worker
   through wa-sqlite and OPFSCoopSyncVFS. Keep the pinned JS/WASM pair in
   `vendor/wa-sqlite` together, including FTS5.
+- Table titles come from Soma's `catalog_tables.label` (`titleOf` in `cutout-workspace.ts`); an untitled
+  table shows its id in words. Never title a table from its id elsewhere.
 - A SQL view cataloged with `catalog_tables.extends` (Soma's `soma table extend`)
   lends its cataloged columns to that table. The core joins them by id, so they show,
   filter and sort beside the stored columns and stay read-only. Iris has no code for it.
