@@ -110,7 +110,8 @@ The project title is Iris and the slug is `iris`.
   matches, deep links fetch the one row, and an unreachable hub shows a banner.
 - Approving a device closes the connection window at once; the first download runs
   through the background sync loop. The worker reports each finished table as a
-  change, so tables appear and open for edits as they arrive. `focus` tells the
+  change, so tables appear and open for edits as they arrive. After the first download,
+  changed titles and columns also show before the other tables sync. `focus` tells the
   worker which table is on screen: rounds pull it first, then the pinned tables.
   After its first download, any table over the download limit syncs only while it,
   or a view that reads it, is open. Ghost rows stand in for rows on their way, and

@@ -135,6 +135,23 @@ try {
 	expect(again[0].rows).toBeLessThanOrEqual(2);
 	expect(pulls.filter((p) => p.table === 'provenance')).toEqual([]);
 
+	// New table titles show as soon as they arrive, while a later table is still on its way.
+	const sidebarZoo = page.locator('#sidebar [data-table="zoo"]').first();
+	await expect(sidebarZoo).toContainText('Zoo');
+	const later = Promise.withResolvers<void>();
+	held.set('zoo', later.promise);
+	const renamed = new Date().toISOString();
+	logDDL(hub.db, 'ALTER TABLE catalog_tables ADD COLUMN label TEXT');
+	hub.db.db
+		.query("UPDATE catalog_tables SET label='Animal Parks',updated_at=?,hub_at=? WHERE id='zoo'")
+		.run(renamed, renamed);
+	hub.db.db.query("UPDATE zoo SET title='Later',updated_at=?,hub_at=? WHERE id='zoo-1'").run(renamed, renamed);
+	hub.changed();
+	await expect(sidebarZoo).toContainText('Animal Parks', { timeout: 5_000 });
+	await expect(sync).toHaveAttribute('data-tone', 'syncing');
+	later.resolve();
+	await expect(sync).toHaveAccessibleName('Up to date');
+
 	// Opening the log brings it up to date.
 	await page.evaluate(() => (window as any).openLocalTable('provenance'));
 	await expect(page.locator('#database')).toContainText('fresh log row');

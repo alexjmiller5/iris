@@ -971,17 +971,28 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 			let counts: SyncProgress | undefined;
 			let shown = { rows: 0, at: Date.now() };
 			const focus = () => [...interfaceTables, ...(focused ? [focused] : [])];
+			// Titles and columns that change after the first download show before the other tables sync.
+			const opened = Boolean((await syncStatus(db)).lastSuccessfulSync);
+			let catalogArrived = false;
+			const showArrived = (rows: number) => {
+				catalogArrived = false;
+				shown = { rows, at: Date.now() };
+				channel?.postMessage({ changed: 'sync' });
+				respond({ changed: 'sync' });
+			};
 			/** Each finished table is committed: show it without waiting for the round. */
 			const tableArrived = (state: SyncProgress) => {
 				const table = state.table ?? '';
+				if (table.startsWith('catalog_')) {
+					catalogArrived ||= opened && state.rowsReceived > shown.rows;
+					return;
+				}
 				// The first look waits for the pins: they choose the table it opens on.
-				if (table.startsWith('catalog_') || interfaceTables.slice(0, -1).includes(table)) return;
+				if (interfaceTables.slice(0, -1).includes(table)) return;
 				const urgent = focus().includes(table);
 				if (state.rowsReceived === shown.rows && state.rowsExpected === null) return;
 				if (!urgent && Date.now() - shown.at < 1000) return;
-				shown = { rows: state.rowsReceived, at: Date.now() };
-				channel?.postMessage({ changed: 'sync' });
-				respond({ changed: 'sync' });
+				showArrived(state.rowsReceived);
 			};
 			const hub = {
 				...transport,
@@ -991,6 +1002,9 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 					const table = Array.isArray(body.batch) ? body.batch[0]?.table : body.table;
 					const activity = syncActivities[route] ?? 'Checking Soma for updates';
 					respond({ syncProgress: { ...counts, activity, table } });
+					// Every catalog table is in by now, so the workspace is editable again too.
+					if (catalogArrived && table && !String(table).startsWith('catalog_'))
+						showArrived(received);
 					return waitForHub!(() => transport.post(route, body));
 				},
 				progress: (state: SyncProgress) => {
