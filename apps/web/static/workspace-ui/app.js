@@ -299,7 +299,7 @@ function renderTop() {
 					favorite ? 'Remove from favorites' : 'Add to favorites',
 					icon('star'),
 					favorite ? 'starred' : '',
-					favoriteState.unavailable ? 'disabled' : '',
+					favoriteState.unavailable ? 'aria-disabled="true"' : '',
 					favoriteState.unavailable || (favorite ? 'Remove from favorites' : 'Add to favorites')
 				)
 			: '') + glyph('page-menu', 'Row menu', 'more', '');
@@ -442,7 +442,7 @@ function toolbar() {
 			'Add a view',
 			icon('plus'),
 			'tool',
-			viewCreationError ? 'disabled' : 'aria-haspopup="dialog"',
+			viewCreationError ? 'aria-disabled="true"' : 'aria-haspopup="dialog"',
 			viewCreationError || 'Add a view'
 		) +
 		'</div><div class="tools">' +
@@ -455,7 +455,7 @@ function toolbar() {
 					icon('layers'),
 					currentView().grouping ? 'tool on' : 'tool',
 					viewCreationError
-						? 'disabled'
+						? 'aria-disabled="true"'
 						: 'aria-haspopup="dialog" aria-controls="menu" aria-expanded="false"',
 					viewCreationError || 'Group'
 				)
@@ -1328,7 +1328,7 @@ function database({ append = false } = {}) {
 				icon('plus'),
 				'tool',
 				'aria-haspopup="dialog" aria-controls="add-property-dialog"' +
-					(writable && backend?.addProperty ? '' : ' disabled'),
+					(writable && backend?.addProperty ? '' : ' aria-disabled="true"'),
 				writable ? 'Add column' : 'This table is read-only'
 			) +
 			'</th></tr></thead><tbody>';
@@ -2428,6 +2428,11 @@ document.addEventListener('click', (event) => {
 	}
 	if (!button) {
 		if (!event.composedPath().includes($('#menu'))) closeMenu();
+		return;
+	}
+	// A control that cannot apply stays tappable, so a phone can show its reason too.
+	if (button.getAttribute('aria-disabled') === 'true') {
+		showCellNotice(button, button.title);
 		return;
 	}
 	const type = button.dataset.action;

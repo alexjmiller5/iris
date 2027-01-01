@@ -1,0 +1,7066 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Soma Core JSON boundary",
+  "description": "Owned by soma. Wire shapes and current operations only; platform dependencies and sync policy are implemented in TypeScript.",
+  "$defs": {
+    "JSONValue": true,
+    "Row": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/JSONValue"
+      }
+    },
+    "Count": {
+      "type": "integer"
+    },
+    "FilterOp": {
+      "type": "string",
+      "enum": [
+        "eq",
+        "ne",
+        "contains",
+        "gt",
+        "gte",
+        "lt",
+        "lte",
+        "empty",
+        "not_empty"
+      ]
+    },
+    "FilterValue": {
+      "type": [
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ]
+    },
+    "SortDirection": {
+      "type": "string",
+      "enum": [
+        "asc",
+        "desc"
+      ]
+    },
+    "Sort": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "direction": {
+          "$ref": "#/$defs/SortDirection"
+        },
+        "mode": {
+          "$ref": "#/$defs/SortMode"
+        }
+      },
+      "required": [
+        "column",
+        "direction"
+      ]
+    },
+    "Filter": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "op": {
+          "$ref": "#/$defs/FilterOp"
+        },
+        "value": {
+          "$ref": "#/$defs/FilterValue"
+        },
+        "relative": {
+          "$ref": "#/$defs/FilterRelative"
+        }
+      },
+      "required": [
+        "column",
+        "op"
+      ]
+    },
+    "View": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Filter"
+          }
+        },
+        "sort": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Sort"
+          }
+        },
+        "limit": {
+          "$ref": "#/$defs/Count"
+        },
+        "offset": {
+          "$ref": "#/$defs/Count"
+        },
+        "trash": {
+          "type": "boolean"
+        },
+        "search": {
+          "type": "string"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FilterGroup"
+          }
+        },
+        "calendar": {
+          "$ref": "#/$defs/CalendarContext"
+        }
+      },
+      "required": [
+        "table"
+      ]
+    },
+    "OptionDef": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "string"
+        },
+        "d": {
+          "type": "string"
+        },
+        "sort": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "default",
+            "gray",
+            "brown",
+            "orange",
+            "yellow",
+            "green",
+            "blue",
+            "purple",
+            "pink",
+            "red"
+          ]
+        }
+      },
+      "required": [
+        "v"
+      ]
+    },
+    "PropertyFlag": {
+      "type": [
+        "number",
+        "boolean"
+      ]
+    },
+    "Property": {
+      "type": "object",
+      "properties": {
+        "tbl": {
+          "type": "string"
+        },
+        "col": {
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sort": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "required": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PropertyFlag"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "default_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "options": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/OptionDef"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "options_sql": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "min_items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_items": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ref_table": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inverse": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ordered": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PropertyFlag"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "derived_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "derive_when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inputs": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "immutable": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PropertyFlag"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deprecated": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PropertyFlag"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "col"
+      ]
+    },
+    "Violation": {
+      "type": "object",
+      "properties": {
+        "col": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "col",
+        "rule",
+        "message"
+      ]
+    },
+    "WriteViolation": {
+      "type": "object",
+      "properties": {
+        "col": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "tbl": {
+          "type": "string"
+        },
+        "row_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "col",
+        "rule",
+        "message",
+        "tbl",
+        "row_id"
+      ]
+    },
+    "Catalog": {
+      "type": "object",
+      "properties": {
+        "tables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Property"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        }
+      },
+      "required": [
+        "tables",
+        "properties",
+        "rules"
+      ]
+    },
+    "WorkspaceRow": {
+      "type": "object",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/Row"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "record",
+        "label"
+      ]
+    },
+    "SyncSettings": {
+      "type": "object",
+      "properties": {
+        "maxRows": {
+          "$ref": "#/$defs/Count"
+        },
+        "tables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "windowRows": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [],
+      "description": "windowRows: optional window budget. A table over maxRows keeps its newest windowRows rows by created_at (plus opened, edited and fetched rows) instead of being skipped; absent or 0 keeps the skip rule."
+    },
+    "SyncResult": {
+      "type": "object",
+      "properties": {
+        "pulled": {
+          "$ref": "#/$defs/Count"
+        },
+        "pushed": {
+          "$ref": "#/$defs/Count"
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        }
+      },
+      "required": [
+        "pulled",
+        "pushed",
+        "skipped",
+        "rejected"
+      ]
+    },
+    "SyncStatus": {
+      "type": "object",
+      "properties": {
+        "lastSuccessfulSync": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pendingUiEdits": {
+          "$ref": "#/$defs/Count"
+        },
+        "rejected": {
+          "$ref": "#/$defs/Count"
+        },
+        "skippedTables": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tables skipped in the last completed pull round, including rounds with rejected pushes. Empty when no skip history is stored; not a coverage or freshness certificate."
+        },
+        "skippedDetails": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SkippedTableDetail"
+          },
+          "description": "One entry per skippedTables name, in the same order. Core always returns it."
+        },
+        "windowedTables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WindowedTable"
+          },
+          "description": "Windowed tables from the last completed round. Core always returns it."
+        }
+      },
+      "required": [
+        "lastSuccessfulSync",
+        "pendingUiEdits",
+        "rejected",
+        "skippedTables"
+      ]
+    },
+    "SkippedTableDetail": {
+      "type": "object",
+      "description": "A table this device does not sync. The writer refuses its local edits (rule not_synced); pending edits made before it was skipped (waitingEdits, also counted in pendingUiEdits) stay queued and upload once a round includes it again.",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "rows": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The hub's row count from the last stored table statistics, or null when none is stored."
+        },
+        "estimatedBytes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "rows times the average stored size of a sample of this device's retained rows; null without a count or retained rows."
+        },
+        "waitingEdits": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "table",
+        "rows",
+        "estimatedBytes",
+        "waitingEdits"
+      ]
+    },
+    "UsagePeriod": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        },
+        "anchor_day": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "anchor_day"
+      ]
+    },
+    "UsageMetricKind": {
+      "type": "string",
+      "enum": [
+        "cumulative",
+        "gauge"
+      ]
+    },
+    "UsageMetric": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/UsageMetricKind"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "used": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allowance": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cap": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "alert_at": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "unit",
+        "used",
+        "allowance",
+        "cap",
+        "alert_at",
+        "measured_at"
+      ]
+    },
+    "UsageCap": {
+      "type": "object",
+      "properties": {
+        "metric": {
+          "type": "string"
+        },
+        "used": {
+          "type": "number"
+        },
+        "cap": {
+          "type": "number"
+        },
+        "resets_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric",
+        "used",
+        "cap",
+        "resets_at"
+      ]
+    },
+    "UsagePrincipal": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "rows_read": {
+          "type": "number"
+        },
+        "rows_written": {
+          "type": "number"
+        },
+        "requests": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "rows_read",
+        "rows_written",
+        "requests"
+      ]
+    },
+    "UsageSummary": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "$ref": "#/$defs/UsagePeriod"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capped": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UsageCap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/UsageMetric"
+          }
+        },
+        "by_principal": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/UsagePrincipal"
+          }
+        }
+      },
+      "required": [
+        "period",
+        "measured_at",
+        "capped",
+        "metrics",
+        "by_principal"
+      ]
+    },
+    "HubNotification": {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "$ref": "#/$defs/Count"
+        },
+        "id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "producer": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "data": {
+          "$ref": "#/$defs/JSONValue"
+        },
+        "read_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "seq",
+        "id",
+        "created_at",
+        "producer",
+        "type",
+        "severity",
+        "title",
+        "body",
+        "data",
+        "read_at"
+      ]
+    },
+    "NotificationFeed": {
+      "type": "object",
+      "properties": {
+        "notifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HubNotification"
+          }
+        },
+        "next_cursor": {
+          "type": "null"
+        },
+        "latest_cursor": {
+          "$ref": "#/$defs/Count"
+        },
+        "unread_count": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "notifications",
+        "next_cursor",
+        "latest_cursor",
+        "unread_count"
+      ]
+    },
+    "NotificationPresentation": {
+      "type": "object",
+      "properties": {
+        "notifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HubNotification"
+          }
+        },
+        "baseline": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "notifications",
+        "baseline"
+      ]
+    },
+    "NotificationReadSelector": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "through": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": []
+    },
+    "NotificationReadResult": {
+      "type": "object",
+      "properties": {
+        "unread_count": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "unread_count"
+      ]
+    },
+    "StatusArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "description": "The windowed table whose local rows to count. Other windowed tables return a null `local`."
+        }
+      },
+      "required": []
+    },
+    "EmptyArgs": {
+      "type": "object",
+      "properties": {},
+      "required": []
+    },
+    "EndpointArgs": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint"
+      ]
+    },
+    "SyncArgs": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "maxRows": {
+          "$ref": "#/$defs/Count"
+        },
+        "tables": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "windowRows": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "endpoint"
+      ]
+    },
+    "OptionsArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "column"
+      ]
+    },
+    "WriteArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "patch": {
+          "$ref": "#/$defs/Row"
+        },
+        "expectedUpdatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "patch"
+      ]
+    },
+    "NotificationReadArgs": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "selector": {
+          "$ref": "#/$defs/NotificationReadSelector"
+        }
+      },
+      "required": [
+        "endpoint",
+        "selector"
+      ]
+    },
+    "NotificationPresentationArgs": {
+      "type": "object",
+      "properties": {
+        "feed": {
+          "$ref": "#/$defs/NotificationFeed"
+        },
+        "baseline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "feed",
+        "baseline"
+      ]
+    },
+    "SearchArgs": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "limit": {
+          "$ref": "#/$defs/Count"
+        },
+        "offset": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "SearchHit": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "excerpt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "id",
+        "label",
+        "excerpt"
+      ]
+    },
+    "SearchIndexStepArgs": {
+      "type": "object",
+      "description": "budgetMs: milliseconds of indexing work before returning (default 50); at least one chunk always runs.",
+      "properties": {
+        "budgetMs": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": []
+    },
+    "SearchIndexStatus": {
+      "type": "object",
+      "description": "pending counts rows still waiting to be indexed.",
+      "properties": {
+        "indexing": {
+          "type": "boolean",
+          "description": "Rows still wait to be indexed; search and backlinks may be incomplete."
+        },
+        "pending": {
+          "$ref": "#/$defs/Count"
+        },
+        "done": {
+          "type": "boolean",
+          "description": "No work is left, including removing entries of tables that left the index. Hosts call again until true."
+        }
+      },
+      "required": [
+        "indexing",
+        "pending",
+        "done"
+      ]
+    },
+    "SearchExclusion": {
+      "type": "string",
+      "enum": [
+        "provenance",
+        "size"
+      ],
+      "description": "Why the index leaves a table out by default: provenance edges repeat other rows' identities; size means more rows than the sync size rule allows."
+    },
+    "SearchTable": {
+      "type": "object",
+      "description": "A catalogued table with text properties the search index can hold. rows: records, from sync's hub counts when stored, else counted locally. textBytes: estimated bytes of text its index entries hold, from a sample of rows.",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "indexed": {
+          "type": "boolean",
+          "description": "Whether the index holds (or is building) this table's entries now."
+        },
+        "defaultExclusion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SearchExclusion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null when the table is indexed by default."
+        },
+        "override": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This device's choice: true indexes it anyway, false leaves it out, null follows the default."
+        },
+        "rows": {
+          "$ref": "#/$defs/Count"
+        },
+        "textBytes": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "table",
+        "indexed",
+        "defaultExclusion",
+        "override",
+        "rows",
+        "textBytes"
+      ]
+    },
+    "SearchTableList": {
+      "type": "object",
+      "description": "sizeLimit: rows above which a table is left out by default (the sync size rule).",
+      "properties": {
+        "tables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SearchTable"
+          }
+        },
+        "sizeLimit": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "tables",
+        "sizeLimit"
+      ]
+    },
+    "SetSearchTableArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "indexed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "true or false overrides the default for this table; null returns it to the default."
+        }
+      },
+      "required": [
+        "table",
+        "indexed"
+      ]
+    },
+    "SavedViewDefinition": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/Count"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Filter"
+          }
+        },
+        "sort": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Sort"
+          }
+        },
+        "search": {
+          "type": "string"
+        },
+        "trash": {
+          "type": "boolean"
+        },
+        "widths": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FilterGroup"
+          }
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "dayStartMinutes": {
+          "type": "integer",
+          "description": "Version 2 host calendar policy: integer minutes after local midnight, 0 through 1439. Omitted means 0. Applied with timeZone to runtime CalendarContext, never persisted as resolved timestamps."
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RowAction"
+          }
+        },
+        "layout": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ViewLayoutItem"
+          }
+        },
+        "presentation": {
+          "$ref": "#/$defs/ViewPresentation"
+        },
+        "wrap": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Version 2 presentation: distinct catalogued columns whose cells wrap their full text. Omitted means no column wraps."
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "description": "columns is SQL projection and may omit id, updated_at and hidden fields; fetch a full row before editing. For visible layout only, omit columns when querying rows."
+    },
+    "SavedViewRecord": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tbl": {
+          "type": "string"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deleted_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SavedViewDefinition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/View"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unavailable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "tbl",
+        "updated_at",
+        "deleted_at",
+        "definition",
+        "view",
+        "unavailable"
+      ]
+    },
+    "SavedViewList": {
+      "type": "object",
+      "properties": {
+        "views": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SavedViewRecord"
+          }
+        },
+        "unavailable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "views",
+        "unavailable"
+      ]
+    },
+    "ListViewsArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "trash": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "description": "Omitting table lists live saved views of every table, ordered by table then name."
+    },
+    "SaveViewArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "definition": {
+          "$ref": "#/$defs/SavedViewDefinition"
+        },
+        "id": {
+          "type": "string"
+        },
+        "expectedUpdatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "name",
+        "definition"
+      ],
+      "description": "expectedUpdatedAt is required when id is supplied; omit both to create a new view."
+    },
+    "DeleteViewArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "expectedUpdatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "expectedUpdatedAt"
+      ]
+    },
+    "WriteabilityArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table"
+      ]
+    },
+    "Writeability": {
+      "type": "object",
+      "description": "Advisory table guards only. writeRow rechecks under its writer transaction; coverage is not a simultaneous or current remote snapshot.",
+      "properties": {
+        "writable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WriteViolation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "writable",
+        "reason"
+      ]
+    },
+    "RemoteRecord": {
+      "type": "object",
+      "description": "Transient read-only hub row, including all locally known physical columns. deleted explicitly identifies tombstones. Never pass this record to the local writer or imply it is locally replicated.",
+      "properties": {
+        "record": {
+          "$ref": "#/$defs/Row"
+        },
+        "label": {
+          "type": "string"
+        },
+        "deleted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "record",
+        "label",
+        "deleted"
+      ]
+    },
+    "RemoteRowsArgs": {
+      "type": "object",
+      "description": "One online page in source ID order; default limit 50, maximum 200. Pass nextCursor unchanged; omit cursor to refresh. No text search, arbitrary filters, sorting, count or snapshot guarantee.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "limit": {
+          "$ref": "#/$defs/Count"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "table"
+      ]
+    },
+    "RemoteRowsPage": {
+      "type": "object",
+      "description": "Transient page including tombstones. A full page may require an empty terminal request. Across a changing hub, clients deduplicate repeated record IDs before keyed rendering, replacing the displayed record with the later response; this does not establish a snapshot.",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RemoteRecord"
+          }
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rows",
+        "nextCursor"
+      ]
+    },
+    "RemoteRowArgs": {
+      "type": "object",
+      "description": "One online ID lookup using the source column collation; the returned ID retains its stored spelling.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "table",
+        "id"
+      ]
+    },
+    "RemoteRowResult": {
+      "type": "object",
+      "properties": {
+        "row": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemoteRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "row"
+      ]
+    },
+    "UndoKind": {
+      "type": "string",
+      "enum": [
+        "create",
+        "edit",
+        "trash",
+        "restore"
+      ]
+    },
+    "UndoAction": {
+      "type": "object",
+      "description": "One volatile last saved change in this opened workspace session. receiptId is opaque; clients never supply inverse data. Each autosave replaces the previous action.",
+      "properties": {
+        "receiptId": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "rowId": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/UndoKind"
+        }
+      },
+      "required": [
+        "receiptId",
+        "table",
+        "rowId",
+        "kind"
+      ]
+    },
+    "UndoStatus": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UndoAction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "action"
+      ]
+    },
+    "UndoArgs": {
+      "type": "object",
+      "properties": {
+        "receiptId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "receiptId"
+      ]
+    },
+    "EnrollmentApprovalArgs": {
+      "type": "object",
+      "properties": {
+        "fingerprint": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "name"
+      ]
+    },
+    "EnrollmentPolicy": {
+      "type": "object",
+      "properties": {
+        "pollIntervalSeconds": {
+          "$ref": "#/$defs/Count"
+        },
+        "timeoutSeconds": {
+          "$ref": "#/$defs/Count"
+        },
+        "maxResponseBytes": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "pollIntervalSeconds",
+        "timeoutSeconds",
+        "maxResponseBytes"
+      ]
+    },
+    "EnrollmentApproval": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "approvalCode": {
+          "type": "string"
+        },
+        "deviceName": {
+          "type": "string"
+        },
+        "policy": {
+          "$ref": "#/$defs/EnrollmentPolicy"
+        }
+      },
+      "required": [
+        "path",
+        "approvalCode",
+        "deviceName",
+        "policy"
+      ]
+    },
+    "ReplicaIneligibilityCode": {
+      "type": "string",
+      "enum": [
+        "full_scope_required",
+        "invalid_capabilities",
+        "schema_unavailable",
+        "replica_sync_disabled"
+      ]
+    },
+    "ReplicaIneligibility": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ReplicaIneligibilityCode"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "ReplicaEligibility": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReplicaIneligibility"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "allowed",
+        "reason"
+      ]
+    },
+    "SessionInfo": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "replica": {
+          "$ref": "#/$defs/ReplicaEligibility"
+        },
+        "governance": {
+          "$ref": "#/$defs/GovernanceCapability"
+        },
+        "enrollmentProfile": {
+          "$ref": "#/$defs/EnrollmentProfileReceipt"
+        },
+        "pushRegistration": {
+          "$ref": "#/$defs/PushRegistrationCapability"
+        },
+        "pushProfiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PushAppProfile"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "scopes",
+        "replica"
+      ]
+    },
+    "SessionDataArgs": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/JSONValue"
+        },
+        "expectedProfile": {
+          "$ref": "#/$defs/EnrollmentProfileExpectation"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    },
+    "SessionReply": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/Count"
+        },
+        "data": {
+          "$ref": "#/$defs/JSONValue"
+        },
+        "retryAfterSeconds": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "status",
+        "data"
+      ],
+      "description": "Host supplies HTTP status, bounded parsed JSON on 200 or null otherwise. Never derive status from error strings. Optional Retry-After delay is parsed by the host without platform clocks in core."
+    },
+    "EnrollmentPollArgs": {
+      "type": "object",
+      "properties": {
+        "reply": {
+          "$ref": "#/$defs/SessionReply"
+        },
+        "expectedFingerprint": {
+          "type": "string"
+        },
+        "expectedProfile": {
+          "$ref": "#/$defs/EnrollmentProfileExpectation"
+        }
+      },
+      "required": [
+        "reply",
+        "expectedFingerprint"
+      ]
+    },
+    "EnrollmentPollState": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved"
+      ]
+    },
+    "EnrollmentPollResult": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/EnrollmentPollState"
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retryAfterSeconds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "state",
+        "session",
+        "retryAfterSeconds"
+      ],
+      "description": "Approved means the candidate identity was authenticated. Hosts must also require session.replica.allowed before installing it for replica use. Pending never distinguishes an unapproved token from a revoked one."
+    },
+    "SessionRevocationState": {
+      "type": "string",
+      "enum": [
+        "revoked",
+        "unauthorized"
+      ]
+    },
+    "SessionRevocationResult": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "$ref": "#/$defs/SessionRevocationState"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "description": "Unauthorized is not proof that an unregistered approval URL has been cancelled; a later browser approval remains possible."
+    },
+    "ReferenceSourcesArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table"
+      ]
+    },
+    "ReferenceSource": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "ref",
+            "multi_ref"
+          ]
+        },
+        "incomplete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "table",
+        "column",
+        "label",
+        "type",
+        "incomplete"
+      ]
+    },
+    "ReferencedByArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "rowId": {
+          "type": "string"
+        },
+        "sourceTable": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "limit": {
+          "$ref": "#/$defs/Count"
+        },
+        "offset": {
+          "$ref": "#/$defs/Count"
+        },
+        "calendar": {
+          "$ref": "#/$defs/CalendarContext"
+        },
+        "expectedViewUpdatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "rowId",
+        "sourceTable",
+        "column"
+      ]
+    },
+    "ReferencedByPage": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/ReferenceSource"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceRow"
+          }
+        },
+        "nextOffset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "viewUnavailable": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "rows",
+        "nextOffset"
+      ]
+    },
+    "RejectedEdit": {
+      "description": "Durable submitted snapshot and unchanged hub rejection objects, not the current local row. IDs preserve exact string bytes. Re-read a full local row and use its current revision before repair; only accepted sync receipts clear the inbox.",
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "rowID": {
+          "type": "string"
+        },
+        "submitted": {
+          "$ref": "#/$defs/Row"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        }
+      },
+      "required": [
+        "table",
+        "rowID",
+        "submitted",
+        "errors"
+      ]
+    },
+    "RejectionsArgs": {
+      "description": "Offset pagination over the current local inbox, ordered by binary table and row ID. Default limit 100, maximum 200; default offset 0. Restart at offset 0 after sync changes the inbox; pages are not a cross-request snapshot.",
+      "type": "object",
+      "properties": {
+        "limit": {
+          "$ref": "#/$defs/Count"
+        },
+        "offset": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": []
+    },
+    "RejectionsPage": {
+      "type": "object",
+      "properties": {
+        "rejections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RejectedEdit"
+          }
+        },
+        "nextOffset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rejections",
+        "nextOffset"
+      ]
+    },
+    "HubCapabilities": {
+      "type": "object",
+      "properties": {
+        "row_api": {
+          "type": "string",
+          "enum": [
+            "v1"
+          ]
+        },
+        "schema": {
+          "type": "string",
+          "enum": [
+            "none",
+            "full-ddl-v1"
+          ]
+        },
+        "replica_sync": {
+          "type": "boolean"
+        },
+        "subscriptions": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "durable-pull-v1"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "files": {
+          "type": "string",
+          "enum": [
+            "opaque-key-v1"
+          ]
+        },
+        "conditional_patch": {
+          "type": "string",
+          "enum": [
+            "revision-v1"
+          ]
+        },
+        "subscription_features": {
+          "type": "string",
+          "enum": [
+            "scalar-lifecycle-v1"
+          ]
+        },
+        "governance": {
+          "$ref": "#/$defs/GovernanceCapability"
+        },
+        "rowCreation": {
+          "$ref": "#/$defs/RowCreationCapability"
+        },
+        "push_registration": {
+          "$ref": "#/$defs/PushRegistrationCapability"
+        },
+        "push_profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PushAppProfile"
+          }
+        },
+        "changesets": {
+          "$ref": "#/$defs/ChangesetCapability"
+        }
+      },
+      "required": [
+        "row_api",
+        "schema",
+        "replica_sync",
+        "subscriptions",
+        "files"
+      ]
+    },
+    "HubSession": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "capabilities": {
+          "$ref": "#/$defs/HubCapabilities"
+        }
+      },
+      "required": [
+        "name",
+        "scopes"
+      ],
+      "description": "Wire session identity. Absent capabilities are legacy only; explicit capabilities require schema full-ddl-v1 and replica_sync true before replica enrollment. Consumer enrollment still rejects admin credentials."
+    },
+    "ScopedReplicaUnsupported": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "string",
+          "enum": [
+            "scoped_replica_unsupported"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "error",
+        "message"
+      ],
+      "description": "HTTP 403. Canonical message and response fixture: tests/fixtures/hub-capabilities-contract.json."
+    },
+    "SortMode": {
+      "type": "string",
+      "enum": [
+        "value",
+        "options"
+      ]
+    },
+    "FilterRelative": {
+      "type": "string",
+      "enum": [
+        "today",
+        "tomorrow",
+        "now"
+      ],
+      "description": "tomorrow compares like today with the policy day after it; executing it requires CalendarContext.tomorrowEnd. today compares with the host's current policy day (eq, ne, lt, lte, gt, gte). now (lt, lte, gt, gte) compares date-only values as today does, YYYY-MM-DDTHH:MM local times with localNow and UTC instants with now."
+    },
+    "FilterGroup": {
+      "type": "object",
+      "properties": {
+        "match": {
+          "type": "string",
+          "enum": [
+            "all",
+            "any"
+          ]
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Filter"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "description": "Groups inside this group, up to three levels of groups in a view. A group with groups may have no filters of its own.",
+          "items": {
+            "$ref": "#/$defs/FilterGroup"
+          }
+        }
+      },
+      "required": [
+        "match",
+        "filters"
+      ]
+    },
+    "CalendarContext": {
+      "type": "object",
+      "properties": {
+        "today": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        },
+        "tomorrowEnd": {
+          "type": "string",
+          "description": "Exclusive UTC end of the policy day after today (it starts at end). Required by relative tomorrow."
+        },
+        "now": {
+          "type": "string",
+          "description": "Exact UTC millisecond instant of the host clock reading, within [start, end). Required by relative now."
+        },
+        "localNow": {
+          "type": "string",
+          "description": "The same reading as YYYY-MM-DDTHH:MM wall-clock time in the policy zone. Required by relative now."
+        },
+        "localStart": {
+          "type": "string",
+          "description": "start as YYYY-MM-DDTHH:MM wall-clock time in the policy zone. With localEnd it places YYYY-MM-DDTHH:MM local times on their policy day; without them those values match no relative today filter and calendarRows lists them undated."
+        },
+        "localEnd": {
+          "type": "string",
+          "description": "end as YYYY-MM-DDTHH:MM wall-clock time in the policy zone (exclusive)."
+        }
+      },
+      "required": [
+        "today",
+        "start",
+        "end"
+      ]
+    },
+    "RowAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "values": {
+          "$ref": "#/$defs/Row"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "values"
+      ]
+    },
+    "ViewLayoutItem": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "column",
+            "action"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number",
+          "description": "Finite positive persistent width for an action column. Property column widths use the saved view widths map."
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ]
+    },
+    "RunRowActionArgs": {
+      "type": "object",
+      "properties": {
+        "viewId": {
+          "type": "string"
+        },
+        "actionId": {
+          "type": "string"
+        },
+        "rowId": {
+          "type": "string"
+        },
+        "expectedUpdatedAt": {
+          "type": "string"
+        },
+        "expectedViewUpdatedAt": {
+          "type": "string",
+          "description": "Revision of the saved-view definition displayed for this action. Checked atomically with the selected row revision."
+        }
+      },
+      "required": [
+        "viewId",
+        "actionId",
+        "rowId",
+        "expectedUpdatedAt",
+        "expectedViewUpdatedAt"
+      ]
+    },
+    "SourceLinkArgs": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRecordDestination": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "row": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "row"
+      ]
+    },
+    "SourceLinkResult": {
+      "type": "object",
+      "properties": {
+        "destination": {
+          "$ref": "#/$defs/SourceRecordDestination"
+        },
+        "view": {
+          "$ref": "#/$defs/SourceViewDestination"
+        }
+      },
+      "required": []
+    },
+    "Target": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "rowId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "rowId"
+      ]
+    },
+    "Revision": {
+      "type": "object",
+      "properties": {
+        "updated_at": {
+          "type": "string"
+        },
+        "hub_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "updated_at",
+        "hub_at"
+      ]
+    },
+    "NullCell": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "TextCell": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "text"
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "IntegerCell": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "integer"
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "RealCell": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "real"
+          ]
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "CellValue": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/NullCell"
+        },
+        {
+          "$ref": "#/$defs/TextCell"
+        },
+        {
+          "$ref": "#/$defs/IntegerCell"
+        },
+        {
+          "$ref": "#/$defs/RealCell"
+        }
+      ],
+      "description": "Typed stored cell value; integer strings preserve signed 64-bit precision. Unknown history is an outer null, distinct from a null cell."
+    },
+    "ActorKind": {
+      "type": "string",
+      "enum": [
+        "user",
+        "agent",
+        "service"
+      ]
+    },
+    "Actor": {
+      "type": "object",
+      "properties": {
+        "principalId": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ActorKind"
+        }
+      },
+      "required": [
+        "principalId",
+        "kind"
+      ]
+    },
+    "Change": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "before": {
+          "$ref": "#/$defs/CellValue"
+        },
+        "after": {
+          "$ref": "#/$defs/CellValue"
+        }
+      },
+      "required": [
+        "column",
+        "before",
+        "after"
+      ]
+    },
+    "ConflictCode": {
+      "type": "string",
+      "enum": [
+        "later_column_change",
+        "history_unavailable",
+        "revision_changed",
+        "validation_failed",
+        "proposal_changed",
+        "unavailable"
+      ]
+    },
+    "Conflict": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ConflictCode"
+        },
+        "column": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eventIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "column",
+        "eventIds",
+        "message"
+      ]
+    },
+    "SelectedInverseIntent": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "selected_inverse"
+          ]
+        },
+        "eventIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "eventIds"
+      ]
+    },
+    "ProposedCellChange": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "after": {
+          "$ref": "#/$defs/CellValue"
+        }
+      },
+      "required": [
+        "column",
+        "after"
+      ]
+    },
+    "PatchIntent": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "patch"
+          ]
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProposedCellChange"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "changes"
+      ]
+    },
+    "Intent": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SelectedInverseIntent"
+        },
+        {
+          "$ref": "#/$defs/PatchIntent"
+        }
+      ]
+    },
+    "PreviewRequest": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "intent": {
+          "$ref": "#/$defs/Intent"
+        }
+      },
+      "required": [
+        "target",
+        "intent"
+      ]
+    },
+    "Preview": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Change"
+          }
+        },
+        "selectedEventIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Conflict"
+          }
+        },
+        "previewToken": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "target",
+        "revision",
+        "changes",
+        "selectedEventIds",
+        "conflicts",
+        "previewToken",
+        "expiresAt"
+      ],
+      "description": "Authenticated inert service preview. Its opaque token binds exact validated evidence and does not grant authority."
+    },
+    "HistoryEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "operationId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "column": {
+          "type": "string"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CellValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "occurredAt": {
+          "type": "string"
+        },
+        "actor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Actor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "claimedOrigin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reversible": {
+          "type": "boolean"
+        },
+        "unavailableReason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "operationId",
+        "target",
+        "column",
+        "before",
+        "after",
+        "occurredAt",
+        "actor",
+        "claimedOrigin",
+        "reversible",
+        "unavailableReason"
+      ]
+    },
+    "ProposalState": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ]
+    },
+    "Proposal": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "intent": {
+          "$ref": "#/$defs/Intent"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Change"
+          }
+        },
+        "baseRevision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "state": {
+          "$ref": "#/$defs/ProposalState"
+        },
+        "proposedBy": {
+          "$ref": "#/$defs/Actor"
+        },
+        "claimedOrigin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "target",
+        "intent",
+        "changes",
+        "baseRevision",
+        "state",
+        "proposedBy",
+        "claimedOrigin",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ApprovalReceipt": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "type": "string"
+        },
+        "proposalId": {
+          "type": "string"
+        },
+        "proposalVersion": {
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "historyEventIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "approvedBy": {
+          "$ref": "#/$defs/Actor"
+        },
+        "committedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "operationId",
+        "proposalId",
+        "proposalVersion",
+        "target",
+        "revision",
+        "historyEventIds",
+        "approvedBy",
+        "committedAt"
+      ]
+    },
+    "MutationErrorCode": {
+      "type": "string",
+      "enum": [
+        "proposal_changed",
+        "revision_changed",
+        "history_unavailable",
+        "validation_failed",
+        "permission_denied",
+        "unavailable",
+        "expired_preview",
+        "idempotency_conflict"
+      ]
+    },
+    "MutationResolution": {
+      "type": "string",
+      "enum": [
+        "unresolved",
+        "not_committed"
+      ],
+      "description": "Original-operation settlement, not the outcome of one HTTP attempt. not_committed requires a durable server record preventing this exact key/request from ever applying; other rejections remain unresolved."
+    },
+    "MutationError": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "error"
+          ]
+        },
+        "code": {
+          "$ref": "#/$defs/MutationErrorCode"
+        },
+        "resolution": {
+          "$ref": "#/$defs/MutationResolution"
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Conflict"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "code",
+        "resolution",
+        "conflicts"
+      ]
+    },
+    "PurgedResult": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "purged"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "TransportErrorCode": {
+      "type": "string",
+      "enum": [
+        "offline",
+        "indeterminate"
+      ]
+    },
+    "TransportError": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "transport_error"
+          ]
+        },
+        "code": {
+          "$ref": "#/$defs/TransportErrorCode"
+        }
+      },
+      "required": [
+        "kind",
+        "code"
+      ],
+      "description": "Adapter outcome, not a service JSON response. Preserve the exact original mutation request and key on uncertain delivery."
+    },
+    "UnavailableResult": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "unavailable"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "ProposalSuccess": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "success"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/Proposal"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "ApprovalSuccess": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "success"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/ApprovalReceipt"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "ProposalMutationResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ProposalSuccess"
+        },
+        {
+          "$ref": "#/$defs/PurgedResult"
+        },
+        {
+          "$ref": "#/$defs/MutationError"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "ApprovalResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ApprovalSuccess"
+        },
+        {
+          "$ref": "#/$defs/PurgedResult"
+        },
+        {
+          "$ref": "#/$defs/MutationError"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "ProposalResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ProposalSuccess"
+        },
+        {
+          "$ref": "#/$defs/UnavailableResult"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "PreviewSuccess": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "success"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/Preview"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "PreviewResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PreviewSuccess"
+        },
+        {
+          "$ref": "#/$defs/UnavailableResult"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "HistoryEventsPage": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HistoryEvent"
+          }
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "events",
+        "nextCursor"
+      ]
+    },
+    "HistoryEventsSuccess": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "success"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/HistoryEventsPage"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "HistoryEventsResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/HistoryEventsSuccess"
+        },
+        {
+          "$ref": "#/$defs/UnavailableResult"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "ProposalsPage": {
+      "type": "object",
+      "properties": {
+        "proposals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Proposal"
+          }
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "proposals",
+        "nextCursor"
+      ]
+    },
+    "ProposalsSuccess": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "success"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/ProposalsPage"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "ProposalsResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ProposalsSuccess"
+        },
+        {
+          "$ref": "#/$defs/UnavailableResult"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "HistoryEventsArgs": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "target"
+      ]
+    },
+    "CreateProposalArgs": {
+      "type": "object",
+      "properties": {
+        "previewToken": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": "string"
+        },
+        "claimedOrigin": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "previewToken",
+        "idempotencyKey"
+      ]
+    },
+    "ListProposalsArgs": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/Target"
+        },
+        "state": {
+          "$ref": "#/$defs/ProposalState"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": []
+    },
+    "GetProposalArgs": {
+      "type": "object",
+      "properties": {
+        "proposalId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId"
+      ]
+    },
+    "EditProposalArgs": {
+      "type": "object",
+      "properties": {
+        "proposalId": {
+          "type": "string"
+        },
+        "expectedVersion": {
+          "type": "string"
+        },
+        "previewToken": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": "string"
+        },
+        "claimedOrigin": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId",
+        "expectedVersion",
+        "previewToken",
+        "idempotencyKey"
+      ]
+    },
+    "PreviewProposalArgs": {
+      "type": "object",
+      "properties": {
+        "proposalId": {
+          "type": "string"
+        },
+        "expectedVersion": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId",
+        "expectedVersion"
+      ]
+    },
+    "ApproveProposalArgs": {
+      "type": "object",
+      "properties": {
+        "proposalId": {
+          "type": "string"
+        },
+        "expectedVersion": {
+          "type": "string"
+        },
+        "previewToken": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId",
+        "expectedVersion",
+        "previewToken",
+        "idempotencyKey"
+      ]
+    },
+    "RejectProposalArgs": {
+      "type": "object",
+      "properties": {
+        "proposalId": {
+          "type": "string"
+        },
+        "expectedVersion": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "proposalId",
+        "expectedVersion",
+        "idempotencyKey"
+      ]
+    },
+    "GovernanceLimits": {
+      "type": "object",
+      "properties": {
+        "maxSelectedEvents": {
+          "$ref": "#/$defs/Count"
+        },
+        "maxChangedColumns": {
+          "$ref": "#/$defs/Count"
+        },
+        "maxRequestBytes": {
+          "$ref": "#/$defs/Count"
+        },
+        "maxPageSize": {
+          "$ref": "#/$defs/Count"
+        },
+        "previewTtlSeconds": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "maxSelectedEvents",
+        "maxChangedColumns",
+        "maxRequestBytes",
+        "maxPageSize",
+        "previewTtlSeconds"
+      ]
+    },
+    "GovernanceAuthority": {
+      "type": "object",
+      "properties": {
+        "propose": {
+          "type": "boolean"
+        },
+        "approve": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "propose",
+        "approve"
+      ]
+    },
+    "GovernanceCapability": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "selected-inverse-proposals-v1"
+          ]
+        },
+        "principal": {
+          "$ref": "#/$defs/Actor"
+        },
+        "authority": {
+          "$ref": "#/$defs/GovernanceAuthority"
+        },
+        "limits": {
+          "$ref": "#/$defs/GovernanceLimits"
+        },
+        "deploymentId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "principal",
+        "authority",
+        "limits",
+        "deploymentId",
+        "sessionId"
+      ]
+    },
+    "EnrollmentProfileReceipt": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision"
+      ]
+    },
+    "EnrollmentProfileExpectation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "scopes"
+      ]
+    },
+    "CreationPolicyRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision"
+      ]
+    },
+    "RowCreationCapability": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "atomic-origin-v1"
+          ]
+        },
+        "policies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CreationPolicyRef"
+          }
+        }
+      },
+      "required": [
+        "protocol",
+        "policies"
+      ]
+    },
+    "RowCreationTarget": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "generated",
+            "adopted"
+          ]
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ]
+    },
+    "RowCreationRequest": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/CreationPolicyRef"
+        },
+        "sourceId": {
+          "type": "string"
+        },
+        "occurrenceKey": {
+          "$ref": "#/$defs/CreationOccurrenceKey"
+        },
+        "target": {
+          "$ref": "#/$defs/RowCreationTarget"
+        },
+        "updatedAt": {
+          "type": "string"
+        },
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/FilterValue"
+          }
+        }
+      },
+      "required": [
+        "policy",
+        "sourceId",
+        "target",
+        "updatedAt",
+        "values"
+      ]
+    },
+    "RowCreatedReceipt": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "created"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/CreationPolicyRef"
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "originId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "policy",
+        "id",
+        "revision",
+        "originId"
+      ]
+    },
+    "RowExistingReceipt": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "existing"
+          ]
+        },
+        "policy": {
+          "$ref": "#/$defs/CreationPolicyRef"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "policy",
+        "id"
+      ]
+    },
+    "RowCreationReceipt": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/RowCreatedReceipt"
+        },
+        {
+          "$ref": "#/$defs/RowExistingReceipt"
+        }
+      ]
+    },
+    "CreationOccurrenceKey": {
+      "type": [
+        "string",
+        "integer"
+      ]
+    },
+    "ResolveDerivedArgs": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "expectedUpdatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "table",
+        "id",
+        "column",
+        "expectedUpdatedAt"
+      ],
+      "description": "Resolve one saved derived property on the bound hub, requiring the displayed row revision. Never accepts draft values or locally computes metadata."
+    },
+    "DerivationFailure": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "col": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer"
+        },
+        "retry_after": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "col",
+        "error"
+      ]
+    },
+    "ResolveDerivedResult": {
+      "type": "object",
+      "properties": {
+        "derived": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DerivationFailure"
+          }
+        }
+      },
+      "required": [
+        "derived",
+        "failed"
+      ]
+    },
+    "ViewPresentation": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "table",
+            "calendar",
+            "gallery",
+            "board",
+            "chart"
+          ]
+        },
+        "xColumn": {
+          "type": "string"
+        },
+        "bucket": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month",
+            "year"
+          ]
+        },
+        "measure": {
+          "type": "string",
+          "enum": [
+            "count",
+            "sum",
+            "average",
+            "closing",
+            "open"
+          ]
+        },
+        "valueColumn": {
+          "type": "string"
+        },
+        "seriesColumn": {
+          "type": "string"
+        },
+        "endColumn": {
+          "type": "string",
+          "description": "Exclusive end of each row, for the open measure: rows open on a day started on or before it and had not ended."
+        },
+        "chartKind": {
+          "type": "string",
+          "enum": [
+            "bar",
+            "area",
+            "line",
+            "timeline"
+          ]
+        },
+        "range": {
+          "type": "string",
+          "enum": [
+            "last_7_days",
+            "last_30_days",
+            "last_90_days",
+            "last_year",
+            "month_to_date",
+            "year_to_date"
+          ]
+        },
+        "rangeStart": {
+          "type": "string"
+        },
+        "rangeEnd": {
+          "type": "string"
+        },
+        "percent": {
+          "type": "boolean"
+        },
+        "runningTotal": {
+          "type": "boolean"
+        },
+        "runningFromFirst": {
+          "type": "boolean",
+          "description": "A running total counts from the first record, not from the start of the range."
+        },
+        "trailingAverage": {
+          "type": "boolean"
+        },
+        "hideAmounts": {
+          "type": "boolean"
+        },
+        "hiddenSeries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "markerTopics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Topics of the chart_markers rows a dated chart shows."
+        },
+        "dateColumn": {
+          "type": "string"
+        },
+        "endDateColumn": {
+          "type": "string"
+        },
+        "coverColumn": {
+          "type": "string"
+        },
+        "groupColumn": {
+          "type": "string"
+        },
+        "grouping": {
+          "$ref": "#/$defs/TableGrouping"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "Version 2 display settings, independent of SQL projection. A table may group its rows, with totals per group. Calendar uses a start date and optional inclusive end-date column. Board groups by a select property. Gallery uses an optional cover property. Chart plots a count, sum or average of a numeric value, or the sum on the last recorded day (closing), per x value (a date bucketed by day, week, month or year, or a select, text or bool), optionally split into series. A dated chart may keep a relative range, or a start and end day, a running total and a 14-day trailing average."
+    },
+    "CalendarRowsArgs": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        },
+        "dateColumn": {
+          "type": "string"
+        },
+        "endDateColumn": {
+          "type": "string"
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CalendarContext"
+          }
+        }
+      },
+      "required": [
+        "rows",
+        "dateColumn",
+        "days"
+      ]
+    },
+    "CalendarDayRows": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "rowIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "date",
+        "rowIds"
+      ]
+    },
+    "CalendarRowsResult": {
+      "type": "object",
+      "properties": {
+        "days": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CalendarDayRows"
+          }
+        },
+        "undated": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "days",
+        "undated"
+      ]
+    },
+    "BoardRowsArgs": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        },
+        "column": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "rows",
+        "column",
+        "options"
+      ]
+    },
+    "BoardColumnRows": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rowIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "value",
+        "rowIds"
+      ]
+    },
+    "BoardRowsResult": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BoardColumnRows"
+          }
+        }
+      },
+      "required": [
+        "columns"
+      ]
+    },
+    "SidebarPinList": {
+      "type": "object",
+      "properties": {
+        "pins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SidebarPin"
+          }
+        },
+        "unavailable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "pins",
+        "unavailable"
+      ]
+    },
+    "SidebarPin": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "tbl": {
+          "type": "string"
+        },
+        "position": {
+          "type": "integer"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "deleted_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unavailable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "tbl",
+        "position",
+        "updated_at",
+        "deleted_at",
+        "unavailable"
+      ]
+    },
+    "PinTableArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "expectedUpdatedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "table",
+        "expectedUpdatedAt"
+      ]
+    },
+    "UnpinTableArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "expectedUpdatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "expectedUpdatedAt"
+      ]
+    },
+    "PinRevision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "updated_at"
+      ]
+    },
+    "MoveTablePinArgs": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "up",
+            "down"
+          ]
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PinRevision"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "direction",
+        "expected"
+      ]
+    },
+    "GetViewDefaultArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table"
+      ]
+    },
+    "SetViewDefaultArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "viewId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expectedUpdatedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "table",
+        "viewId",
+        "expectedUpdatedAt"
+      ]
+    },
+    "ViewDefault": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "viewId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "view": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SavedViewRecord"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unavailable": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "table",
+        "viewId",
+        "updated_at",
+        "view",
+        "unavailable"
+      ]
+    },
+    "PushAppProfile": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "platform": {
+          "$ref": "#/$defs/PushPlatform"
+        }
+      },
+      "required": [
+        "id",
+        "platform"
+      ]
+    },
+    "PushRegistrationCapability": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "type": "string"
+        },
+        "deploymentIdentity": {
+          "type": "string"
+        },
+        "sessionBinding": {
+          "type": "string"
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PushAppProfile"
+          }
+        }
+      },
+      "required": [
+        "protocol",
+        "deploymentIdentity",
+        "sessionBinding",
+        "profiles"
+      ]
+    },
+    "PushRegistrationState": {
+      "type": "object",
+      "properties": {
+        "installationId": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/PushRegistrationStatus"
+        },
+        "deploymentIdentity": {
+          "type": "string"
+        },
+        "sessionBinding": {
+          "type": "string"
+        },
+        "appProfile": {
+          "type": "string"
+        },
+        "activatedAfterSeq": {
+          "$ref": "#/$defs/Count"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "revision",
+        "state",
+        "deploymentIdentity",
+        "sessionBinding",
+        "appProfile",
+        "activatedAfterSeq",
+        "updatedAt"
+      ]
+    },
+    "PushRegistrationRequest": {
+      "type": "object",
+      "properties": {
+        "appProfile": {
+          "type": "string"
+        },
+        "deviceToken": {
+          "type": "string"
+        },
+        "expectedRevision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "appProfile",
+        "deviceToken",
+        "expectedRevision",
+        "requestId"
+      ]
+    },
+    "PushRevocationRequest": {
+      "type": "object",
+      "properties": {
+        "appProfile": {
+          "type": "string"
+        },
+        "expectedRevision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "appProfile",
+        "expectedRevision",
+        "requestId"
+      ]
+    },
+    "PushRegistrationReceipt": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string"
+        },
+        "registration": {
+          "$ref": "#/$defs/PushRegistrationState"
+        }
+      },
+      "required": [
+        "requestId",
+        "registration"
+      ]
+    },
+    "PushPlatform": {
+      "type": "string",
+      "enum": [
+        "ios",
+        "macos"
+      ]
+    },
+    "PushRegistrationStatus": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked"
+      ]
+    },
+    "ChangesetCreate": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "create"
+          ]
+        },
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "expected_revision": {
+          "type": "null"
+        },
+        "values": {
+          "$ref": "#/$defs/Row"
+        }
+      },
+      "required": [
+        "kind",
+        "table",
+        "id",
+        "expected_revision",
+        "values"
+      ]
+    },
+    "ChangesetPatch": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "patch"
+          ]
+        },
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "values": {
+          "$ref": "#/$defs/Row"
+        }
+      },
+      "required": [
+        "kind",
+        "table",
+        "id",
+        "expected_revision",
+        "values"
+      ]
+    },
+    "ChangesetSoftDelete": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "soft_delete"
+          ]
+        },
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "expected_revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "kind",
+        "table",
+        "id",
+        "expected_revision"
+      ]
+    },
+    "ChangesetOperation": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ChangesetCreate"
+        },
+        {
+          "$ref": "#/$defs/ChangesetPatch"
+        },
+        {
+          "$ref": "#/$defs/ChangesetSoftDelete"
+        }
+      ]
+    },
+    "ChangesetReadSet": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "where": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/FilterValue"
+          }
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangesetReadMember"
+          }
+        }
+      },
+      "required": [
+        "table",
+        "where",
+        "expected"
+      ]
+    },
+    "ChangesetInput": {
+      "type": "object",
+      "properties": {
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangesetOperation"
+          }
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangesetReadSet"
+          }
+        }
+      },
+      "required": [
+        "operations",
+        "reads"
+      ]
+    },
+    "ChangesetChange": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "create",
+            "patch",
+            "soft_delete"
+          ]
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Row"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Row"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "table",
+        "id",
+        "kind",
+        "before",
+        "after"
+      ]
+    },
+    "ChangesetPreview": {
+      "type": "object",
+      "properties": {
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangesetChange"
+          }
+        },
+        "previewToken": {
+          "type": "string"
+        },
+        "expiresAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "changes",
+        "previewToken",
+        "expiresAt"
+      ]
+    },
+    "ChangesetProposal": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/ProposalState"
+        },
+        "input": {
+          "$ref": "#/$defs/ChangesetInput"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangesetChange"
+          }
+        },
+        "dependencies": {
+          "type": "string"
+        },
+        "proposedBy": {
+          "$ref": "#/$defs/Actor"
+        },
+        "claimedOrigin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "state",
+        "input",
+        "changes",
+        "dependencies",
+        "proposedBy",
+        "claimedOrigin",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChangesetRowReceipt": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "create",
+            "patch",
+            "soft_delete"
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "table",
+        "id",
+        "kind",
+        "revision"
+      ]
+    },
+    "ChangesetApproval": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "type": "string"
+        },
+        "proposalId": {
+          "type": "string"
+        },
+        "proposalVersion": {
+          "type": "string"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangesetRowReceipt"
+          }
+        },
+        "historyEventIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "approvedBy": {
+          "$ref": "#/$defs/Actor"
+        },
+        "committedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "operationId",
+        "proposalId",
+        "proposalVersion",
+        "rows",
+        "historyEventIds",
+        "approvedBy",
+        "committedAt"
+      ]
+    },
+    "ChangesetPreviewSuccess": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "success"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/ChangesetPreview"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "ChangesetPreviewResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ChangesetPreviewSuccess"
+        },
+        {
+          "$ref": "#/$defs/UnavailableResult"
+        },
+        {
+          "$ref": "#/$defs/PurgedResult"
+        },
+        {
+          "$ref": "#/$defs/MutationError"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "ChangesetProposalSuccess": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "success"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/ChangesetProposal"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "ChangesetProposalResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ChangesetProposalSuccess"
+        },
+        {
+          "$ref": "#/$defs/UnavailableResult"
+        },
+        {
+          "$ref": "#/$defs/PurgedResult"
+        },
+        {
+          "$ref": "#/$defs/MutationError"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "ChangesetApprovalSuccess": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "success"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/ChangesetApproval"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "ChangesetApprovalResult": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ChangesetApprovalSuccess"
+        },
+        {
+          "$ref": "#/$defs/UnavailableResult"
+        },
+        {
+          "$ref": "#/$defs/PurgedResult"
+        },
+        {
+          "$ref": "#/$defs/MutationError"
+        },
+        {
+          "$ref": "#/$defs/TransportError"
+        }
+      ]
+    },
+    "ChangesetLimits": {
+      "type": "object",
+      "properties": {
+        "maxOperations": {
+          "type": "integer"
+        },
+        "maxTables": {
+          "type": "integer"
+        },
+        "maxBytes": {
+          "type": "integer"
+        },
+        "maxReadSets": {
+          "type": "integer"
+        },
+        "maxMembershipRows": {
+          "type": "integer"
+        },
+        "maxReadRows": {
+          "type": "integer"
+        },
+        "previewTtlSeconds": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "maxOperations",
+        "maxTables",
+        "maxBytes",
+        "maxReadSets",
+        "maxMembershipRows",
+        "maxReadRows",
+        "previewTtlSeconds"
+      ]
+    },
+    "ChangesetCapability": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "bounded-changeset-proposals-v1"
+          ]
+        },
+        "principal": {
+          "$ref": "#/$defs/Actor"
+        },
+        "authority": {
+          "$ref": "#/$defs/GovernanceAuthority"
+        },
+        "limits": {
+          "$ref": "#/$defs/ChangesetLimits"
+        },
+        "deploymentId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "protocol",
+        "principal",
+        "authority",
+        "limits",
+        "deploymentId",
+        "sessionId"
+      ]
+    },
+    "ChangesetReadMember": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "id",
+        "revision"
+      ]
+    },
+    "ConsumerConfig": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "namespace": {
+          "type": "string"
+        },
+        "bindings": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "version",
+        "namespace",
+        "bindings"
+      ]
+    },
+    "ConsumerConfigReply": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/EnrollmentProfileReceipt"
+        },
+        "config": {
+          "$ref": "#/$defs/ConsumerConfig"
+        }
+      },
+      "required": [
+        "profile",
+        "config"
+      ]
+    },
+    "CatalogProjectionRequest": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "table",
+        "columns"
+      ]
+    },
+    "CatalogProjectionOption": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "string"
+        },
+        "d": {
+          "type": "string"
+        },
+        "sort": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string",
+          "enum": [
+            "default",
+            "gray",
+            "brown",
+            "orange",
+            "yellow",
+            "green",
+            "blue",
+            "purple",
+            "pink",
+            "red"
+          ]
+        }
+      },
+      "required": [
+        "v"
+      ]
+    },
+    "CatalogProjectedProperty": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "readOnly": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CatalogProjectionOption"
+          }
+        },
+        "default": {
+          "type": "string",
+          "description": "The property's static catalog default; a SQL default is never disclosed."
+        }
+      },
+      "required": [
+        "column",
+        "type",
+        "description",
+        "required",
+        "readOnly"
+      ]
+    },
+    "CatalogProjectionReply": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CatalogProjectedProperty"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The table's enforced invariant texts, never their SQL."
+        }
+      },
+      "required": [
+        "table",
+        "properties"
+      ]
+    },
+    "RowsQueryOrder": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      "required": [
+        "column",
+        "direction"
+      ]
+    },
+    "RowsQueryRequest": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "filter": true,
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RowsQueryOrder"
+          }
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "columns"
+      ]
+    },
+    "RowsQueryReply": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rows",
+        "next_cursor"
+      ]
+    },
+    "CaptureInput": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": []
+    },
+    "CaptureItem": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ]
+    },
+    "CaptureRequest": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "input": {
+          "$ref": "#/$defs/CaptureInput"
+        },
+        "intent": {
+          "type": "string",
+          "enum": [
+            "save",
+            "record_consumption"
+          ]
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "request_id",
+        "input",
+        "intent"
+      ]
+    },
+    "CaptureReceipt": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "received",
+            "processing",
+            "saved",
+            "needs_review",
+            "failed",
+            "uncertain"
+          ]
+        },
+        "item": {
+          "$ref": "#/$defs/CaptureItem"
+        }
+      },
+      "required": [
+        "request_id",
+        "state"
+      ]
+    },
+    "SQLScalar": {
+      "type": [
+        "string",
+        "number",
+        "null"
+      ]
+    },
+    "CalendarSlot": {
+      "type": "string",
+      "enum": [
+        "today",
+        "start",
+        "end",
+        "tomorrowEnd",
+        "now",
+        "localNow",
+        "localStart",
+        "localEnd"
+      ]
+    },
+    "ReadPlanLiteral": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "literal"
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/SQLScalar"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ]
+    },
+    "ReadPlanCalendar": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "calendar"
+          ]
+        },
+        "slot": {
+          "$ref": "#/$defs/CalendarSlot"
+        }
+      },
+      "required": [
+        "kind",
+        "slot"
+      ]
+    },
+    "ReadPlanParameter": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ReadPlanLiteral"
+        },
+        {
+          "$ref": "#/$defs/ReadPlanCalendar"
+        }
+      ]
+    },
+    "ReadPlanKind": {
+      "type": "string",
+      "enum": [
+        "list",
+        "count"
+      ]
+    },
+    "ReadPlanCalendarPolicy": {
+      "type": "object",
+      "properties": {
+        "timeZone": {
+          "type": "string"
+        },
+        "dayStartMinutes": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "dayStartMinutes"
+      ]
+    },
+    "ReadPlanGuard": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "schema",
+            "catalog",
+            "view",
+            "identity"
+          ]
+        },
+        "sql": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SQLScalar"
+          }
+        },
+        "expectedRows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Row"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "sql",
+        "parameters",
+        "expectedRows"
+      ],
+      "description": "Exact ordered SQL rows are collision-free structural fingerprints. Hosts compare scalar values and UTF-8 strings exactly in the same read transaction as execution; never trust metadata alone."
+    },
+    "PrepareReadPlanArgs": {
+      "type": "object",
+      "properties": {
+        "workspaceID": {
+          "type": "string"
+        },
+        "replicaID": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ReadPlanKind"
+        },
+        "viewID": {
+          "type": "string"
+        },
+        "expectedViewUpdatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspaceID",
+        "replicaID",
+        "table",
+        "kind"
+      ]
+    },
+    "ReadPlan": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/Count"
+        },
+        "workspaceID": {
+          "type": "string"
+        },
+        "replicaID": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "viewID": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "viewUpdatedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ReadPlanKind"
+        },
+        "sql": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReadPlanParameter"
+          }
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "displayColumn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maximumRows": {
+          "$ref": "#/$defs/Count"
+        },
+        "calendarPolicy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReadPlanCalendarPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "guards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReadPlanGuard"
+          }
+        }
+      },
+      "required": [
+        "version",
+        "workspaceID",
+        "replicaID",
+        "table",
+        "viewID",
+        "viewUpdatedAt",
+        "kind",
+        "sql",
+        "parameters",
+        "columns",
+        "displayColumn",
+        "maximumRows",
+        "calendarPolicy",
+        "guards"
+      ]
+    },
+    "SaveCatalogPropertyArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "column": {
+          "type": "string"
+        },
+        "expectedUpdatedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fields": {
+          "$ref": "#/$defs/Row"
+        },
+        "addColumn": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "table",
+        "column",
+        "expectedUpdatedAt",
+        "fields"
+      ]
+    },
+    "SaveCatalogRuleArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "expectedUpdatedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fields": {
+          "$ref": "#/$defs/Row"
+        }
+      },
+      "required": [
+        "table",
+        "id",
+        "expectedUpdatedAt",
+        "fields"
+      ]
+    },
+    "ResolveViewDefinitionArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "definition": {
+          "$ref": "#/$defs/SavedViewDefinition"
+        }
+      },
+      "required": [
+        "table",
+        "definition"
+      ]
+    },
+    "ResolvedViewDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "definition": {
+          "$ref": "#/$defs/SavedViewDefinition"
+        },
+        "view": {
+          "$ref": "#/$defs/View"
+        }
+      },
+      "required": [
+        "definition",
+        "view"
+      ]
+    },
+    "BackupFileArgs": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Opaque host file reference; the host opens it and removes gzip."
+        }
+      },
+      "required": [
+        "file"
+      ]
+    },
+    "RestoreArgs": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "recovery": {
+          "type": "string",
+          "description": "Opaque host destination for the recovery dump of the current replica, written before anything is replaced."
+        },
+        "confirm": {
+          "type": "string",
+          "enum": [
+            "replace"
+          ],
+          "description": "Typed by the user in the app before applying."
+        }
+      },
+      "required": [
+        "file",
+        "recovery",
+        "confirm"
+      ]
+    },
+    "BackupTableSummary": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "rows": {
+          "$ref": "#/$defs/Count"
+        },
+        "liveRows": {
+          "$ref": "#/$defs/Count"
+        },
+        "newestUpdatedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "table",
+        "rows",
+        "liveRows",
+        "newestUpdatedAt"
+      ]
+    },
+    "BackupSummary": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "description": "Dump format version."
+        },
+        "tables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BackupTableSummary"
+          }
+        },
+        "rows": {
+          "$ref": "#/$defs/Count"
+        },
+        "newestUpdatedAt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schemaEntries": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "version",
+        "tables",
+        "rows",
+        "newestUpdatedAt",
+        "schemaEntries"
+      ],
+      "description": "Ordinary tables only; underscore plumbing and device sync state are never part of a dump."
+    },
+    "RestorePreview": {
+      "type": "object",
+      "properties": {
+        "backup": {
+          "$ref": "#/$defs/BackupSummary"
+        },
+        "current": {
+          "$ref": "#/$defs/BackupSummary"
+        }
+      },
+      "required": [
+        "backup",
+        "current"
+      ]
+    },
+    "RestoreResult": {
+      "type": "object",
+      "properties": {
+        "restored": {
+          "$ref": "#/$defs/BackupSummary"
+        },
+        "recovery": {
+          "$ref": "#/$defs/BackupSummary"
+        }
+      },
+      "required": [
+        "restored",
+        "recovery"
+      ]
+    },
+    "HubBackup": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "taken_at": {
+          "type": "string"
+        },
+        "bytes": {
+          "$ref": "#/$defs/Count"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "taken_at",
+        "bytes",
+        "sha256"
+      ]
+    },
+    "HubBackupList": {
+      "type": "object",
+      "properties": {
+        "backups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HubBackup"
+          }
+        }
+      },
+      "required": [
+        "backups"
+      ]
+    },
+    "SourceViewDestination": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "view": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "view"
+      ]
+    },
+    "RecordTarget": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "id"
+      ]
+    },
+    "MentionLabelsArgs": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecordTarget"
+          }
+        }
+      },
+      "required": [
+        "targets"
+      ]
+    },
+    "MentionLabel": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trashed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "table",
+        "id",
+        "label",
+        "trashed"
+      ],
+      "description": "label is null when the exact record or its table is unavailable; hosts then show the stored link text as unavailable."
+    },
+    "MentionedByArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "rowId": {
+          "type": "string"
+        },
+        "limit": {
+          "$ref": "#/$defs/Count"
+        },
+        "offset": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "table",
+        "rowId"
+      ]
+    },
+    "MentionedByRow": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "id",
+        "label"
+      ]
+    },
+    "MentionedByPage": {
+      "type": "object",
+      "properties": {
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MentionedByRow"
+          }
+        },
+        "nextOffset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "incomplete": {
+          "type": "boolean"
+        },
+        "indexing": {
+          "type": "boolean",
+          "description": "Rows still wait for the search index step, so the list may be missing recent mentions."
+        }
+      },
+      "required": [
+        "rows",
+        "nextOffset",
+        "incomplete",
+        "indexing"
+      ]
+    },
+    "ViewEmbedArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "viewId": {
+          "type": "string"
+        },
+        "limit": {
+          "$ref": "#/$defs/Count"
+        },
+        "calendar": {
+          "$ref": "#/$defs/CalendarContext"
+        }
+      },
+      "required": [
+        "table",
+        "viewId"
+      ]
+    },
+    "ViewEmbedColumn": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "label",
+        "type"
+      ]
+    },
+    "CalendarPolicy": {
+      "type": "object",
+      "properties": {
+        "timeZone": {
+          "type": "string"
+        },
+        "dayStartMinutes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dayStartMinutes"
+      ]
+    },
+    "ViewEmbed": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ViewEmbedColumn"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceRow"
+          }
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "calendar": {
+          "$ref": "#/$defs/CalendarPolicy"
+        },
+        "unavailable": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "columns",
+        "rows",
+        "more"
+      ],
+      "description": "Read-only preview rows projected to id plus the displayed columns. calendar asks the host to repeat the request with that policy's CalendarContext."
+    },
+    "CatalogRevision": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision"
+      ]
+    },
+    "WindowedTable": {
+      "type": "object",
+      "description": "A table this device holds as a recent-row window. Its rows are editable; the hub validates what local checks cannot see.",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "local": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Rows on this device, counted only for the table the status request names; otherwise null."
+        },
+        "total": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Count"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The hub row count from the last stored table statistics (last known when offline), or null."
+        }
+      },
+      "required": [
+        "table",
+        "local",
+        "total"
+      ]
+    },
+    "WindowRowArgs": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "table",
+        "id"
+      ]
+    },
+    "WindowPinArgs": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "id"
+      ]
+    },
+    "WindowRowsArgs": {
+      "type": "object",
+      "description": "One bounded hub query (soma-core/query filter and order) into a windowed table. Results land in the local fetch cache; a local row with unpushed edits keeps its copy.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "filter": true,
+        "order": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RowsQueryOrder"
+          }
+        },
+        "limit": {
+          "type": "integer"
+        },
+        "cursor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "table"
+      ]
+    },
+    "WindowRowsPage": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ids",
+        "nextCursor"
+      ]
+    },
+    "WindowRowResult": {
+      "type": "object",
+      "properties": {
+        "found": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "found"
+      ]
+    },
+    "GroupKey": {
+      "type": [
+        "string",
+        "number",
+        "null"
+      ]
+    },
+    "GroupOrder": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "string",
+          "description": "The column whose total orders the groups. Omitted orders by the group itself."
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        }
+      },
+      "required": [
+        "direction"
+      ]
+    },
+    "GroupLevel": {
+      "type": "object",
+      "description": "Group by a column or by one SQL expression over the row. bucket needs a date column, step a number column.",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "bucket": {
+          "type": "string",
+          "enum": [
+            "day",
+            "week",
+            "month",
+            "quarter",
+            "year"
+          ]
+        },
+        "step": {
+          "type": "number"
+        },
+        "sql": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "description": "The heading shown for an SQL group."
+        },
+        "order": {
+          "$ref": "#/$defs/GroupOrder"
+        }
+      },
+      "required": []
+    },
+    "GroupTotal": {
+      "type": "object",
+      "description": "What a column shows on each group row: one calculation, or one SQL expression over the group's rows.",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "show": {
+          "type": "string",
+          "enum": [
+            "count",
+            "sum",
+            "average",
+            "min",
+            "max",
+            "list"
+          ]
+        },
+        "sql": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "column"
+      ]
+    },
+    "TableGrouping": {
+      "type": "object",
+      "description": "One to three nested levels. SQL reads only this table's columns through built-in scalar and aggregate functions; subqueries, other tables, parameters and comments are refused.",
+      "properties": {
+        "levels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupLevel"
+          }
+        },
+        "totals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupTotal"
+          }
+        }
+      },
+      "required": [
+        "levels"
+      ]
+    },
+    "GroupedRowsArgs": {
+      "type": "object",
+      "description": "path holds the keys of the open groups above. With fewer keys than levels the result is groups, otherwise the rows of that group. view.limit is at most 1000.",
+      "properties": {
+        "view": {
+          "$ref": "#/$defs/View"
+        },
+        "grouping": {
+          "$ref": "#/$defs/TableGrouping"
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupKey"
+          }
+        },
+        "timeZone": {
+          "type": "string",
+          "description": "The zone whose calendar day a timed value falls on. Omitted means UTC."
+        },
+        "dayStartMinutes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "view",
+        "grouping"
+      ]
+    },
+    "ViewGroupTotal": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/GroupKey"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "A list's distinct values in view order, 200 at most."
+        },
+        "more": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "column",
+        "value"
+      ]
+    },
+    "ViewGroup": {
+      "type": "object",
+      "description": "key is the first day of a date bucket, the number of steps below a number group, or the value itself; null holds rows without a value.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/GroupKey"
+        },
+        "count": {
+          "$ref": "#/$defs/Count"
+        },
+        "totals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ViewGroupTotal"
+          }
+        }
+      },
+      "required": [
+        "key",
+        "count",
+        "totals"
+      ]
+    },
+    "GroupedRows": {
+      "type": "object",
+      "description": "groupCount and rowCount cover every group under the path, not only this page.",
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ViewGroup"
+          }
+        },
+        "groupCount": {
+          "$ref": "#/$defs/Count"
+        },
+        "rowCount": {
+          "$ref": "#/$defs/Count"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceRow"
+          }
+        }
+      },
+      "required": [
+        "groups",
+        "groupCount",
+        "rowCount",
+        "rows"
+      ]
+    }
+  },
+  "operations": {
+    "catalog": {
+      "args": {
+        "$ref": "#/$defs/EmptyArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/Catalog"
+      }
+    },
+    "catalogRevision": {
+      "args": {
+        "$ref": "#/$defs/EmptyArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/CatalogRevision"
+      },
+      "description": "Changes whenever any catalog row changes; compare before re-reading the whole catalog."
+    },
+    "rows": {
+      "args": {
+        "$ref": "#/$defs/View"
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkspaceRow"
+        }
+      },
+      "description": "columns is SQL projection and may omit id, updated_at and hidden fields; fetch a full row before editing. For visible layout only, omit columns when querying rows."
+    },
+    "groupedRows": {
+      "args": {
+        "$ref": "#/$defs/GroupedRowsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/GroupedRows"
+      },
+      "description": "One level of a grouped table view. Read-only."
+    },
+    "options": {
+      "args": {
+        "$ref": "#/$defs/OptionsArgs"
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "write": {
+      "args": {
+        "$ref": "#/$defs/WriteArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/Row"
+      }
+    },
+    "status": {
+      "args": {
+        "$ref": "#/$defs/StatusArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SyncStatus"
+      }
+    },
+    "sync": {
+      "args": {
+        "$ref": "#/$defs/SyncArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SyncResult"
+      }
+    },
+    "serviceUsage": {
+      "args": {
+        "$ref": "#/$defs/EndpointArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/UsageSummary"
+      }
+    },
+    "serviceNotifications": {
+      "args": {
+        "$ref": "#/$defs/EndpointArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/NotificationFeed"
+      }
+    },
+    "markNotificationsRead": {
+      "args": {
+        "$ref": "#/$defs/NotificationReadArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/NotificationReadResult"
+      }
+    },
+    "notificationPresentation": {
+      "args": {
+        "$ref": "#/$defs/NotificationPresentationArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/NotificationPresentation"
+      }
+    },
+    "search": {
+      "args": {
+        "$ref": "#/$defs/SearchArgs"
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SearchHit"
+        }
+      }
+    },
+    "searchIndexStep": {
+      "args": {
+        "$ref": "#/$defs/SearchIndexStepArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SearchIndexStatus"
+      },
+      "description": "Builds and maintains the local search and backlink index in one bounded transaction: indexes rows changed since the last call, backfills newly indexed tables and removes tables that left it. Provenance and tables over the sync size rule are skipped unless `_core_state` key `search_tables` opts them in. Search and backlinks never build the index themselves."
+    },
+    "searchTables": {
+      "args": {
+        "$ref": "#/$defs/EmptyArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SearchTableList"
+      },
+      "description": "Read-only: every table the search index can hold, whether it is indexed and why, its records and an estimate of its text, for a host's settings. Never builds or reconciles the index."
+    },
+    "setSearchTable": {
+      "args": {
+        "$ref": "#/$defs/SetSearchTableArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SearchTableList"
+      },
+      "description": "Stores this device's choice for one table in `_core_state` `search_tables` and returns the updated list. Hosts then schedule `searchIndexStep`, which backfills a table that joined the index and removes the entries of one that left it."
+    },
+    "listViews": {
+      "args": {
+        "$ref": "#/$defs/ListViewsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SavedViewList"
+      },
+      "description": "columns is SQL projection and may omit id, updated_at and hidden fields; fetch a full row before editing. For visible layout only, omit columns when querying rows."
+    },
+    "saveView": {
+      "args": {
+        "$ref": "#/$defs/SaveViewArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SavedViewRecord"
+      },
+      "description": "expectedUpdatedAt is required when id is supplied; omit both to create a new view."
+    },
+    "deleteView": {
+      "args": {
+        "$ref": "#/$defs/DeleteViewArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SavedViewRecord"
+      }
+    },
+    "writeability": {
+      "args": {
+        "$ref": "#/$defs/WriteabilityArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/Writeability"
+      },
+      "description": "Read-only advisory. Always use write for the transactionally rechecked mutation."
+    },
+    "remoteRows": {
+      "args": {
+        "$ref": "#/$defs/RemoteRowsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/RemoteRowsPage"
+      },
+      "description": "One bounded hub pull with no local row, checkpoint, coverage or outbox writes. A matching durable endpoint binding and local schema are required. Remote results are read-only."
+    },
+    "remoteRow": {
+      "args": {
+        "$ref": "#/$defs/RemoteRowArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/RemoteRowResult"
+      },
+      "description": "One bounded hub pull by ID; null means no matching row. Tombstones remain explicit. A matching durable endpoint binding and local schema are required."
+    },
+    "undoStatus": {
+      "args": {
+        "$ref": "#/$defs/EmptyArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/UndoStatus"
+      },
+      "description": "Read this handler instance's last saved change after queued session mutations settle. Closing the workspace discards the receipt. This is not a history query or a guarantee that undo will pass current validation."
+    },
+    "undo": {
+      "args": {
+        "$ref": "#/$defs/UndoArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/Row"
+      },
+      "description": "Undo last saved change through the ordinary validated writer, requiring the captured revision and shape. Success consumes the receipt; failure preserves it. No redo or timestamp restoration. Hosts pause autosave and preserve newer drafts for explicit review."
+    },
+    "enrollmentApproval": {
+      "args": {
+        "$ref": "#/$defs/EnrollmentApprovalArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/EnrollmentApproval"
+      },
+      "description": "Pure relative approval path and public fingerprint code. Hosts validate/canonicalize the endpoint and generate/hash the candidate token; core never receives it."
+    },
+    "validateDeviceSession": {
+      "args": {
+        "$ref": "#/$defs/SessionDataArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SessionInfo"
+      },
+      "description": "Pure nonadmin identity validation and current full-scope replica eligibility. Dedicated manual names are allowed. No network or storage."
+    },
+    "enrollmentPollResult": {
+      "args": {
+        "$ref": "#/$defs/EnrollmentPollArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/EnrollmentPollResult"
+      },
+      "description": "Pure classification of one bounded session response, matching device:<fingerprint> only on approval. Hosts own deadline/cancellation and cap the returned retry delay to remaining time; never poll after the deadline."
+    },
+    "sessionRevocationResult": {
+      "args": {
+        "$ref": "#/$defs/SessionReply"
+      },
+      "result": {
+        "$ref": "#/$defs/SessionRevocationResult"
+      },
+      "description": "Pure classification of session POST. Only 200 with logged_out true confirms revocation; 401 is separately unauthorized, never proof that future approval is impossible."
+    },
+    "referenceSources": {
+      "args": {
+        "$ref": "#/$defs/ReferenceSourcesArgs"
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ReferenceSource"
+        }
+      },
+      "description": "Incoming live catalog ref/multi_ref definitions and persisted skipped-source warnings; no source row scans. Hosts load groups lazily."
+    },
+    "referencedBy": {
+      "args": {
+        "$ref": "#/$defs/ReferencedByArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ReferencedByPage"
+      },
+      "description": "One bounded local incoming-reference group. Default 20 rows, maximum 100, live sources only. Target identity uses its primary-key collation, including trashed targets. Hosts ignore stale replies and re-read a row before opening it."
+    },
+    "rejections": {
+      "description": "Read the durable local rejection inbox without initialization or mutation. Missing storage is empty; malformed persisted data fails the whole page without skipping or deleting entries. An unchanged inbox has exact terminal detection, including a full final page.",
+      "args": {
+        "$ref": "#/$defs/RejectionsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/RejectionsPage"
+      }
+    },
+    "runRowAction": {
+      "args": {
+        "$ref": "#/$defs/RunRowActionArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/Row"
+      }
+    },
+    "resolveSourceLink": {
+      "args": {
+        "$ref": "#/$defs/SourceLinkArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SourceLinkResult"
+      },
+      "description": "Resolve supported external source URLs through live whole-record imported_from provenance. Missing mappings remain external; ambiguous identities fail. Hosts re-resolve the destination before guarded navigation."
+    },
+    "historyEvents": {
+      "args": {
+        "$ref": "#/$defs/HistoryEventsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/HistoryEventsResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "previewChanges": {
+      "args": {
+        "$ref": "#/$defs/PreviewRequest"
+      },
+      "result": {
+        "$ref": "#/$defs/PreviewResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "createProposal": {
+      "args": {
+        "$ref": "#/$defs/CreateProposalArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ProposalMutationResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "listProposals": {
+      "args": {
+        "$ref": "#/$defs/ListProposalsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ProposalsResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "getProposal": {
+      "args": {
+        "$ref": "#/$defs/GetProposalArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ProposalResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "editProposal": {
+      "args": {
+        "$ref": "#/$defs/EditProposalArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ProposalMutationResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "previewProposal": {
+      "args": {
+        "$ref": "#/$defs/PreviewProposalArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/PreviewResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "approveProposal": {
+      "args": {
+        "$ref": "#/$defs/ApproveProposalArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ApprovalResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "rejectProposal": {
+      "args": {
+        "$ref": "#/$defs/RejectProposalArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ProposalMutationResult"
+      },
+      "description": "Calls only an explicitly injected, capability-validated governance adapter. Unconfigured handlers remain unavailable; no local writer fallback."
+    },
+    "resolveDerived": {
+      "args": {
+        "$ref": "#/$defs/ResolveDerivedArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ResolveDerivedResult"
+      },
+      "description": "Request hub-owned derivation for an unchanged saved row. Hosts retain drafts, then sync and re-read the record; this operation never writes replica values."
+    },
+    "calendarRows": {
+      "args": {
+        "$ref": "#/$defs/CalendarRowsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/CalendarRowsResult"
+      },
+      "description": "Lay out already loaded rows using host-supplied civil-day bounds. All-day end dates are inclusive; timed ends exclusive, with equal start/end treated as an instant. No query, write or timezone engine."
+    },
+    "boardRows": {
+      "args": {
+        "$ref": "#/$defs/BoardRowsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/BoardRowsResult"
+      },
+      "description": "Group already loaded rows by a select property, preserving supplied option order and unknown stored values. No writes."
+    },
+    "pinTable": {
+      "args": {
+        "$ref": "#/$defs/PinTableArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SidebarPinList"
+      }
+    },
+    "listSidebarPins": {
+      "args": {
+        "$ref": "#/$defs/EmptyArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SidebarPinList"
+      }
+    },
+    "unpinTable": {
+      "args": {
+        "$ref": "#/$defs/UnpinTableArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SidebarPinList"
+      }
+    },
+    "moveTablePin": {
+      "args": {
+        "$ref": "#/$defs/MoveTablePinArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/SidebarPinList"
+      }
+    },
+    "getViewDefault": {
+      "args": {
+        "$ref": "#/$defs/GetViewDefaultArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ViewDefault"
+      }
+    },
+    "ensureDefaultView": {
+      "args": {
+        "$ref": "#/$defs/GetViewDefaultArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ViewDefault"
+      },
+      "description": "Plain table navigation. Without an available preference, creates or restores the deterministic catalog-default saved view and points an absent or cleared preference at it; unavailable preferences keep their row and notice. No Undo receipt and no provisioning."
+    },
+    "setViewDefault": {
+      "args": {
+        "$ref": "#/$defs/SetViewDefaultArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ViewDefault"
+      }
+    },
+    "prepareReadPlan": {
+      "args": {
+        "$ref": "#/$defs/PrepareReadPlanArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ReadPlan"
+      },
+      "description": "Prepare a bounded read-only title-list or capped-count plan from the canonical compiler. No FTS, schema initialization, or query execution. Host owns stable workspace/replica identity, coherent publication, read-only work budget and exact guards in one read transaction."
+    },
+    "saveCatalogProperty": {
+      "args": {
+        "$ref": "#/$defs/SaveCatalogPropertyArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/Property"
+      },
+      "description": "Explicit catalog mutation with the displayed revision; commits metadata and catalog_log together. Ordinary record writes remain read-only for catalog tables."
+    },
+    "saveCatalogRule": {
+      "args": {
+        "$ref": "#/$defs/SaveCatalogRuleArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/Row"
+      },
+      "description": "Explicit catalog mutation with the displayed revision; commits metadata and catalog_log together. Ordinary record writes remain read-only for catalog tables."
+    },
+    "resolveViewDefinition": {
+      "args": {
+        "$ref": "#/$defs/ResolveViewDefinitionArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ResolvedViewDefinition"
+      }
+    },
+    "getRelatedViewDefault": {
+      "args": {
+        "$ref": "#/$defs/GetViewDefaultArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ViewDefault"
+      }
+    },
+    "setRelatedViewDefault": {
+      "args": {
+        "$ref": "#/$defs/SetViewDefaultArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ViewDefault"
+      }
+    },
+    "validateBackup": {
+      "args": {
+        "$ref": "#/$defs/BackupFileArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/BackupSummary"
+      },
+      "description": "Checks the dump shape, format version, schema log and row counts without touching the replica."
+    },
+    "previewRestore": {
+      "args": {
+        "$ref": "#/$defs/BackupFileArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/RestorePreview"
+      }
+    },
+    "restoreReplica": {
+      "args": {
+        "$ref": "#/$defs/RestoreArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/RestoreResult"
+      },
+      "description": "Writes the recovery dump, then replaces every ordinary table and the schema log in one transaction and resets device sync state."
+    },
+    "exportReplica": {
+      "args": {
+        "$ref": "#/$defs/BackupFileArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/BackupSummary"
+      },
+      "description": "Streams the portable SQL dump (the soma export shape) to a host destination."
+    },
+    "hubBackups": {
+      "args": {
+        "$ref": "#/$defs/EndpointArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/HubBackupList"
+      }
+    },
+    "createHubBackup": {
+      "args": {
+        "$ref": "#/$defs/EndpointArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/HubBackup"
+      }
+    },
+    "mentionLabels": {
+      "args": {
+        "$ref": "#/$defs/MentionLabelsArgs"
+      },
+      "result": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/MentionLabel"
+        }
+      },
+      "description": "Live display labels for iris://table/<table>/row/<id> mentions, at most 200 exact identities per request."
+    },
+    "mentionedBy": {
+      "args": {
+        "$ref": "#/$defs/MentionedByArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/MentionedByPage"
+      },
+      "description": "Live records whose Markdown properties mention this exact record, from the local derived mentions index. Default 20, maximum 100, ordered by table and label."
+    },
+    "viewEmbed": {
+      "args": {
+        "$ref": "#/$defs/ViewEmbedArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ViewEmbed"
+      },
+      "description": "A bounded read-only preview of one saved view for iris://table/<table>/view/<id> embeds. Default 10 rows, maximum 50."
+    },
+    "fetchWindowRows": {
+      "args": {
+        "$ref": "#/$defs/WindowRowsArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/WindowRowsPage"
+      },
+      "description": "Fetch matching hub rows of a windowed table into the local cache, then read them through ordinary local queries."
+    },
+    "fetchWindowRow": {
+      "args": {
+        "$ref": "#/$defs/WindowRowArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/WindowRowResult"
+      },
+      "description": "Fetch one hub row of a windowed table by ID into the local cache (deep links)."
+    },
+    "pinWindowRow": {
+      "args": {
+        "$ref": "#/$defs/WindowPinArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/EmptyArgs"
+      },
+      "description": "Keep an opened row of a windowed table on this device when the window rolls."
+    }
+  }
+}

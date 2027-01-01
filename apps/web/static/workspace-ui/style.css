@@ -3243,11 +3243,11 @@ button,
 	text-overflow: ellipsis;
 }
 
-.iris-workspace button:disabled {
+.iris-workspace button:is(:disabled, [aria-disabled='true']) {
 	opacity: 0.5;
 	cursor: default;
 }
-.iris-workspace button:disabled:hover {
+.iris-workspace button:is(:disabled, [aria-disabled='true']):hover {
 	background-color: transparent;
 }
 #top .top-actions {

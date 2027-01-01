@@ -1,7 +1,7 @@
 let activeTableId = null;
 let tableEntries = [];
 const legacyFavoritesKey = 'iris.workspace.favorites';
-let favoriteState = { pins: [], unavailable: 'Connecting to Soma.' };
+let favoriteState = { pins: [], unavailable: 'Favorites are still loading.' };
 let remoteRecord = null;
 let loadSequence = 0;
 let loadingTable = false;

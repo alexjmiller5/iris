@@ -1006,6 +1006,12 @@ function viewCreationFields(layout) {
 	return columns.filter((column) => types.includes(column.type));
 }
 
+/** Greys a choice the table has no column for, and says which column it needs. */
+function needsColumn(option, needs) {
+	option.dataset.label ??= option.textContent;
+	option.disabled = Boolean(needs);
+	option.textContent = option.dataset.label + (needs ? ' (needs ' + needs + ')' : '');
+}
 let viewBeingRenamed = null;
 function openViewCreator(anchor, rename = null) {
 	const panel = $('#add-view-dialog');
@@ -1017,12 +1023,15 @@ function openViewCreator(anchor, rename = null) {
 	form.querySelector('[type=submit]').textContent = rename ? 'Save name' : 'Create view';
 	form.elements.layout.closest('label').hidden = Boolean(rename);
 	form.elements.name.value = rename?.name ?? '';
-	form.elements.layout.querySelector('[value=board]').disabled =
-		!viewCreationFields('board').length;
-	form.elements.layout.querySelector('[value=calendar]').disabled =
-		!viewCreationFields('calendar').length;
-	form.elements.layout.querySelector('[value=chart]').disabled =
-		!viewCreationFields('chart').length;
+	for (const [layout, needs] of [
+		['board', 'a select column'],
+		['calendar', 'a date column'],
+		['chart', 'a date, label or number column']
+	])
+		needsColumn(
+			form.elements.layout.querySelector('[value=' + layout + ']'),
+			viewCreationFields(layout).length ? '' : needs
+		);
 	$('#new-view-field-label').hidden = true;
 	$('#new-view-end-label').hidden = true;
 	$('#new-view-chart').hidden = true;
@@ -1064,7 +1073,7 @@ function installViewCreator() {
 			const numbers = columns.filter((column) => chartNumberTypes.includes(column.type));
 			valueField.replaceChildren(...numbers.map((column) => new Option(column.label, column.id)));
 			for (const option of measure.options)
-				option.disabled = option.value !== 'count' && !numbers.length;
+				needsColumn(option, option.value !== 'count' && !numbers.length ? 'a number column' : '');
 			seriesField.replaceChildren(
 				new Option('None', ''),
 				...columns

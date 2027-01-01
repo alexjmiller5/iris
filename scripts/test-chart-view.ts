@@ -138,7 +138,35 @@ try {
     timeout: 45_000,
   });
 
+  // A control that cannot apply shows its reason when tapped, and does nothing else.
+  // This workspace has no favorites table, so the star is off.
+  const star = page.locator("#top [data-action=favorite][aria-disabled=true]");
+  await star.click({ force: true });
+  await expect(page.locator("#cell-notice-message")).toHaveText(
+    "Sidebar pins need provisioning; sync their schema and catalog first.",
+  );
+  await expect(star).not.toHaveClass(/starred/);
+  // A layout or measure the table has no column for says which column it needs.
+  await page.evaluate(`realFields = viewCreationFields;
+    viewCreationFields = (layout) => (layout === "board" ? [] : realFields(layout));
+    numberTypes = chartNumberTypes.splice(0)`);
   await page.getByRole("button", { name: "Add a view", exact: true }).click();
+  const choice = (value: string) =>
+    page.locator(`#add-view-dialog option[value=${value}]`);
+  await expect(choice("board")).toHaveText("Board (needs a select column)");
+  await expect(choice("board")).toHaveAttribute("disabled");
+  await expect(choice("calendar")).toHaveText("Calendar");
+  await page.locator("#add-view-dialog").getByLabel("Layout").selectOption("chart");
+  await expect(choice("sum")).toHaveText(
+    "Sum of a number (needs a number column)",
+  );
+  await expect(choice("sum")).toHaveAttribute("disabled");
+  await page.keyboard.press("Escape");
+  await page.evaluate(
+    "viewCreationFields = realFields; chartNumberTypes.push(...numberTypes)",
+  );
+  await page.getByRole("button", { name: "Add a view", exact: true }).click();
+  await expect(choice("board")).toHaveText("Board");
   const dialog = page.locator("#add-view-dialog");
   await dialog.getByLabel("Name").fill("Quantity by month");
   await dialog.getByLabel("Layout").selectOption("chart");
