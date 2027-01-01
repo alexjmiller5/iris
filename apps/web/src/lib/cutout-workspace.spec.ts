@@ -674,6 +674,15 @@ describe('replacement workspace database adapter', () => {
 			expect(report.columns.map(({ id }) => id)).toEqual(['name']);
 		});
 
+		it('names the first view of a table in title case, as Soma may require of view names', async () => {
+			const { calls, workspace } = withViews([]);
+			expect((await workspace.load('widgets')).views).toMatchObject([{ name: 'All Rows' }]);
+			await workspace.saveViewSorts('widgets', undefined, undefined, []);
+			expect(calls.find(([method]) => method === 'saveView')?.[1]).toMatchObject({
+				name: 'All Rows'
+			});
+		});
+
 		it('adds a read-only Added by only where the core offers one', async () => {
 			const { request } = fixture();
 			const added = { tbl: 'widgets', col: 'added_by', label: 'Added by', type: 'text' };

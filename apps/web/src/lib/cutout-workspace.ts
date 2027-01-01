@@ -635,7 +635,7 @@ export class CutoutWorkspace {
 					: {})
 			};
 		});
-		if (!views.length) views.push({ name: 'All rows', type: 'table' });
+		if (!views.length) views.push({ name: 'All Rows', type: 'table' });
 		return { properties, columns, views, view, defaultView };
 	}
 
@@ -1432,7 +1432,7 @@ export class CutoutWorkspace {
 			};
 			const saved = await this.database.request('saveView', {
 				table,
-				name: current?.name ?? 'All rows',
+				name: current?.name ?? 'All Rows',
 				definition,
 				...(current ? { id: current.id, expectedUpdatedAt: revision } : {})
 			});
