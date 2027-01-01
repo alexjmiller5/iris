@@ -125,8 +125,8 @@
 			</p>
 			{#each $history.items as event (event.id)}
 				<article class="event">
-					<label
-						><input
+					<label>
+						<input
 							type="checkbox"
 							checked={$selection.selected.includes(event.id)}
 							disabled={!event.reversible ||
@@ -134,8 +134,8 @@
 								$approval.busy ||
 								$approval.unresolved}
 							onchange={(e) => selection.select(event.id, e.currentTarget.checked)}
-						/> <strong>{event.column}</strong></label
-					>
+						/> <strong>{event.column}</strong>
+					</label>
 					<p class="values">
 						{displayCell(event.before)} <span class="muted">to</span>
 						{displayCell(event.after)}
@@ -155,16 +155,19 @@
 			{#if $history.nextCursor !== null}<button
 					disabled={$history.busy}
 					onclick={() => history.more()}
-					>{$history.error ? 'Retry history' : 'Load more history'}</button
-				>{/if}
+				>
+					{$history.error ? 'Retry history' : 'Load more history'}
+				</button>{/if}
 			{#if $history.busy}<Skeleton shape="list" rows={2} label="Loading history" />{/if}
 			<button
 				disabled={!$selection.selected.length ||
 					$selection.loading ||
 					$approval.busy ||
 					$approval.unresolved}
-				onclick={() => selection.review()}>Preview selected changes</button
+				onclick={() => selection.review()}
 			>
+				Preview selected changes
+			</button>
 			{#if $selection.preview?.kind === 'transport_error'}<p role="alert">
 					Could not preview selected history. Retry online.
 				</p>{/if}
@@ -186,14 +189,16 @@
 						</p>{/if}
 					<button
 						disabled={$approval.busy || $approval.unresolved}
-						onclick={() => approval.open(proposal)}>Review proposal</button
+						onclick={() => approval.open(proposal)}
 					>
+						Review proposal
+					</button>
 				</article>
 			{/each}
 			{#if $inbox.error}<p role="alert">{$inbox.error}</p>{/if}
-			{#if $inbox.nextCursor !== null}<button disabled={$inbox.busy} onclick={() => inbox.more()}
-					>{$inbox.error ? 'Retry proposals' : 'Load more proposals'}</button
-				>{/if}
+			{#if $inbox.nextCursor !== null}<button disabled={$inbox.busy} onclick={() => inbox.more()}>
+					{$inbox.error ? 'Retry proposals' : 'Load more proposals'}
+				</button>{/if}
 			{#if $inbox.busy}<Skeleton shape="list" rows={2} label="Loading proposals" />{/if}
 			{#if $approval.preview}
 				<ChangeDiff changes={$approval.preview.changes} />
@@ -205,8 +210,10 @@
 						!$approval.preview.previewToken ||
 						!!$approval.preview.conflicts.length ||
 						$approval.unresolved}
-					onclick={() => approval.approve()}>Approve online</button
+					onclick={() => approval.approve()}
 				>
+					Approve online
+				</button>
 			{/if}
 			{#if !journal}<p class="muted">
 					Approval is unavailable until recovery storage is ready.
@@ -215,9 +222,9 @@
 			{#if $approval.unresolved}<p role="status">
 					A retained approval needs to be resolved before another can start.
 				</p>
-				<button disabled={!online || $approval.busy || !journal} onclick={() => approval.approve()}
-					>Resolve retained approval</button
-				>{/if}
+				<button disabled={!online || $approval.busy || !journal} onclick={() => approval.approve()}>
+					Resolve retained approval
+				</button>{/if}
 			{#if $approval.busy}<p role="status">Reviewing proposal…</p>{/if}
 			{#if $approval.error}<p role="alert">{$approval.error}</p>{/if}
 			{#each $approval.conflicts as conflict}<p role="alert">{conflict.message}</p>{/each}

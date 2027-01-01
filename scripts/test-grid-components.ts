@@ -11,9 +11,9 @@ const route = resolve(import.meta.dir, "../apps/web/src/routes", routeName);
 // Test-only route exists only during this runner, never in published assets.
 const source = `<script lang="ts">
 import {onMount} from 'svelte';
-import RecordGrid from '$lib/RecordGrid.svelte';
-import FieldEditor from '$lib/FieldEditor.svelte';
-import type {CellDraft} from '$lib/record-grid';
+import RecordGrid from '#lib/RecordGrid.svelte';
+import FieldEditor from '#lib/FieldEditor.svelte';
+import type {CellDraft} from '#lib/record-grid.ts';
 let rows = $state(Array.from({length:10000},(_,i)=>({id:'r'+i,title:'Record '+i,qty:i,updated_at:'2026-01-01T00:00:00.000Z'})));
 let edit = $state<CellDraft|null>(null), saved = $state(''), fail = $state(false);
 let ready=$state(false); onMount(()=>{ready=true});

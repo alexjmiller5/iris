@@ -202,9 +202,9 @@
 				oninput={(e) => onsearch?.(e.currentTarget.value)}
 			/>{/if}
 		<div class="choice-list" role="group" aria-label={label}>
-			{#if !multi && !property.required}<button type="button" {disabled} onclick={() => change('')}
-					>None</button
-				>{/if}
+			{#if !multi && !property.required}<button type="button" {disabled} onclick={() => change('')}>
+					None
+				</button>{/if}
 			{#each items as item (item.value)}
 				<button
 					type="button"
@@ -240,8 +240,9 @@
 				class="field-link create"
 				type="button"
 				onclick={() => oncreate?.(creation)}
-				><IconPlus size={14} aria-hidden="true" />Create “{creation}”</button
-			>{/if}
+			>
+				<IconPlus size={14} aria-hidden="true" />Create “{creation}”
+			</button>{/if}
 		{#if property.type === 'ref'}
 			<select
 				{id}
@@ -256,9 +257,9 @@
 				onchange={(event) => change(event.currentTarget.value)}
 			>
 				<option value="">No related record</option>
-				{#if value && !references.some((row) => row.id === value)}<option {value}
-						>{referencesLoading ? 'Loading' : `${value} (not available locally)`}</option
-					>{/if}
+				{#if value && !references.some((row) => row.id === value)}<option {value}>
+						{referencesLoading ? 'Loading' : `${value} (not available locally)`}
+					</option>{/if}
 				{#each references as row (row.id)}<option value={row.id}>{row.label}</option>{/each}
 			</select>
 		{:else}
@@ -279,15 +280,16 @@
 				{#each references as row (row.id)}<option value={row.id}>{row.label}</option>{/each}
 			</select>
 			{#if showReferenceSelections}<div class="chips" aria-label={`${label} selected records`}>
-					{#each selected as chosen (chosen)}<span class="chip"
-							>{references.find((row) => row.id === chosen)?.label ?? chosen}<button
+					{#each selected as chosen (chosen)}<span class="chip">
+							{references.find((row) => row.id === chosen)?.label ?? chosen}<button
 								type="button"
 								{disabled}
 								aria-label={`Remove ${references.find((row) => row.id === chosen)?.label ?? chosen}`}
 								onclick={() => change(JSON.stringify(selected.filter((id) => id !== chosen)))}
-								><IconX size={14} /></button
-							></span
-						>{/each}
+							>
+								<IconX size={14} />
+							</button>
+						</span>{/each}
 				</div>{/if}
 		{/if}
 	{:else if property.type === 'markdown'}
@@ -331,11 +333,11 @@
 			{#if !multi}<option value="">None</option>{/if}
 			{#each choices as choice (choice)}
 				{@const description = property.options?.find((o) => o.v === choice)?.d}
-				<option value={choice} title={rich ? description : undefined}
-					>{#if rich}<OptionChip {property} value={choice} />{:else}{choice}{description
+				<option value={choice} title={rich ? description : undefined}>
+					{#if rich}<OptionChip {property} value={choice} />{:else}{choice}{description
 							? ` - ${description}`
-							: ''}{/if}</option
-				>{/each}
+							: ''}{/if}
+				</option>{/each}
 		</select>
 		{#if multi}<div class="chips">
 				{#each list(value) as choice}<OptionChip {property} value={choice} />{/each}
@@ -352,9 +354,9 @@
 				checked={value === '1' || value === 'true'}
 				indeterminate={value === ''}
 				onchange={(event) => change(event.currentTarget.checked ? '1' : '0')}
-			/>{#if value === ''}<span class="sr-only">Empty</span>{:else}<span
-					>{value === '1' || value === 'true' ? 'Yes' : 'No'}</span
-				>{/if}
+			/>{#if value === ''}<span class="sr-only">Empty</span>{:else}<span>
+					{value === '1' || value === 'true' ? 'Yes' : 'No'}
+				</span>{/if}
 		</div>
 	{:else if property.type === 'datetime'}
 		<input
@@ -396,8 +398,10 @@
 				class="clear"
 				type="button"
 				{disabled}
-				onclick={() => change(joinLocalTime(localParts.date, ''))}>Remove time</button
+				onclick={() => change(joinLocalTime(localParts.date, ''))}
 			>
+				Remove time
+			</button>
 		{/if}
 	{:else}
 		<input
@@ -427,18 +431,19 @@
 			href={link}
 			target={property.type === 'url' ? '_blank' : undefined}
 			rel={property.type === 'url' ? 'noopener noreferrer' : undefined}
-			>{property.type === 'email'
+		>
+			{property.type === 'email'
 				? 'Compose email'
 				: property.type === 'phone'
 					? 'Call'
-					: 'Open website'}</a
-		>
+					: 'Open website'}
+		</a>
 	{/if}
 
 	{#if !inline && recordLink && onopenlink}
-		<button class="field-link" type="button" disabled={opening} onclick={openRecord}
-			>{opening ? 'Opening record…' : 'Open record'}</button
-		>
+		<button class="field-link" type="button" disabled={opening} onclick={openRecord}>
+			{opening ? 'Opening record…' : 'Open record'}
+		</button>
 		{#if openError}<p role="alert">{openError}</p>{/if}
 	{/if}
 	<button
@@ -446,14 +451,16 @@
 		type="button"
 		{disabled}
 		aria-label={`Clear ${label}`}
-		onclick={() => change('')}>Clear</button
+		onclick={() => change('')}
 	>
+		Clear
+	</button>
 </div>
 
 {#if fileKey && resolveFile}
-	<button type="button" disabled={downloading} onclick={downloadFile}
-		>{downloading ? 'Downloading…' : 'Download file'}</button
-	>
+	<button type="button" disabled={downloading} onclick={downloadFile}>
+		{downloading ? 'Downloading…' : 'Download file'}
+	</button>
 	{#if downloadError}<p role="alert">{downloadError}</p>{/if}
 {/if}
 

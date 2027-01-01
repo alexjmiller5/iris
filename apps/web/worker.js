@@ -1,5 +1,5 @@
 // SvelteKit generates this handler during the web build.
-import app from './.svelte-kit/cloudflare/_worker.js';
+import app from './.svelte-kit/cloudflare/worker/index.js';
 
 export { IrisSession } from './src/lib/server/iris-session-object';
 

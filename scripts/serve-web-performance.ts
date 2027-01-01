@@ -7,8 +7,6 @@ const load = (file: string) =>
   import(pathToFileURL(resolve(output, "server", file)).href);
 const { Server } = await load("index.js");
 const { manifest } = await load("manifest.js");
-const { set_assets } = await load("internal.js");
-set_assets("");
 const app = new Server(manifest);
 await app.init({ env: {} });
 const origin = "http://iris-performance.localhost:5246";

@@ -64,21 +64,24 @@
 		type="button"
 		onclick={() => void model?.start(endpoint, name)}
 		disabled={disabled || pending || !endpoint || !name.trim()}
-		><IconKey size={16} />Approve this browser</button
 	>
+		<IconKey size={16} />Approve this browser
+	</button>
 	{#if enrollmentState.approval && enrollmentState.phase === 'pending'}
 		<p class="code">Approval code: <strong>{enrollmentState.approval.code}</strong></p>
 		<a
 			class="approval"
 			href={enrollmentState.approval.url}
 			target="_blank"
-			rel="noopener noreferrer">Open approval page <IconArrowUpRight size={16} /></a
+			rel="noopener noreferrer"
 		>
+			Open approval page <IconArrowUpRight size={16} />
+		</a>
 		<p class="hint">Confirm the code at your hub.</p>
 	{/if}
-	{#if pending}<button class="secondary" type="button" onclick={() => void model?.cancel()}
-			><IconX size={16} />Cancel approval</button
-		>{/if}
+	{#if pending}<button class="secondary" type="button" onclick={() => void model?.cancel()}>
+			<IconX size={16} />Cancel approval
+		</button>{/if}
 	{#if enrollmentState.phase === 'generating' || enrollmentState.phase === 'connecting'}
 		<Skeleton shape="lines" rows={2} label={enrollmentState.message} />
 	{:else if enrollmentState.message}<p
@@ -101,8 +104,10 @@
 		<button
 			type="button"
 			onclick={() => void model?.manual({ endpoint, token })}
-			disabled={disabled || pending || !endpoint || !token}>Connect</button
+			disabled={disabled || pending || !endpoint || !token}
 		>
+			Connect
+		</button>
 		<p class="hint">Use a dedicated full device token.</p>
 	</details>
 </div>

@@ -2,7 +2,7 @@
 	import { rowCopyIds } from './copy-row-ids';
 	import { onDestroy, tick } from 'svelte';
 	// virtua keeps an ssrCount range until the first scroll, so only server renders use one.
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { Virtualizer } from 'virtua/svelte';
 	import {
 		IconPlus,
@@ -67,6 +67,12 @@
 		onsort,
 		wrapped = [],
 		onwrap
+
+		/** The page's rows are still being read: empty rows show placeholders, not an empty grid. */
+		/** The column's sort direction in the current view, if it is sorted. */
+		/** Column header menu: sort the view by this column. */
+		/** Columns whose cells wrap their full text; rows grow to fit. */
+		/** Column header menu: turn Wrap text on or off for this column. */
 	}: {
 		rows: Row[];
 		selectedIds?: string[];
@@ -76,7 +82,6 @@
 		onaction?: (actionId: string, row: Row) => Promise<void>;
 		properties: Property[];
 		widths: Record<string, number>;
-		/** The page's rows are still being read: empty rows show placeholders, not an empty grid. */
 		loading?: boolean;
 		busy: boolean;
 		canCreate: boolean;
@@ -98,13 +103,9 @@
 		resolveFile?: RetainedFileResolver;
 		attachments?: AttachmentOutbox;
 		onopenlink?(href: string): Promise<boolean>;
-		/** The column's sort direction in the current view, if it is sorted. */
 		sortOf?: (column: string) => 'asc' | 'desc' | null;
-		/** Column header menu: sort the view by this column. */
 		onsort?: (column: string, direction: 'asc' | 'desc') => void;
-		/** Columns whose cells wrap their full text; rows grow to fit. */
 		wrapped?: string[];
-		/** Column header menu: turn Wrap text on or off for this column. */
 		onwrap?: (column: string, wrap: boolean) => void;
 	} = $props();
 	const columnMenu = $derived(!!onsort || !!onwrap);
@@ -255,6 +256,7 @@
 		if (!alive) return;
 		const anchor = root.querySelector<HTMLElement>('[role="grid"]');
 		if (!anchor) return;
+
 		const stops = Array.from(
 			root.ownerDocument.querySelectorAll<HTMLElement>(
 				'a[href],button,input,select,textarea,summary,[tabindex],[contenteditable="true"],[role="grid"]'
@@ -464,8 +466,9 @@
 			onsearch={(query) => onsearch(property, query)}
 		/>
 		{#if cellState.error}<p role="alert">{cellState.error}</p>{/if}
-		{#if cellState.error}<button type="button" onclick={discardCell}>Discard invalid change</button
-			>{/if}
+		{#if cellState.error}<button type="button" onclick={discardCell}>
+				Discard invalid change
+			</button>{/if}
 	</div>
 {/snippet}
 <div bind:this={root} class="record-grid">
@@ -483,8 +486,10 @@
 				onclick={() => {
 					rowMenu?.hidePopover();
 					void oncopy?.([...copyIds]);
-				}}>Copy row IDs</button
+				}}
 			>
+				Copy row IDs
+			</button>
 		</div>{/if}
 	{#if columnMenu}<div
 			id={`${gridId}-header-menu`}
@@ -495,18 +500,25 @@
 			bind:this={headerMenu}
 			use:anchored={{ anchor: () => headerAnchor }}
 		>
-			{#if onsort}<button type="button" role="menuitem" onclick={() => sortBy('asc')}
-					><IconSortAscending size={16} aria-hidden="true" />Sort ascending</button
-				>
-				<button type="button" role="menuitem" onclick={() => sortBy('desc')}
-					><IconSortDescending size={16} aria-hidden="true" />Sort descending</button
-				>{/if}
-			{#if onwrap}<button
+			{#if onsort}
+				<button type="button" role="menuitem" onclick={() => sortBy('asc')}>
+					<IconSortAscending size={16} aria-hidden="true" />Sort ascending
+				</button>
+
+				<button type="button" role="menuitem" onclick={() => sortBy('desc')}>
+					<IconSortDescending size={16} aria-hidden="true" />Sort descending
+				</button>
+			{/if}
+
+			{#if onwrap}
+				<button
 					type="button"
 					role="menuitemcheckbox"
 					aria-checked={wrapped.includes(headerColumn)}
-					onclick={toggleWrap}><IconTextWrap size={16} aria-hidden="true" />Wrap text</button
-				>{/if}
+					onclick={toggleWrap}
+				>
+					<IconTextWrap size={16} aria-hidden="true" />Wrap text
+				</button>{/if}
 		</div>{/if}
 	<div bind:this={scrollRef} class="grid-scroll">
 		<table
@@ -516,10 +528,10 @@
 			aria-colcount={gridItems.length + (selectionEnabled ? 1 : 0)}
 			style:width={`${totalWidth}px`}
 		>
-			<thead
-				><tr style:grid-template-columns={layout}
-					>{#if selectionEnabled}<th role="columnheader" class="selection"
-							><input
+			<thead>
+				<tr style:grid-template-columns={layout}>
+					{#if selectionEnabled}<th role="columnheader" class="selection">
+							<input
 								type="checkbox"
 								aria-label="Select loaded rows"
 								disabled={busy || !!edit || !loadedIds.length}
@@ -527,8 +539,8 @@
 								onchange={(event) => {
 									selectedIds = event.currentTarget.checked ? [...loadedIds] : [];
 								}}
-							/></th
-						>
+							/>
+						</th>
 					{/if}
 					{#each gridItems as item, index}{@const title =
 							item.kind === 'action'
@@ -544,7 +556,8 @@
 								: sorted === 'desc'
 									? 'descending'
 									: undefined}
-							>{#if columnMenu && item.kind === 'column'}<button
+						>
+							{#if columnMenu && item.kind === 'column'}<button
 									type="button"
 									class="column-menu"
 									aria-haspopup="menu"
@@ -554,17 +567,18 @@
 										headerColumn = item.id;
 										headerAnchor = e.currentTarget;
 									}}
-									><span>{title}</span>{#if sorted === 'asc'}<IconArrowUp
+								>
+									<span>{title}</span>{#if sorted === 'asc'}<IconArrowUp
 											size={14}
 											aria-hidden="true"
 										/>{:else if sorted === 'desc'}<IconArrowDown
 											size={14}
 											aria-hidden="true"
-										/>{/if}</button
-								>{:else}{title}{/if}</th
-						>{/each}</tr
-				></thead
-			>
+										/>{/if}
+								</button>{:else}{title}{/if}
+						</th>{/each}
+				</tr>
+			</thead>
 			<Virtualizer
 				{scrollRef}
 				bind:this={virtualizer}
@@ -587,8 +601,8 @@
 				})}
 			>
 				{#snippet children(row)}
-					{#if selectionEnabled}<td role="gridcell" class="selection"
-							><input
+					{#if selectionEnabled}<td role="gridcell" class="selection">
+							<input
 								type="checkbox"
 								aria-label={`Select ${(properties[0] && format(properties[0], row[properties[0].col])) || row.id}`}
 								disabled={busy || !!edit || typeof row.id !== 'string'}
@@ -596,20 +610,22 @@
 								onchange={(event) => {
 									if (typeof row.id === 'string') selectRow(row.id, event.currentTarget.checked);
 								}}
-							/></td
-						>
+							/>
+						</td>
 					{/if}
 					{#each gridItems as item, columnIndex (`${item.kind}:${item.id}`)}
 						{#if item.kind === 'action'}
 							{@const action = actions.find((a) => a.id === item.id)!}
-							<td role="gridcell" class:pinned={columnIndex === 0}
-								><button
+							<td role="gridcell" class:pinned={columnIndex === 0}>
+								<button
 									type="button"
 									aria-label={action.label}
 									disabled={busy || runningAction || !canRunAction || cellState.phase === 'saving'}
-									onclick={() => runAction(action.id, row)}>{action.label}</button
-								></td
-							>
+									onclick={() => runAction(action.id, row)}
+								>
+									{action.label}
+								</button>
+							</td>
 						{:else}
 							{@const property = properties.find((p) => p.col === item.id)!}
 							{@const cell = { rowId: String(row.id), column: property.col }}
@@ -642,39 +658,41 @@
 								onkeydown={(event) => keyboard(event, cell)}
 							>
 								{#if property.col === properties[0]?.col}<div class="title-cell">
-										<span class="cell-value record-link"
-											>{format(property, row[property.col]) || cell.rowId}</span
-										><button
+										<span class="cell-value record-link">
+											{format(property, row[property.col]) || cell.rowId}
+										</span><button
 											class="record-open"
 											tabindex="-1"
 											aria-label={format(property, row[property.col]) || cell.rowId}
 											title="Open record"
 											onclick={() => open(cell.rowId)}
-											><IconArrowsDiagonal size={14} aria-hidden="true" /><span aria-hidden="true"
-												>Open</span
-											></button
 										>
+											<IconArrowsDiagonal size={14} aria-hidden="true" /><span aria-hidden="true">
+												Open
+											</span>
+										</button>
+
 										>
 									</div>
 								{:else if isFlag(property) && flagValue(row[property.col]) !== null}{@const on =
-										flagValue(row[property.col])}<span class="cell-value cell-flag" class:on
-										>{#if on}<IconSquareCheckFilled
+										flagValue(row[property.col])}<span class="cell-value cell-flag" class:on>
+										{#if on}<IconSquareCheckFilled size={18} aria-hidden="true" />{:else}<IconSquare
 												size={18}
 												aria-hidden="true"
-											/>{:else}<IconSquare size={18} aria-hidden="true" />{/if}<span class="sr-only"
-											>{on ? 'Yes' : 'No'}</span
-										></span
-									>
+											/>{/if}<span class="sr-only">{on ? 'Yes' : 'No'}</span>
+									</span>
 								{:else if chipValues(property, row[property.col])}<span
 										class="cell-value cell-chips"
-										>{#each chipValues(property, row[property.col]) ?? [] as value, index (index)}{#if index}
-												<!-- A word break between chips (the flex gap spaces them): the cell's
-												     name then contains its visible text. -->{' '}{/if}<OptionChip
-												{property}
-												{value}
-											/>{/each}</span
 									>
-								{:else}<span class="cell-value">{format(property, row[property.col])}</span>{/if}
+										{#each chipValues(property, row[property.col]) ?? [] as value, index (index)}{#if index}
+												<!-- A word break between chips (the flex gap spaces them): the cell's
+												     name then contains its visible text. -->{' '}
+											{/if}<OptionChip {property} {value} />
+										{/each}
+									</span>
+								{:else}
+									<span class="cell-value">{format(property, row[property.col])}</span>
+								{/if}
 							</td>
 						{/if}{/each}
 				{/snippet}
@@ -703,19 +721,27 @@
 			type="button"
 			aria-label="New record at bottom"
 			disabled={busy || !canCreate}
-			onclick={() => onnew()}><IconPlus size={16} />New record</button
-		><button
+			onclick={() => onnew()}
+		>
+			<IconPlus size={16} />New record
+		</button><button
 			type="button"
 			disabled={busy || !canCreate || !cursor}
 			onclick={() => cursor && onduplicate(cursor.rowId)}
-			><IconCopy size={16} />Duplicate record</button
 		>
+			<IconCopy size={16} />Duplicate record
+		</button>
 		<button
 			type="button"
 			disabled={busy || !canTrash || !cursor}
 			onclick={() => cursor && ontrash(cursor.rowId)}
-			>{#if trash}<IconRestore size={16} />Restore record{:else}<IconTrash size={16} />Move to trash{/if}</button
 		>
+			{#if trash}
+				<IconRestore size={16} />Restore record
+			{:else}
+				<IconTrash size={16} />Move to trash
+			{/if}
+		</button>
 	</div>
 </div>
 

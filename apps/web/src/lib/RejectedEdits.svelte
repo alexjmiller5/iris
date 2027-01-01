@@ -41,20 +41,20 @@
 						.map((error) => String(error.message ?? error.error ?? error.rule ?? 'Edit rejected'))
 						.join('\n')}
 				</p>
-				<button type="button" {disabled} onclick={() => onreview(entry)}
-					>Review rejected edit</button
-				>
+				<button type="button" {disabled} onclick={() => onreview(entry)}>
+					Review rejected edit
+				</button>
 			</article>
 		{/each}
 		{#if $model.error}
 			<p role="alert">{$model.error}</p>
-			<button type="button" disabled={$model.loading} onclick={() => model.more()}
-				>Retry rejected edits</button
-			>
+			<button type="button" disabled={$model.loading} onclick={() => model.more()}>
+				Retry rejected edits
+			</button>
 		{:else if $model.nextOffset !== null}
-			<button type="button" disabled={$model.loading} onclick={() => model.more()}
-				>Load more rejected edits</button
-			>
+			<button type="button" disabled={$model.loading} onclick={() => model.more()}>
+				Load more rejected edits
+			</button>
 		{/if}
 		{#if $model.loading}<Skeleton shape="list" rows={2} label="Loading rejected edits" />{/if}
 	</details>

@@ -63,9 +63,10 @@
 </script>
 
 <div class="attachments">
-	<button type="button" onclick={() => input.click()} disabled={disabled || staging}
-		><IconPaperclip size={16} /> {staging ? 'Keeping file…' : 'Attach file'}</button
-	>
+	<button type="button" onclick={() => input.click()} disabled={disabled || staging}>
+		<IconPaperclip size={16} />
+		{staging ? 'Keeping file…' : 'Attach file'}
+	</button>
 	<input bind:this={input} type="file" aria-label="Choose attachment" onchange={select} hidden />
 	{#if pending.length}
 		<details>
@@ -79,9 +80,9 @@
 								: 'Kept on this device'}
 					</li>{/each}
 			</ul>
-			<button type="button" disabled={uploading} onclick={() => outbox.retry()}
-				>Retry uploads</button
-			>
+			<button type="button" disabled={uploading} onclick={() => outbox.retry()}>
+				Retry uploads
+			</button>
 		</details>
 	{/if}
 	{#if error || uploadError}<p role="alert">{error || uploadError}</p>{/if}

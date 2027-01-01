@@ -22,10 +22,10 @@
 </script>
 
 {#if shape === 'pill'}
-	<span class="skeleton inline" role={announce ? 'status' : undefined} aria-busy="true"
-		><span class="skeleton-label">{label}</span><span class="skeleton-bar pill" aria-hidden="true"
-		></span></span
-	>
+	<span class="skeleton inline" role={announce ? 'status' : undefined} aria-busy="true">
+		<span class="skeleton-label">{label}</span><span class="skeleton-bar pill" aria-hidden="true"
+		></span>
+	</span>
 {:else}
 	<div class="skeleton {shape}" role={announce ? 'status' : undefined} aria-busy="true">
 		<span class="skeleton-label">{label}</span>
@@ -36,9 +36,9 @@
 					aria-hidden="true"
 					style:grid-template-columns={columns.map((width) => `${width}px`).join(' ')}
 				>
-					{#each columns as _, c (c)}<span class="cell"
-							><span class="skeleton-bar" style:width={`${barWidth(i + c)}%`}></span></span
-						>{/each}
+					{#each columns as _, c (c)}<span class="cell">
+							<span class="skeleton-bar" style:width={`${barWidth(i + c)}%`}></span>
+						</span>{/each}
 				</div>
 			{:else if shape === 'record'}
 				<div class="row" aria-hidden="true">

@@ -35,14 +35,14 @@
 		<p class="empty">Sync a workspace to see its tables and relationships.</p>
 	{:else}
 		<div class="legend" aria-label="Relationship types">
-			<span
-				><svg width="28" height="12" aria-hidden="true"><path d="M 0 6 H 28" /></svg>Reference</span
-			>
-			<span
-				><svg width="28" height="12" aria-hidden="true"
-					><path d="M 0 6 H 28" stroke-dasharray="5 4" /></svg
-				>Multiple references</span
-			>
+			<span>
+				<svg width="28" height="12" aria-hidden="true"><path d="M 0 6 H 28" /></svg>Reference
+			</span>
+			<span>
+				<svg width="28" height="12" aria-hidden="true">
+					<path d="M 0 6 H 28" stroke-dasharray="5 4" />
+				</svg>Multiple references
+			</span>
 		</div>
 		<div class="zoom-controls" aria-label="Graph zoom">
 			<button
@@ -59,8 +59,10 @@
 				aria-label="Fit graph"
 				title="Fit graph"
 				aria-pressed={zoom === null}
-				onclick={() => (zoom = null)}><IconArrowsMaximize size={20} aria-hidden="true" /></button
+				onclick={() => (zoom = null)}
 			>
+				<IconArrowsMaximize size={20} aria-hidden="true" />
+			</button>
 			<button
 				type="button"
 				aria-label="Zoom in"
@@ -87,17 +89,19 @@
 				aria-labelledby={`${uid}-title`}
 			>
 				<title id={`${uid}-title`}>Catalog tables and reference relationships</title>
-				<defs aria-hidden="true"
-					><marker
+				<defs aria-hidden="true">
+					<marker
 						id={`${uid}-arrow`}
 						viewBox="0 0 10 10"
 						refX="9"
 						refY="5"
 						markerWidth="6"
 						markerHeight="6"
-						orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 Z" class="arrow" /></marker
-					></defs
-				>
+						orient="auto-start-reverse"
+					>
+						<path d="M 0 0 L 10 5 L 0 10 Z" class="arrow" />
+					</marker>
+				</defs>
 				{#each graph.groups as group (group.id)}
 					<rect
 						aria-hidden="true"
@@ -111,12 +115,10 @@
 					<text class="group-name" x="24" y={group.y + 30}>{group.name}</text>
 				{/each}
 				{#each graph.edges as edge (edge.id)}
-					<g class="relationship"
-						><title
-							>{edge.source}.{edge.column} references {edge.target}{edge.many
-								? ' (multiple)'
-								: ''}</title
-						>
+					<g class="relationship">
+						<title>
+							{edge.source}.{edge.column} references {edge.target}{edge.many ? ' (multiple)' : ''}
+						</title>
 						<path
 							aria-hidden="true"
 							d={edge.path}
@@ -130,10 +132,10 @@
 					<foreignObject x={node.x} y={node.y} width={node.width} height={node.height}>
 						<button type="button" class="table-node" onclick={() => onSelect(node.id)}>
 							<IconTable size={21} aria-hidden="true" />
-							<span
-								><strong title={node.id}>{node.id}</strong>
-								<small>{node.columns} {node.columns === 1 ? 'column' : 'columns'}</small></span
-							>
+							<span>
+								<strong title={node.id}>{node.id}</strong>
+								<small>{node.columns} {node.columns === 1 ? 'column' : 'columns'}</small>
+							</span>
 						</button>
 					</foreignObject>
 				{/each}
@@ -147,16 +149,16 @@
 			<p>Use the same group name to keep tables together. Grouping only changes this view.</p>
 			<div class="group-fields">
 				{#each orderedNodes as node (node.id)}
-					<label
-						><span>{node.id}</span><input
+					<label>
+						<span>{node.id}</span><input
 							aria-label={`Group for ${node.id}`}
 							value={groups[node.id] ?? ''}
 							placeholder="Ungrouped"
 							maxlength="60"
 							onchange={(event) =>
 								(groups = { ...groups, [node.id]: event.currentTarget.value.trim() })}
-						/></label
-					>
+						/>
+					</label>
 				{/each}
 			</div>
 		</details>
@@ -165,11 +167,14 @@
 				<summary>Relationship details ({graph.edges.length})</summary>
 				<ul>
 					{#each graph.edges as edge (edge.id)}<li>
-							<button type="button" onclick={() => onSelect(edge.source)}>{edge.source}</button
-							><span>{edge.label} references</span><button
+							<button type="button" onclick={() => onSelect(edge.source)}>
+								{edge.source}
+							</button><span>{edge.label} references</span><button
 								type="button"
-								onclick={() => onSelect(edge.target)}>{edge.target}</button
-							>{#if edge.many}<span class="hint">(multiple)</span>{/if}
+								onclick={() => onSelect(edge.target)}
+							>
+								{edge.target}
+							</button>{#if edge.many}<span class="hint">(multiple)</span>{/if}
 						</li>{/each}
 				</ul>
 			</details>

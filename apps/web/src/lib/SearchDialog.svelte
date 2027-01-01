@@ -192,8 +192,10 @@
 				onclick={async () => {
 					await model.retry();
 					await focusInput();
-				}}>Retry search</button
+				}}
 			>
+				Retry search
+			</button>
 		</div>
 	{/if}
 	{#if openError}<p class="failure" role="alert">Could not open this result: {openError}</p>{/if}
@@ -225,21 +227,24 @@
 								}}
 								onkeydown={keydown}
 							>
-								<span class="result-heading"
-									><strong
-										>{entry.label || (entry.kind === 'table' ? entry.table : entry.id)}</strong
-									>{#if entry.kind === 'record' && entry.status}<span
+								<span class="result-heading">
+									<strong>
+										{entry.label || (entry.kind === 'table' ? entry.table : entry.id)}
+									</strong>{#if entry.kind === 'record' && entry.status}<span
 											class="lifecycle"
-											title={entry.status.d}>{entry.status.v}</span
-										>{/if}{#if entry.kind !== 'table'}<span class="table">{entry.table}</span
-										>{/if}</span
-								>
-								{#if entry.kind === 'record' && entry.excerpt}<span class="excerpt"
-										>{entry.excerpt}</span
-									>{/if}
-								{#if 'unavailable' in entry && entry.unavailable}<span class="excerpt"
-										>{entry.unavailable}</span
-									>{/if}
+											title={entry.status.d}
+										>
+											{entry.status.v}
+										</span>{/if}{#if entry.kind !== 'table'}<span class="table">
+											{entry.table}
+										</span>{/if}
+								</span>
+								{#if entry.kind === 'record' && entry.excerpt}<span class="excerpt">
+										{entry.excerpt}
+									</span>{/if}
+								{#if 'unavailable' in entry && entry.unavailable}<span class="excerpt">
+										{entry.unavailable}
+									</span>{/if}
 							</button>
 						{/if}
 					{/each}
@@ -265,8 +270,10 @@
 			onclick={async () => {
 				await model.more();
 				await focusInput();
-			}}>More results</button
+			}}
 		>
+			More results
+		</button>
 	{/if}
 	<p id={`${id}-help`} class="help">Use the arrow keys to move, Enter to open, or Esc to close.</p>
 </dialog>

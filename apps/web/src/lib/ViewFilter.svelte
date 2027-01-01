@@ -119,29 +119,29 @@
 			</select>
 		{/if}
 		{#if onremove}
-			<button type="button" class="icon" aria-label="Remove rule" onclick={onremove}
-				><IconX size={16} aria-hidden="true" /></button
-			>
+			<button type="button" class="icon" aria-label="Remove rule" onclick={onremove}>
+				<IconX size={16} aria-hidden="true" />
+			</button>
 		{/if}
 	</div>
 	{#if valued}
 		{#if type === 'bool'}
 			<div class="segmented" role="radiogroup" aria-label="Value">
 				{#each [['true', 'Checked'], ['false', 'Unchecked']] as [value, text] (value)}
-					<label
-						><input
+					<label>
+						<input
 							type="radio"
 							name={`${id}-bool`}
 							checked={rule.values[0] === value}
 							onchange={() => onchange({ ...rule, values: [value] })}
-						/>{text}</label
-					>
+						/>{text}
+					</label>
 				{/each}
 			</div>
 		{:else if DATE_TYPES.includes(type)}
 			<div class="segmented" role="radiogroup" aria-label="Compare with">
-				<label
-					><input
+				<label>
+					<input
 						type="radio"
 						name={`${id}-date`}
 						checked={!rule.relative}
@@ -149,25 +149,25 @@
 							const { relative: _relative, ...exact } = rule;
 							onchange(exact);
 						}}
-					/>Date</label
-				>
-				<label
-					><input
+					/>Date
+				</label>
+				<label>
+					<input
 						type="radio"
 						name={`${id}-date`}
 						checked={rule.relative === 'today'}
 						onchange={() => onchange({ ...rule, values: [], relative: 'today' })}
-					/>Today</label
-				>
+					/>Today
+				</label>
 				{#if NOW_OPS.includes(rule.op)}
-					<label
-						><input
+					<label>
+						<input
 							type="radio"
 							name={`${id}-date`}
 							checked={rule.relative === 'now'}
 							onchange={() => onchange({ ...rule, values: [], relative: 'now' })}
-						/>Now</label
-					>
+						/>Now
+					</label>
 				{/if}
 			</div>
 			{#if !rule.relative}
@@ -192,8 +192,8 @@
 			{/if}
 			<div class="choices" role="group" aria-label="Values">
 				{#each choices as choice (choice.id)}
-					<label class="choice"
-						><input
+					<label class="choice">
+						<input
 							type={single ? 'radio' : 'checkbox'}
 							name={`${id}-values`}
 							checked={rule.values.includes(choice.id)}
@@ -201,8 +201,8 @@
 						/>{#if refs}<span>{choice.label}</span>{:else}<OptionChip
 								{property}
 								value={choice.label}
-							/>{/if}</label
-					>
+							/>{/if}
+					</label>
 				{:else}
 					<p class="hint">{refs ? 'No matching records' : 'No options'}</p>
 				{/each}

@@ -163,14 +163,18 @@
 					type="button"
 					disabled={loading}
 					aria-pressed={kind === 'png'}
-					onclick={() => preview('png')}>Screenshot</button
+					onclick={() => preview('png')}
 				>
+					Screenshot
+				</button>
 				<button
 					type="button"
 					disabled={loading}
 					aria-pressed={kind === 'html'}
-					onclick={() => preview('html')}>Archived HTML</button
+					onclick={() => preview('html')}
 				>
+					Archived HTML
+				</button>
 			</div>
 			{#if image}<img src={image} alt="Captured page screenshot" />{/if}
 			{#if html}<iframe title="Archived page" sandbox="" referrerpolicy="no-referrer" srcdoc={html}
@@ -184,19 +188,23 @@
 				<button
 					type="button"
 					disabled={loading || capture.artifacts.png.bytes > CAPTURE_DOWNLOAD_LIMIT}
-					onclick={() => save('png')}>Save PNG</button
+					onclick={() => save('png')}
 				>
+					Save PNG
+				</button>
 				<button
 					type="button"
 					disabled={loading || (capture.artifacts.html?.bytes ?? Infinity) > CAPTURE_DOWNLOAD_LIMIT}
-					onclick={() => save('html')}>Save HTML</button
+					onclick={() => save('html')}
 				>
+					Save HTML
+				</button>
 			</div>
 		{/if}
 		{#if capture.sourceURL}<p>
-				<a href={capture.sourceURL} target="_blank" rel="noopener noreferrer"
-					>Open original website</a
-				>
+				<a href={capture.sourceURL} target="_blank" rel="noopener noreferrer">
+					Open original website
+				</a>
 			</p>{/if}
 		<details>
 			<summary>Attempt details</summary>

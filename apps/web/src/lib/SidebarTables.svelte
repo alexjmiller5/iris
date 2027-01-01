@@ -30,15 +30,18 @@
 				aria-current={String(table.id) === current ? 'page' : undefined}
 				{disabled}
 				onclick={() => onchoose(String(table.id))}
-				><IconDatabase size={16} /><span><BreakName name={String(table.id)} /></span></button
 			>
+				<IconDatabase size={16} /><span><BreakName name={String(table.id)} /></span>
+			</button>
 			{#if onpin}<button
 					class="pin-action"
 					aria-label={`Pin ${String(table.id)}`}
 					title="Pin table"
 					disabled={disabled || pinDisabled}
-					onclick={() => onpin?.(String(table.id))}><IconPin size={16} /></button
-				>{/if}
+					onclick={() => onpin?.(String(table.id))}
+				>
+					<IconPin size={16} />
+				</button>{/if}
 		</div>
 	{/each}
 {/snippet}

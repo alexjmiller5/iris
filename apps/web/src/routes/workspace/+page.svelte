@@ -1,23 +1,23 @@
 <script lang="ts">
-	import { calendarContext } from '$lib/calendar-context';
+	import { calendarContext } from '#lib/calendar-context.ts';
 	import { onMount, tick } from 'svelte';
-	import { version } from '$app/environment';
+	import { version } from '$app/env';
 	import { createHttpHub, irisHref, type RejectedEdit, type SyncStatus } from 'iris-core/client';
-	import { CutoutWorkspace } from '$lib/cutout-workspace';
-	import { savedUndoShortcut } from '$lib/undo-shortcut';
-	import { replicaSettings, runReplicaSync } from '$lib/cutout-sync';
-	import { WorkspaceDatabase } from '$lib/database';
-	import { sessionRequest, type HubConnection } from '$lib/device-enrollment';
+	import { CutoutWorkspace } from '#lib/cutout-workspace.ts';
+	import { savedUndoShortcut } from '#lib/undo-shortcut.ts';
+	import { replicaSettings, runReplicaSync } from '#lib/cutout-sync.ts';
+	import { WorkspaceDatabase } from '#lib/database.ts';
+	import { sessionRequest, type HubConnection } from '#lib/device-enrollment.ts';
 	import {
 		browserSession,
 		workspaceSyncIndicator,
 		type SyncActivity
-	} from '$lib/workspace-session';
-	import HubEnrollment from '$lib/HubEnrollment.svelte';
-	import RejectedEdits from '$lib/RejectedEdits.svelte';
-	import Skeleton from '$lib/Skeleton.svelte';
-	import { rejectionSnapshot, type RejectionSnapshot } from '$lib/rejection-inbox';
-	import markup from '$lib/workspace-ui-markup.html?raw';
+	} from '#lib/workspace-session.ts';
+	import HubEnrollment from '#lib/HubEnrollment.svelte';
+	import RejectedEdits from '#lib/RejectedEdits.svelte';
+	import Skeleton from '#lib/Skeleton.svelte';
+	import { rejectionSnapshot, type RejectionSnapshot } from '#lib/rejection-inbox.ts';
+	import markup from '#lib/workspace-ui-markup.html?raw';
 	import tablerIconSet from '@iconify-json/tabler/icons.json?url';
 
 	const workspaceAsset = (name: string) =>
@@ -357,8 +357,8 @@
 				columnDescriptionRepair: workspace.columnDescriptionRepair.bind(workspace),
 				repairColumnDescription: workspace.repairColumnDescription.bind(workspace),
 				createView: workspace.createView.bind(workspace),
-				renderChart: async (...args: Parameters<typeof import('$lib/chart-view').renderChart>) =>
-					(await import('$lib/chart-view')).renderChart(...args),
+				renderChart: async (...args: Parameters<typeof import('#lib/chart-view.ts').renderChart>) =>
+					(await import('#lib/chart-view.ts')).renderChart(...args),
 				renameView: workspace.renameView.bind(workspace),
 				previewViewFilters: workspace.previewViewFilters.bind(workspace),
 				saveViewFilters: workspace.saveViewFilters.bind(workspace),
@@ -373,11 +373,11 @@
 				mountResourceMarkdown: async (
 					target: HTMLElement,
 					props: Parameters<
-						typeof import('$lib/resource-markdown-editor').mountResourceMarkdown
+						typeof import('#lib/resource-markdown-editor.ts').mountResourceMarkdown
 					>[1],
 					signal: AbortSignal
 				) => {
-					const { mountResourceMarkdown } = await import('$lib/resource-markdown-editor');
+					const { mountResourceMarkdown } = await import('#lib/resource-markdown-editor.ts');
 					if (!signal.aborted) return mountResourceMarkdown(target, props, connection);
 				},
 				saveDocument: workspace.saveDocument.bind(workspace),
@@ -496,9 +496,9 @@
 			>
 				{status}
 			</p>{/if}
-		<button class="sign-out" type="button" onclick={signOut} disabled={busy}
-			>Sign out of Soma</button
-		>
+		<button class="sign-out" type="button" onclick={signOut} disabled={busy}>
+			Sign out of Soma
+		</button>
 	{/if}
 </dialog>
 

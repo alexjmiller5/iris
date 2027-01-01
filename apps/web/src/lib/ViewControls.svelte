@@ -77,18 +77,18 @@
 <fieldset {disabled} class="view-controls">
 	<details>
 		<summary>Today</summary>
-		<label
-			>Today timezone <input
+		<label>
+			Today timezone <input
 				aria-label="Today timezone"
 				value={timeZone}
 				class="zone"
 				size={deviceZone.length}
 				placeholder={deviceZone}
 				onchange={(e) => onchange({ timeZone: e.currentTarget.value.trim() })}
-			/></label
-		>
-		<label
-			>Day starts at <input
+			/>
+		</label>
+		<label>
+			Day starts at <input
 				type="time"
 				aria-label="Day starts at"
 				value={`${String(Math.floor(dayStartMinutes / 60)).padStart(2, '0')}:${String(dayStartMinutes % 60).padStart(2, '0')}`}
@@ -100,8 +100,8 @@
 						error = (e as Error).message;
 					}
 				}}
-			/></label
-		>
+			/>
+		</label>
 		<p>
 			Today starts at this time in the selected timezone. Leave the timezone empty to follow
 			whichever timezone this device is in.
@@ -113,12 +113,12 @@
 		{#each actions as a, index (a.id)}
 			<fieldset>
 				<legend>Action {index + 1}</legend>
-				<label
-					>Button label <input
+				<label>
+					Button label <input
 						value={a.label}
 						onchange={(e) => action(index, { label: e.currentTarget.value })}
-					/></label
-				>
+					/>
+				</label>
 				{#each Object.entries(a.values) as [col, value]}
 					{@const p = writable.find((p) => p.col === col)}
 					{#if p}<label for={`action-${a.id}-${col}`}>{label(col)}</label><FieldEditor
@@ -136,8 +136,10 @@
 							const values = { ...a.values };
 							delete values[col];
 							action(index, { values });
-						}}>Remove value</button
+						}}
 					>
+						Remove value
+					</button>
 				{/each}
 				<select
 					aria-label={`Add value to action ${index + 1}`}
@@ -147,19 +149,25 @@
 							action(index, { values: { ...a.values, [e.currentTarget.value]: null } });
 						e.currentTarget.value = '';
 					}}
-					><option value="">Add column value</option
-					>{#each writable.filter((p) => !Object.hasOwn(a.values, p.col)) as p}<option value={p.col}
-							>{p.label || p.col}</option
-						>{/each}</select
 				>
+					<option value="">
+						Add column value
+					</option>{#each writable.filter((p) => !Object.hasOwn(a.values, p.col)) as p}<option
+							value={p.col}
+						>
+							{p.label || p.col}
+						</option>{/each}
+				</select>
 				<button
 					type="button"
 					onclick={() =>
 						onchange({
 							actions: actions.filter((_, i) => i !== index),
 							layout: items.filter((item) => item.kind !== 'action' || item.id !== a.id)
-						})}>Remove action</button
+						})}
 				>
+					Remove action
+				</button>
 			</fieldset>
 		{/each}
 		<button
@@ -171,25 +179,31 @@
 					actions: [...actions, { id, label: 'New action', values: { [writable[0].col]: null } }],
 					layout: [...items, { kind: 'action', id }]
 				});
-			}}>Add action</button
+			}}
 		>
+			Add action
+		</button>
 		{#if actions.length}<fieldset>
 				<legend>Column and button order</legend>{#each items as item, index}<div class="line">
-						<span
-							>{item.kind === 'action'
+						<span>
+							{item.kind === 'action'
 								? actions.find((a) => a.id === item.id)?.label
-								: label(item.id)}</span
-						><button
+								: label(item.id)}
+						</span><button
 							type="button"
 							disabled={index === 0}
 							aria-label={`Move ${item.kind} ${item.id} up`}
-							onclick={() => onchange({ layout: move(items, index, -1) })}>Move up</button
-						><button
+							onclick={() => onchange({ layout: move(items, index, -1) })}
+						>
+							Move up
+						</button><button
 							type="button"
 							disabled={index === items.length - 1}
 							aria-label={`Move ${item.kind} ${item.id} down`}
-							onclick={() => onchange({ layout: move(items, index, 1) })}>Move down</button
+							onclick={() => onchange({ layout: move(items, index, 1) })}
 						>
+							Move down
+						</button>
 					</div>{/each}
 			</fieldset>{/if}
 	</details>

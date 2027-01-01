@@ -1,4 +1,5 @@
-import { json, type RequestEvent } from '@sveltejs/kit';
+import { env } from 'cloudflare:workers';
+import { type RequestEvent } from '@sveltejs/kit';
 import {
 	newSessionKey,
 	openSession,
@@ -8,14 +9,14 @@ import {
 	sessionID,
 	sessionSeconds,
 	validSessionKey
-} from '$lib/server/soma-session';
+} from '#lib/server/soma-session.ts';
 
 const cookieOptions = { path: '/', httpOnly: true, secure: true, sameSite: 'strict' } as const;
 const headers = { 'cache-control': 'no-store' };
 const empty = (status: number) => new Response(null, { status, headers });
 
 async function storeFor(event: RequestEvent, key: string) {
-	const namespace = event.platform?.env.IRIS_SESSIONS;
+	const namespace = env.IRIS_SESSIONS;
 	if (!namespace) throw new Error('Session storage unavailable');
 	return namespace.getByName(await sessionID(key));
 }
@@ -60,7 +61,7 @@ export async function PUT(event: RequestEvent) {
 		const previous = event.cookies.get(sessionCookie);
 		if (validSessionKey(previous)) await (await storeFor(event, previous)).clear();
 		event.cookies.set(sessionCookie, key, { ...cookieOptions, maxAge: sessionSeconds });
-		return json({ expires: session.expires }, { headers });
+		return Response.json({ expires: session.expires }, { headers });
 	} catch {
 		return empty(503);
 	}
@@ -77,7 +78,7 @@ export async function POST(event: RequestEvent) {
 			event.cookies.delete(sessionCookie, cookieOptions);
 			return empty(204);
 		}
-		return json({ connection, expires: stored.expires }, { headers });
+		return Response.json({ connection, expires: stored.expires }, { headers });
 	} catch {
 		return empty(503);
 	}

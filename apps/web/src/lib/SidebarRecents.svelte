@@ -41,21 +41,23 @@
 						/>{:else if entry.destination.view}<IconLayoutList size={16} />{:else}<IconDatabase
 							size={16}
 						/>{/if}
-					<span
-						><strong
-							>{#if entry.loading}<Skeleton shape="pill" />{:else}<BreakName
+					<span>
+						<strong>
+							{#if entry.loading}<Skeleton shape="pill" />{:else}<BreakName
 									name={entry.label}
-								/>{/if}</strong
-						>
-						<small><BreakName name={entry.context} />{entry.trash ? ' · Trash' : ''}</small></span
-					>
+								/>{/if}
+						</strong>
+						<small><BreakName name={entry.context} />{entry.trash ? ' · Trash' : ''}</small>
+					</span>
 				</button>
 				<button
 					class="remove"
 					type="button"
 					aria-label={`Remove ${entry.label} from recents`}
-					onclick={() => onremove(entry.destination)}><IconX size={14} /></button
+					onclick={() => onremove(entry.destination)}
 				>
+					<IconX size={14} />
+				</button>
 				{#if entry.unavailable}<p class="reason">{entry.unavailable}</p>{/if}
 			</div>
 		{:else}<p class="empty">Opened tables, views and records appear here.</p>{/each}

@@ -77,9 +77,10 @@
 	popovertarget={id}
 	{disabled}
 	onclick={() => (anchor = button)}
-	><IconArrowsSort size={16} aria-hidden="true" />Sort{#if sorts.length}
-		<span class="count">{sorts.length}</span><span class="sr-only"> active</span>{/if}</button
 >
+	<IconArrowsSort size={16} aria-hidden="true" />Sort{#if sorts.length}
+		<span class="count">{sorts.length}</span><span class="sr-only"> active</span>{/if}
+</button>
 
 <div
 	{id}
@@ -110,8 +111,9 @@
 						aria-label={`Reorder ${label(sort.column)} sort. Use the arrow keys to move it.`}
 						onpointerdown={(e) => startDrag(index, e)}
 						onkeydown={(e) => keyMove(index, e)}
-						><IconGripVertical size={16} aria-hidden="true" /></button
 					>
+						<IconGripVertical size={16} aria-hidden="true" />
+					</button>
 					<select
 						aria-label={`Sort ${index + 1} column`}
 						value={sort.column}
@@ -149,8 +151,9 @@
 						class="icon"
 						aria-label={`Remove ${label(sort.column)} sort`}
 						onclick={() => onchange(sorts.filter((_, i) => i !== index))}
-						><IconX size={16} aria-hidden="true" /></button
 					>
+						<IconX size={16} aria-hidden="true" />
+					</button>
 				</li>
 			{/each}
 		</ol>
@@ -177,8 +180,10 @@
 				class="clear"
 				onclick={() => {
 					if (onchange([]) !== false) popover?.hidePopover();
-				}}><IconTrash size={16} aria-hidden="true" />Delete sort</button
+				}}
 			>
+				<IconTrash size={16} aria-hidden="true" />Delete sort
+			</button>
 		{/if}
 	</div>
 </div>

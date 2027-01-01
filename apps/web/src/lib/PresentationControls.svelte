@@ -52,8 +52,8 @@
 </script>
 
 <div class="controls">
-	<span class="select"
-		><LayoutIcon size={16} aria-hidden="true" /><select
+	<span class="select">
+		<LayoutIcon size={16} aria-hidden="true" /><select
 			aria-label="View layout"
 			{disabled}
 			value={value.kind}
@@ -63,20 +63,21 @@
 			<option value="calendar" disabled={!dates.length}>Calendar</option>
 			<option value="gallery">Gallery</option>
 			<option value="board" disabled={!groups.length}>Board</option>
-		</select></span
-	>
+		</select>
+	</span>
 	{#if value.kind === 'calendar'}
-		<span class="select"
-			><IconCalendar size={16} aria-hidden="true" /><select
+		<span class="select">
+			<IconCalendar size={16} aria-hidden="true" /><select
 				aria-label="Calendar date column"
 				{disabled}
 				value={value.dateColumn}
 				onchange={(e) => onchange({ ...value, dateColumn: e.currentTarget.value })}
-				>{#each dates as p}<option value={p.col}>{label(p)}</option>{/each}</select
-			></span
-		>
-		<span class="select"
-			><IconCalendarDue size={16} aria-hidden="true" /><select
+			>
+				{#each dates as p}<option value={p.col}>{label(p)}</option>{/each}
+			</select>
+		</span>
+		<span class="select">
+			<IconCalendarDue size={16} aria-hidden="true" /><select
 				aria-label="Calendar end date column"
 				{disabled}
 				value={value.endDateColumn ?? ''}
@@ -87,14 +88,14 @@
 					);
 				}}
 			>
-				<option value="">No end date</option>{#each dates as p}<option value={p.col}
-						>Ends {label(p)}</option
-					>{/each}
-			</select></span
-		>
+				<option value="">No end date</option>{#each dates as p}<option value={p.col}>
+						Ends {label(p)}
+					</option>{/each}
+			</select>
+		</span>
 	{:else if value.kind === 'gallery'}
-		<span class="select"
-			><IconPhoto size={16} aria-hidden="true" /><select
+		<span class="select">
+			<IconPhoto size={16} aria-hidden="true" /><select
 				aria-label="Gallery cover column"
 				{disabled}
 				value={value.coverColumn ?? ''}
@@ -103,21 +104,22 @@
 					onchange(e.currentTarget.value ? { ...rest, coverColumn: e.currentTarget.value } : rest);
 				}}
 			>
-				<option value="">No cover</option>{#each covers as p}<option value={p.col}
-						>Cover: {label(p)}</option
-					>{/each}
-			</select></span
-		>
+				<option value="">No cover</option>{#each covers as p}<option value={p.col}>
+						Cover: {label(p)}
+					</option>{/each}
+			</select>
+		</span>
 	{:else if value.kind === 'board'}
-		<span class="select"
-			><IconLayoutColumns size={16} aria-hidden="true" /><select
+		<span class="select">
+			<IconLayoutColumns size={16} aria-hidden="true" /><select
 				aria-label="Board group column"
 				{disabled}
 				value={value.groupColumn}
 				onchange={(e) => onchange({ ...value, groupColumn: e.currentTarget.value })}
-				>{#each groups as p}<option value={p.col}>Group by {label(p)}</option>{/each}</select
-			></span
-		>
+			>
+				{#each groups as p}<option value={p.col}>Group by {label(p)}</option>{/each}
+			</select>
+		</span>
 	{/if}
 </div>
 

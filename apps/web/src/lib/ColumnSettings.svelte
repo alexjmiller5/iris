@@ -127,15 +127,17 @@
 									aria-label={`Move ${label(property)} left`}
 									disabled={index === 0}
 									onclick={(event) => move(col, -1, event.currentTarget)}
-									><IconArrowLeft size={17} aria-hidden="true" /></button
 								>
+									<IconArrowLeft size={17} aria-hidden="true" />
+								</button>
 								<button
 									type="button"
 									aria-label={`Move ${label(property)} right`}
 									disabled={index === selected.length - 1}
 									onclick={(event) => move(col, 1, event.currentTarget)}
-									><IconArrowRight size={17} aria-hidden="true" /></button
 								>
+									<IconArrowRight size={17} aria-hidden="true" />
+								</button>
 							</div>
 							<label class="width">
 								Width

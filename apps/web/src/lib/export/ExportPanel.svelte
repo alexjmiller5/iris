@@ -101,8 +101,10 @@
 					} catch {
 						error = 'Metadata download failed. Try again.';
 					}
-				}}>Download CSV metadata</button
+				}}
 			>
+				Download CSV metadata
+			</button>
 			<span>For the last CSV: {exportedCount} {exportedCount === 1 ? 'row' : 'rows'}.</span>
 		{/if}
 		{#if error}<p role="alert">{error}</p>{/if}

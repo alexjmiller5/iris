@@ -101,9 +101,9 @@
 							aria-describedby="download-limit-hint"
 						/>
 					</label>
-					<small id="download-limit-hint" class:invalid={!valid}
-						>At least {minimum.toLocaleString('en-US')} to include this table.</small
-					>
+					<small id="download-limit-hint" class:invalid={!valid}>
+						At least {minimum.toLocaleString('en-US')} to include this table.
+					</small>
 				{/if}
 			{/if}
 		</fieldset>

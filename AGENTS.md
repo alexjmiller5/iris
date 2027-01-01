@@ -190,7 +190,10 @@ and `nix flake check` on macOS. The navigation scripts, `scripts/test-background
 `scripts/test-persistent-session.ts` take a Soma checkout and drive a built app served by
 `wrangler dev --local-protocol https --port 19621` (`IRIS_CHROME` names the browser). The Nix check validates module configuration and
 a built app bundle. CI verifies web and desktop separately and deploys the web
-Worker on pushes to main. `.env.tpl` holds bootstrap references for the Iris CI
+Worker on pushes to main. Always build with `bun run build`: it removes the SvelteKit
+adapter's `.wrangler/deploy/config.json`, which would make wrangler deploy the
+adapter's bare Worker without `worker.js` and its Durable Object. Keep the adapter
+on 9, since 10 replaces `wrangler.jsonc` with `cloudflare.config.ts`. `.env.tpl` holds bootstrap references for the Iris CI
 Cloudflare credentials.
 
 ## Cloudflare provisioning

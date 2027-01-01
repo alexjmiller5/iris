@@ -186,13 +186,17 @@
 				type="button"
 				aria-pressed={mode === 'property'}
 				onclick={() => load(properties[0] ?? null, 'property')}
-				disabled={saving}>Columns</button
-			><button
+				disabled={saving}
+			>
+				Columns
+			</button><button
 				type="button"
 				aria-pressed={mode === 'rule'}
 				onclick={() => load(rules[0] ?? null, 'rule')}
-				disabled={saving}>Rules</button
+				disabled={saving}
 			>
+				Rules
+			</button>
 		</nav>
 		<div class="catalog-body">
 			<aside aria-label="Catalog entries">
@@ -202,85 +206,81 @@
 						disabled={saving}
 						aria-pressed={entry.id === original?.id}
 						onclick={() => load(entry)}
-						>{String(
+					>
+						{String(
 							mode === 'rule'
 								? ((entry as Row).text ?? entry.id)
 								: (entry.label ?? entry.col ?? entry.id)
-						)}</button
-					>
+						)}
+					</button>
 				{/each}
-				<button type="button" onclick={() => load(null)} disabled={saving}
-					>Add {mode === 'property' ? 'column' : mode}</button
-				>
+				<button type="button" onclick={() => load(null)} disabled={saving}>
+					Add {mode === 'property' ? 'column' : mode}
+				</button>
 			</aside>
 			<form onsubmit={save} oninput={() => (dirty = true)} onchange={() => (dirty = true)}>
 				<fieldset disabled={saving}>
-					<label
-						>{mode === 'property' ? 'Column ID' : 'Rule ID'}<input
+					<label>
+						{mode === 'property' ? 'Column ID' : 'Rule ID'}<input
 							aria-label={mode === 'property' ? 'Column ID' : 'Rule ID'}
 							bind:value={form.key}
 							required
 							readonly={original !== null}
-						/></label
-					>
+						/>
+					</label>
 					{#if mode === 'property'}
 						<label>Label<input aria-label="Column label" bind:value={form.label} /></label>
-						<label
-							>Type<select aria-label="Column type" bind:value={form.type}
-								>{#each types as type}<option value={type}>{type}</option>{/each}</select
-							></label
-						>
-						<label
-							>Description<textarea aria-label="Column description" bind:value={form.description}
-							></textarea></label
-						>
-						<label class="check"
-							><input type="checkbox" bind:checked={form.required} />Required</label
-						>
-						<label class="check"
-							><input type="checkbox" bind:checked={form.hasDefault} />Prefill a default</label
-						>
-						{#if form.hasDefault}<label
-								>Default value<input
-									aria-label="Default value"
-									bind:value={form.defaultValue}
-								/></label
-							>{/if}
-						<label class="check"
-							><input type="checkbox" bind:checked={form.immutable} />Set once, then read-only</label
-						>
-						<label class="check"
-							><input type="checkbox" bind:checked={form.deprecated} />Deleted</label
-						>
+						<label>
+							Type<select aria-label="Column type" bind:value={form.type}>
+								{#each types as type}<option value={type}>{type}</option>{/each}
+							</select>
+						</label>
+						<label>
+							Description<textarea aria-label="Column description" bind:value={form.description}
+							></textarea>
+						</label>
+						<label class="check">
+							<input type="checkbox" bind:checked={form.required} />Required
+						</label>
+						<label class="check">
+							<input type="checkbox" bind:checked={form.hasDefault} />Prefill a default
+						</label>
+						{#if form.hasDefault}<label>
+								Default value<input aria-label="Default value" bind:value={form.defaultValue} />
+							</label>{/if}
+						<label class="check">
+							<input type="checkbox" bind:checked={form.immutable} />Set once, then read-only
+						</label>
+						<label class="check">
+							<input type="checkbox" bind:checked={form.deprecated} />Deleted
+						</label>
 						{#if ['select', 'multi_select'].includes(form.type)}
 							<h3>Options</h3>
 							{#each options as option, index}<div class="option">
-									<label
-										>Value<input
+									<label>
+										Value<input
 											aria-label={`Option ${index + 1} value`}
 											bind:value={option.v}
 											required
-										/></label
-									><label
-										>Description<input
+										/>
+									</label><label>
+										Description<input
 											aria-label={`Option ${index + 1} description`}
 											bind:value={option.d}
-										/></label
-									>
+										/>
+									</label>
 									<fieldset class="colors">
-										<legend
-											><IconPalette size={16} aria-hidden="true" />Color
-											<OptionChip
-												property={{ options: [option] }}
-												value={option.v || 'Preview'}
-											/></legend
-										>
+										<legend>
+											<IconPalette size={16} aria-hidden="true" />Color
+											<OptionChip property={{ options: [option] }} value={option.v || 'Preview'} />
+										</legend>
 										{#each [undefined, ...OPTION_COLORS] as color (color ?? 'none')}
 											<label
 												class="swatch"
 												data-color={color}
 												title={color ? color[0].toUpperCase() + color.slice(1) : 'No color'}
-												><input
+											>
+												<input
 													type="radio"
 													name={`option-${index}-color`}
 													aria-label={`Option ${index + 1} ${color ?? 'no'} color`}
@@ -292,8 +292,8 @@
 												/>{#if option.color === color}<IconCheck
 														size={14}
 														aria-hidden="true"
-													/>{/if}</label
-											>
+													/>{/if}
+											</label>
 										{/each}
 									</fieldset>
 									<button
@@ -301,80 +301,86 @@
 										onclick={() => {
 											options = options.filter((_, i) => i !== index);
 											dirty = true;
-										}}>Remove option {index + 1}</button
+										}}
 									>
+										Remove option {index + 1}
+									</button>
 								</div>{/each}
 							<button
 								type="button"
 								onclick={() => {
 									options = [...options, { v: '', d: '', color: newOptionColor(options.length) }];
 									dirty = true;
-								}}>Add option</button
+								}}
 							>
-							<label
-								>Additional options query<textarea
+								Add option
+							</button>
+							<label>
+								Additional options query<textarea
 									aria-label="Options query"
-									bind:value={form.optionsSQL}></textarea></label
-							>
+									bind:value={form.optionsSQL}></textarea>
+							</label>
 						{/if}
-						{#if ['ref', 'multi_ref'].includes(form.type)}<label
-								>Related table<select aria-label="Related table" bind:value={form.refTable}
-									><option value="">Choose table</option>{#each catalog.tables as item}<option
-											value={String(item.id)}>{String(item.id)}</option
-										>{/each}</select
-								></label
-							>{/if}
+						{#if ['ref', 'multi_ref'].includes(form.type)}<label>
+								Related table<select aria-label="Related table" bind:value={form.refTable}>
+									<option value="">Choose table</option>{#each catalog.tables as item}<option
+											value={String(item.id)}
+										>
+											{String(item.id)}
+										</option>{/each}
+								</select>
+							</label>{/if}
 						<details>
-							<summary>Validation</summary><label
-								>Pattern<input aria-label="Column pattern" bind:value={form.pattern} /></label
-							>{#if original?.derived_by}<p>
+							<summary>Validation</summary><label>
+								Pattern<input aria-label="Column pattern" bind:value={form.pattern} />
+							</label>{#if original?.derived_by}<p>
 									Derived by {String(original.derived_by)}. Values remain read-only.
 								</p>{/if}
 						</details>
 					{:else}
-						<label
-							>Rule guidance<textarea aria-label="Rule guidance" bind:value={form.text} required
-							></textarea></label
-						>
-						<label
-							>Kind<select aria-label="Rule kind" bind:value={form.kind}
-								><option value="doctrine">Guidance</option><option value="invariant"
-									>Invariant</option
-								><option value="audit">Audit</option></select
-							></label
-						>
-						<label
-							>Scope<select aria-label="Rule scope" bind:value={form.scope}
-								><option value="table">This table</option><option value="estate"
-									>All tables (audit only)</option
-								></select
-							></label
-						>
-						<label
-							>Column<select aria-label="Rule column" bind:value={form.ruleColumn}
-								><option value="">Whole table</option>{#each properties as p}<option value={p.col}
-										>{p.label ?? p.col}</option
-									>{/each}</select
-							></label
-						>
-						<label
-							>Violation query<textarea
+						<label>
+							Rule guidance<textarea aria-label="Rule guidance" bind:value={form.text} required
+							></textarea>
+						</label>
+						<label>
+							Kind<select aria-label="Rule kind" bind:value={form.kind}>
+								<option value="doctrine">Guidance</option><option value="invariant">
+									Invariant
+								</option><option value="audit">Audit</option>
+							</select>
+						</label>
+						<label>
+							Scope<select aria-label="Rule scope" bind:value={form.scope}>
+								<option value="table">This table</option><option value="estate">
+									All tables (audit only)
+								</option>
+							</select>
+						</label>
+						<label>
+							Column<select aria-label="Rule column" bind:value={form.ruleColumn}>
+								<option value="">Whole table</option>{#each properties as p}<option value={p.col}>
+										{p.label ?? p.col}
+									</option>{/each}
+							</select>
+						</label>
+						<label>
+							Violation query<textarea
 								aria-label="Rule SQL"
 								bind:value={form.sql}
-								required={form.kind === 'invariant'}></textarea></label
-						>
+								required={form.kind === 'invariant'}></textarea>
+						</label>
 						<p class="hint">
 							A SELECT query returns rows that violate the rule. Record invariants can use changed,
 							before and now.ts.
 						</p>
-						<label class="check"
-							><input type="checkbox" bind:checked={form.enforce} />Reject record writes that
-							violate this invariant</label
-						>
+						<label class="check">
+							<input type="checkbox" bind:checked={form.enforce} />Reject record writes that violate
+							this invariant
+						</label>
 					{/if}
-					<button type="submit" disabled={saving}
-						>Save {mode === 'property' ? 'column' : mode}</button
-					>
+					<button type="submit" disabled={saving}>
+						Save {mode === 'property' ? 'column' : mode}
+					</button>
 				</fieldset>
 				{#if failure}<p role="alert">{failure}</p>{/if}{#if receipt}<p role="status">
 						{receipt}

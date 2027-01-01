@@ -182,8 +182,10 @@
 						// The click that ends a long press only closes it.
 						if (!pressed) onchoose(pin.tbl);
 						pressed = false;
-					}}><IconPin size={16} /><span><BreakName name={pin.tbl} /></span></button
+					}}
 				>
+					<IconPin size={16} /><span><BreakName name={pin.tbl} /></span>
+				</button>
 				<button
 					class="handle"
 					type="button"
@@ -196,8 +198,10 @@
 					onpointerup={() => endDrag(pin, false)}
 					onpointercancel={() => endDrag(pin, true)}
 					onlostpointercapture={() => endDrag(pin, true)}
-					onkeydown={(event) => keyMove(event, index, pin)}><IconMenu2 size={16} /></button
+					onkeydown={(event) => keyMove(event, index, pin)}
 				>
+					<IconMenu2 size={16} />
+				</button>
 				{#if pin.unavailable}<small>{pin.unavailable}</small>{/if}
 			</div>
 		{/each}
@@ -232,8 +236,10 @@
 			if (locked || !pin) return;
 			closeMenu();
 			onunpin(pin.id);
-		}}><IconTrash size={16} aria-hidden="true" />Unpin</button
+		}}
 	>
+		<IconTrash size={16} aria-hidden="true" />Unpin
+	</button>
 </div>
 {#if error}<div class="pin-error" role="status">
 		<p>{error}</p>

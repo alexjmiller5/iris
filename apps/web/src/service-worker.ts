@@ -1,17 +1,18 @@
 /// <reference lib="webworker" />
-import { base, build, files, version } from '$service-worker';
+import { version } from '$app/env';
+import { assets as files, immutable } from '$app/manifest';
 
 const worker = globalThis as unknown as ServiceWorkerGlobalScope;
 const cachePrefix = 'iris-workspace:';
 const cacheName = cachePrefix + version;
-const workspace = base + '/workspace';
+const workspace = '/workspace';
 const workspaceAssetVersion = '?v=' + encodeURIComponent(version);
 const assets = new Set([
-	...build,
+	...immutable.map(({ path }) => `/${path}`),
 	...files
-		.filter((file) => file.startsWith(base + '/workspace-ui/'))
-		.map((file) => file + workspaceAssetVersion),
-	...files.filter((file) => file === base + '/favicon.svg')
+		.filter(({ path }) => path.startsWith('workspace-ui/'))
+		.map(({ path }) => `/${path}${workspaceAssetVersion}`),
+	...files.filter(({ path }) => path === 'favicon.svg').map(({ path }) => `/${path}`)
 ]);
 
 worker.addEventListener('install', (event) => {
@@ -66,7 +67,7 @@ worker.addEventListener('fetch', (event) => {
 	const url = new URL(request.url);
 	if (request.method !== 'GET' || url.origin !== worker.location.origin) return;
 	const key = url.pathname + url.search;
-	if (request.mode === 'navigate' && (url.pathname === base + '/' || url.pathname === workspace)) {
+	if (request.mode === 'navigate' && (url.pathname === '/' || url.pathname === workspace)) {
 		event.respondWith(
 			fetch(request).catch(async (error: unknown) => {
 				const shell = await (await caches.open(cacheName)).match(workspace);

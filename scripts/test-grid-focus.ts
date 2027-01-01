@@ -12,7 +12,7 @@ const routeName = `grid-focus-fixture-${process.pid}`;
 const route = resolve(import.meta.dir, "../apps/web/src/routes", routeName);
 const source = `<script lang="ts">
 import { onMount } from 'svelte';
-import RecordGrid from '$lib/RecordGrid.svelte';
+import RecordGrid from '#lib/RecordGrid.svelte';
 let ready=$state(false), canCreate=$state(true), canTrash=$state(false), reject=$state(false), held=$state(false);
 let removeSaved=$state(false), emptyAfterSave=$state(false);
 let workflow=$state(false), markdown=$state(false), linkOpens=$state(false);

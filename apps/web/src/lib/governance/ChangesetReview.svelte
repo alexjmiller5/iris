@@ -132,8 +132,10 @@
 	title={!canReview
 		? 'Save or discard drafts and sync pending edits before review.'
 		: 'Review related changes'}
-	onclick={open}><IconChecklist size={17} /> Review changes</button
+	onclick={open}
 >
+	<IconChecklist size={17} /> Review changes
+</button>
 <dialog bind:this={dialog} onclose={close} aria-labelledby="changeset-title">
 	<header>
 		<div>
@@ -162,9 +164,9 @@
 					bind:value={proposalId}
 					autocomplete="off"
 					disabled={reviewState.busy || reviewState.unresolved}
-				/><button disabled={!proposalId.trim() || reviewState.busy || reviewState.unresolved}
-					>Open review</button
-				>
+				/><button disabled={!proposalId.trim() || reviewState.busy || reviewState.unresolved}>
+					Open review
+				</button>
 			</div>
 		</form>
 	{/if}
@@ -183,23 +185,23 @@
 			<section aria-label={`Change ${i + 1}`}>
 				<h3>
 					{change.table}
-					<span
-						>{change.kind === 'create'
+					<span>
+						{change.kind === 'create'
 							? 'New record'
 							: change.kind === 'soft_delete'
 								? 'Move to trash'
-								: 'Edit record'}</span
-					>
+								: 'Edit record'}
+					</span>
 				</h3>
 				<details><summary>Record identity</summary><code>{change.id}</code></details>
 				<div class="table-scroll">
 					<table>
 						<thead><tr><th>Column</th><th>Before</th><th>After</th></tr></thead><tbody>
-							{#each fields(change.before, change.after) as field}<tr
-									><th scope="row">{field}</th><td>{value(change.before?.[field])}</td><td
-										>{value(change.after?.[field])}</td
-									></tr
-								>{/each}
+							{#each fields(change.before, change.after) as field}<tr>
+									<th scope="row">{field}</th><td>{value(change.before?.[field])}</td><td>
+										{value(change.after?.[field])}
+									</td>
+								</tr>{/each}
 						</tbody>
 					</table>
 				</div>
@@ -213,11 +215,11 @@
 					? 'The same saved request will be checked again.'
 					: 'This saves every displayed change in one operation.'}
 			</p>
-			<button class="approve" disabled={reviewState.busy} onclick={() => model?.approve()}
-				>{reviewState.unresolved
+			<button class="approve" disabled={reviewState.busy} onclick={() => model?.approve()}>
+				{reviewState.unresolved
 					? 'Resolve previous approval'
-					: `Approve ${reviewState.proposal?.changes.length ?? 0} changes`}</button
-			>
+					: `Approve ${reviewState.proposal?.changes.length ?? 0} changes`}
+			</button>
 		</footer>
 	{/if}
 </dialog>

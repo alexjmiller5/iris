@@ -496,8 +496,10 @@
 		title="Editor options"
 		aria-haspopup="menu"
 		aria-expanded={popup === 'options'}
-		onclick={() => openMenu('options')}><IconDots size={18} /></button
+		onclick={() => openMenu('options')}
 	>
+		<IconDots size={18} />
+	</button>
 	{#if popup === 'options'}
 		<div
 			class="editor-popup options-menu"
@@ -538,8 +540,10 @@
 					popup = 'help';
 					await tick();
 					menu?.querySelector<HTMLButtonElement>('button')?.focus();
-				}}><IconHelp size={17} />Formatting help</button
+				}}
 			>
+				<IconHelp size={17} />Formatting help
+			</button>
 		</div>
 	{/if}
 	{#if selected && !source && !disabled && !popup}
@@ -555,23 +559,29 @@
 					aria-label={tool.name}
 					title={tool.name}
 					onmousedown={(event) => event.preventDefault()}
-					onclick={() => controller?.command(tool.command)}><tool.icon size={18} /></button
+					onclick={() => controller?.command(tool.command)}
 				>
+					<tool.icon size={18} />
+				</button>
 			{/each}
 			<button
 				type="button"
 				aria-label="Link"
 				title="Link"
 				onmousedown={(event) => event.preventDefault()}
-				onclick={openLink}><IconLink size={18} /></button
+				onclick={openLink}
 			>
+				<IconLink size={18} />
+			</button>
 			<button
 				type="button"
 				aria-label="Code"
 				title="Code"
 				onmousedown={(event) => event.preventDefault()}
-				onclick={() => controller?.command('inlineCode')}><IconCode size={18} /></button
+				onclick={() => controller?.command('inlineCode')}
 			>
+				<IconCode size={18} />
+			</button>
 		</div>
 	{/if}
 	{#if popup === 'help'}
@@ -660,8 +670,10 @@
 					onclick={() => {
 						controller?.command(tool.command);
 						popup = null;
-					}}><span class="slash-icon"><tool.icon size={18} /></span>{tool.name}</button
+					}}
 				>
+					<span class="slash-icon"><tool.icon size={18} /></span>{tool.name}
+				</button>
 			{/each}
 			{#if slashLinks.length}<div class="slash-section">Links</div>{/if}
 			{#each slashLinks as match, index}
@@ -678,8 +690,9 @@
 					</span>
 					{#if match.kind === 'view'}Embed view
 					{:else if match.kind === 'mention'}Mention
-					{:else}{capitalized(match.table.command)}<span class="hint">{words(match.table.id)}</span
-						>{/if}
+					{:else}{capitalized(match.table.command)}<span class="hint">
+							{words(match.table.id)}
+						</span>{/if}
 				</button>
 			{/each}
 			{#if !slashTools.length && !slashLinks.length}<p class="empty">No matching blocks.</p>{/if}
@@ -708,11 +721,11 @@
 				}}
 			/>
 			{#each pickerResults as target (`${target.table}/${target.id}`)}
-				<button type="button" role="menuitem" onclick={() => insertPicked(target)}
-					><span class="pick-label">{target.label}</span><span class="hint"
-						>{words(target.table)}</span
-					></button
-				>
+				<button type="button" role="menuitem" onclick={() => insertPicked(target)}>
+					<span class="pick-label">{target.label}</span><span class="hint">
+						{words(target.table)}
+					</span>
+				</button>
 			{/each}
 			{#if pickerLoading}<Skeleton shape="list" rows={3} label="Loading views" />{/if}
 			{#if pickerStatus}<p class="empty" role="status">{pickerStatus}</p>{/if}
@@ -732,11 +745,13 @@
 			{#if fileKey || onopenlink}<button
 					type="button"
 					disabled={openingLink}
-					onclick={openSelectedLink}>{fileKey ? 'Download file' : 'Open in workspace'}</button
-				>{/if}
-			{#if externalLink}<a href={externalLink} target="_blank" rel="noopener noreferrer"
-					>Open original link</a
-				>{/if}
+					onclick={openSelectedLink}
+				>
+					{fileKey ? 'Download file' : 'Open in workspace'}
+				</button>{/if}
+			{#if externalLink}<a href={externalLink} target="_blank" rel="noopener noreferrer">
+					Open original link
+				</a>{/if}
 			<button type="button" onclick={() => closePopup()}>Close link</button>
 			{#if openError}<p role="status">{openError}</p>{/if}
 		</div>

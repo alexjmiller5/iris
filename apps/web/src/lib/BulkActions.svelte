@@ -100,10 +100,10 @@
 			{#each properties as p}<option value={p.col}>{p.label || p.col}</option>{/each}
 		</select>
 		{#if property}
-			<label
-				><input type="checkbox" bind:checked={clear} disabled={disabled || running} />Clear value
-				(null)</label
-			>
+			<label>
+				<input type="checkbox" bind:checked={clear} disabled={disabled || running} />Clear value
+				(null)
+			</label>
 			{#if !clear}<FieldEditor
 					id="bulk-value"
 					{property}
@@ -120,15 +120,20 @@
 				type="button"
 				data-bulk-apply
 				disabled={disabled || running || !selectedIds.length || !property}
-				onclick={() => apply()}>Apply to selected</button
+				onclick={() => apply()}
 			>
+				Apply to selected
+			</button>
 			<button
 				type="button"
 				disabled={disabled || running || !selectedIds.length}
-				onclick={() => apply(true)}>Move selected to trash</button
+				onclick={() => apply(true)}
 			>
-			{#if running}<button type="button" onclick={() => operation?.abort()}>Cancel remaining</button
-				>{/if}
+				Move selected to trash
+			</button>
+			{#if running}<button type="button" onclick={() => operation?.abort()}>
+					Cancel remaining
+				</button>{/if}
 		</div>
 		{#if results.length}
 			<p role="status">
