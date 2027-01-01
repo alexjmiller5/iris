@@ -12,6 +12,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
+			serviceWorker: { register: false }, // src/hooks.client.ts does it
 			adapter: adapter({
 				config: 'wrangler.svelte.jsonc',
 				platformProxy: { configPath: 'wrangler.svelte.jsonc', persist: false }
