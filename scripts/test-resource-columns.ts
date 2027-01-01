@@ -1,7 +1,12 @@
 import { chromium, expect } from '@playwright/test';
 
-const browser = await chromium.launch({ executablePath: process.env.IRIS_CHROME, headless: true });
+const browser = await chromium.launch({
+	executablePath: process.env.IRIS_CHROME,
+	headless: true,
+	args: ['--ignore-certificate-errors']
+});
 const page = await browser.newPage({ ignoreHTTPSErrors: true });
+page.setDefaultTimeout(10_000);
 try {
 	const errors: string[] = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -35,7 +40,19 @@ try {
 						readOnly: false
 					}),
 					availableResources: async () => [],
-					getResource: async (_table: string, _row: string, col: string, id: string) => {
+					resolveRecordLink: async () => ({ destination: null }),
+					loadReference: async () => ({
+						table: 'people',
+						title: 'People',
+						row: { id: 'linked', name: 'Linked', doc: JSON.stringify(rows) },
+						columns: [
+							{ id: 'name', label: 'Name', type: 'text' },
+							{ id: 'doc', label: 'Documents', type: 'document' }
+						],
+						readOnly: false
+					}),
+					getResource: async (table: string, row: string, col: string, id: string) => {
+						if (table !== (row === 'linked' ? 'people' : 'tasks')) throw Error('Wrong table');
 						const record = (col === 'doc' ? rows : files).find((item) => item.id === id);
 						if (!record) throw Error('Unavailable');
 						return { updated_at: initialRevision, ...record };
@@ -159,7 +176,8 @@ try {
 	await title.fill('');
 	await expect(dialog.getByRole('alert')).toHaveText('Enter a document title.');
 	await title.fill('Renamed document');
-	await expect(dialog.getByRole('status')).toHaveText('Saved on this device');
+	await expect(dialog.getByRole('alert')).toBeHidden();
+	await expect(dialog.getByText('Saved on this device')).toHaveCount(0);
 	await rewrite('# Revised document');
 	const oneLine = (await title.boundingBox())!.height;
 	await title.fill('Renamed document ' + 'with a long title '.repeat(8) + 'unbroken'.repeat(12));
@@ -171,13 +189,74 @@ try {
 	await title.pressSequentially(' document');
 	await expect(title).toHaveValue('Renamed document');
 	await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
+	// A text selection that ends outside the note keeps it open; a click outside closes it.
+	const text = (await body.boundingBox())!;
+	await page.mouse.move(text.x + 60, text.y + 30);
+	await page.mouse.down();
+	await page.mouse.move(text.x + 20, text.y + 30, { steps: 4 });
+	await page.mouse.move(4, 4, { steps: 4 });
+	await page.mouse.up();
+	await page.waitForTimeout(200);
+	await expect(dialog).toBeVisible();
 	await page.mouse.click(4, 4);
 	await expect(dialog).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Renamed document', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Second document', exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Renamed document', exact: true }).click();
 	await expect(body.getByRole('heading', { level: 1, name: 'Revised document' })).toBeVisible();
+	// The open note is a stop in Back and Forward, and leaving it saves what was typed.
+	const revised = body.getByRole('heading', { level: 1, name: 'Revised document' });
 	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await page.keyboard.press('Meta+[');
+	await expect(revised).toBeVisible();
+	await body.click();
+	await page.keyboard.press('ControlOrMeta+ArrowDown');
+	await page.keyboard.type(' again');
+	await page.keyboard.press('Meta+[');
+	await expect(dialog).toBeHidden();
+	await page.keyboard.press('Meta+]');
+	await expect(body).toContainText('again');
+	await page.keyboard.press('Meta+]');
+	await expect(dialog).toBeHidden();
+	// The browser's own Back button follows the same history.
+	await page.getByRole('button', { name: 'Second document', exact: true }).click();
+	await expect(body).toContainText('Second document');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await page.goBack();
+	await expect(body).toContainText('Second document');
+	// A note opened from an open record comes back on top of that record.
+	await page.keyboard.press('Escape');
+	await page.evaluate(() => (window as any).openRow('a'));
+	const peek = page.locator('#peek');
+	await peek.getByRole('button', { name: 'Second document', exact: true }).click();
+	await expect(body).toContainText('Second document');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await page.evaluate(() => (window as any).closePeek());
+	await expect(peek).toBeHidden();
+	await page.keyboard.press('Meta+[');
+	await expect(peek).toBeVisible();
+	await expect(dialog).toBeHidden();
+	await page.keyboard.press('Meta+[');
+	await expect(body).toContainText('Second document');
+	await expect(peek).toBeVisible();
+	// Leaving the note with Forward keeps everything ahead of it.
+	await page.keyboard.press('Meta+]');
+	await expect(dialog).toBeHidden();
+	await page.keyboard.press('Meta+]');
+	await expect(peek).toBeHidden();
+	// The same holds for a record of another table.
+	await page.evaluate(() => (window as any).openReference('people', 'linked'));
+	await peek.getByRole('button', { name: 'Second document', exact: true }).click();
+	await expect(body).toContainText('Second document');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await page.keyboard.press('Meta+[');
+	await expect(body).toContainText('Second document');
+	await page.keyboard.press('Escape');
+	await page.evaluate(() => (window as any).closePeek());
 	await page.getByRole('button', { name: 'Add to Files' }).click();
 	await expect(dialog.getByRole('searchbox', { name: 'Link existing' })).toBeVisible();
 	await page.locator('#resource-form input[type=file]').setInputFiles({
@@ -203,7 +282,7 @@ try {
 	await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
-	await markdown.click();
+	await page.keyboard.press('Meta+[');
 	await expect(body.getByRole('heading', { level: 1, name: 'Revised' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
 	expect(errors).toEqual([]);

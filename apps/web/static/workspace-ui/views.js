@@ -799,14 +799,7 @@ function installViewOptions() {
 	});
 	dialog.addEventListener('click', (event) => {
 		if (event.target === dialog) {
-			const rect = dialog.getBoundingClientRect();
-			if (
-				event.clientX < rect.left ||
-				event.clientX > rect.right ||
-				event.clientY < rect.top ||
-				event.clientY > rect.bottom
-			)
-				dialog.close();
+			if (clickedOutside(dialog, event)) dialog.close();
 			return;
 		}
 		const property = event.target.closest('[data-add-view-property]');

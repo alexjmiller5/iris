@@ -32,6 +32,8 @@ The project title is Iris and the slug is `iris`.
   current window. New tabs open through workspace search, and canceling the
   picker leaves the tab strip unchanged. The browser stores the ordered tab
   destinations per hub. Other browser key-value preferences are legacy imports.
+  An open note or file is a stop in that history (`openedResource` in `resources.js`): closing it
+  adds the next stop, so Back reopens it. `scripts/test-resource-columns.ts` covers this.
   Opening a table or tab never waits: `outline()` in `cutout-workspace.ts` returns its
   title, views and columns from memory, `openLocalTable` draws them with ghost rows, and
   the rows join later. The latest navigation owns the screen (`startNavigation`); check it

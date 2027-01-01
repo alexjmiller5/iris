@@ -14,6 +14,7 @@ function workspaceLocation() {
 		row: peekId === newRecord?.id ? null : peekId,
 		rowTable: linkedPage?.table ?? null,
 		recordMode: recordMode,
+		resource: openedResource,
 		month: currentView()?.type === 'calendar' ? dateKey(showMonth).slice(0, 7) : null,
 		sidebar: sidebarIsOpen()
 	};
@@ -326,7 +327,7 @@ function newWorkspaceTab() {
 
 async function startWorkspaceTabFromSearch() {
 	if (!tabNavigationAvailable()) return false;
-	const tab = makeWorkspaceTab({ ...workspaceLocation(), row: null });
+	const tab = makeWorkspaceTab({ ...workspaceLocation(), row: null, resource: null });
 	const position = workspaceTabs.indexOf(activeWorkspaceTab) + 1;
 	workspaceTabs.splice(position, 0, tab);
 	if (await activateWorkspaceTab(tab)) {
@@ -345,7 +346,11 @@ async function closeWorkspaceTab(tab) {
 	if (tab === activeWorkspaceTab) {
 		const next = workspaceTabs[position + 1] ?? workspaceTabs[position - 1];
 		if (!next) {
-			if (!(await activateWorkspaceTab(makeWorkspaceTab({ ...workspaceLocation(), row: null }))))
+			if (
+				!(await activateWorkspaceTab(
+					makeWorkspaceTab({ ...workspaceLocation(), row: null, resource: null })
+				))
+			)
 				return;
 			workspaceTabs.push(activeWorkspaceTab);
 		} else if (!(await activateWorkspaceTab(next))) return;
@@ -481,10 +486,26 @@ async function restoreNavigation(location, reuseTable = false) {
 				applyRecordMode();
 			}
 		} else if (peekId !== null) closePeek(false);
+		if (location.resource) restoreResource(location.resource);
 		return true;
 	} finally {
 		if (!superseded()) restoringNavigation = false;
 	}
+}
+function restoreResource({ row, column, id, inPeek }) {
+	const col = pageColumns(inPeek).find((item) => item.id === column);
+	if (!col || (inPeek && peekId !== row)) return;
+	const chip = $(
+		(inPeek ? '#peek' : '#database') +
+			' [data-action="resource"][data-field="' +
+			CSS.escape(column) +
+			'"][data-row="' +
+			CSS.escape(row) +
+			'"][data-value="' +
+			CSS.escape(id) +
+			'"]'
+	);
+	void openResource(chip, { id: row }, col, id, inPeek);
 }
 window.irisWorkspaceReviewEdit = async (table, row, message) => {
 	await restoreNavigation({ table, row });

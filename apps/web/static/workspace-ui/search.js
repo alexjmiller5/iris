@@ -351,6 +351,9 @@ workspaceResults.addEventListener('click', (event) => {
 	if (option) openWorkspaceSearchResult(Number(option.dataset.resultIndex));
 });
 workspaceSearch.addEventListener('click', (event) => {
-	if (event.target === workspaceSearch || event.target.closest('[data-close-workspace-search]'))
+	if (
+		clickedOutside(workspaceSearch, event) ||
+		event.target.closest('[data-close-workspace-search]')
+	)
 		workspaceSearch.close();
 });

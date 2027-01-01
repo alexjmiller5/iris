@@ -1,4 +1,6 @@
 let closeResourceDialog;
+/** The open note or file as a stop in the navigation history; null while none is open. */
+let openedResource = null;
 function resourceCell(col, row, inPeek) {
 	const values = propertyList(row[col.id]).filter((value) => value && typeof value.id === 'string');
 	const attrs = 'data-field="' + esc(col.id) + '" data-row="' + esc(row.id) + '"';
@@ -43,21 +45,20 @@ function resourceCell(col, row, inPeek) {
 	);
 }
 
-async function openResource(anchor, row, column, id) {
+/** `anchor` gets focus back; a restored note has none when its chip is not on screen. */
+async function openResource(anchor, row, column, id, inPeek = Boolean(anchor.closest('#peek'))) {
 	const dialog = $('#resource-dialog');
 	if (dialog.open || !backend?.getResource) return;
 	const form = $('#resource-form');
 	const fields = form.querySelector('fieldset');
 	const error = $('#resource-error');
 	const save = $('#resource-save');
-	const saveStatus = $('#resource-save-status');
 	const discard = $('#resource-discard');
 	const remove = $('#resource-remove');
 	const downloadButton = $('#resource-download');
 	const editorHost = $('#resource-editor');
 	const heading = $('#resource-heading');
 	const documentMode = column.type === 'document';
-	const inPeek = Boolean(anchor.closest('#peek'));
 	const editable = pageWritable(inPeek) && !column.readOnly;
 	const args = [pageTable(inPeek), row.id, column.id];
 	const lifetime = new AbortController();
@@ -83,12 +84,7 @@ async function openResource(anchor, row, column, id) {
 		Boolean(record && editable && (documentMode || markdownFile)) &&
 		(body !== savedBody || (documentMode && form.elements.title.value !== savedTitle));
 	function edit() {
-		if (!current()) return;
-		if (!changed()) {
-			if (!saving && record && editable) saveStatus.textContent = 'Saved on this device';
-			return;
-		}
-		saveStatus.textContent = 'Unsaved changes';
+		if (!current() || !changed()) return;
 		clearTimeout(saveTimer);
 		if (documentMode) saveTimer = setTimeout(() => void persist(), 500);
 	}
@@ -98,7 +94,6 @@ async function openResource(anchor, row, column, id) {
 		if (!changed()) return Promise.resolve(true);
 		saving = (async () => {
 			try {
-				saveStatus.textContent = 'Saving…';
 				error.hidden = true;
 				discard.hidden = true;
 				while (current() && changed()) {
@@ -121,10 +116,8 @@ async function openResource(anchor, row, column, id) {
 					savedBody = nextBody;
 					window.irisWorkspaceRefresh?.();
 				}
-				saveStatus.textContent = 'Saved on this device';
 				return true;
 			} catch (cause) {
-				saveStatus.textContent = 'Unsaved changes';
 				discard.hidden = false;
 				showError(cause);
 				return false;
@@ -134,22 +127,20 @@ async function openResource(anchor, row, column, id) {
 		});
 		return saving;
 	}
-	async function close() {
-		if (fields.disabled && loading) {
-			dialog.close();
-			return true;
-		}
+	function dismiss(track) {
+		dialog.close();
+		finish(track);
+		return true;
+	}
+	/** `track` is false when a navigation closes the note and records its own destination. */
+	async function close(track = true) {
+		if (fields.disabled && loading) return dismiss(track);
 		if (fields.disabled) return false;
-		if (!changed() && !saving) {
-			dialog.close();
-			return true;
-		}
+		if (!changed() && !saving) return dismiss(track);
 		fields.disabled = true;
 		editorHost.inert = true;
 		try {
-			if (!(await persist()) || !current()) return false;
-			dialog.close();
-			return true;
+			return (await persist()) && current() && dismiss(track);
 		} finally {
 			if (current()) {
 				fields.disabled = false;
@@ -184,7 +175,6 @@ async function openResource(anchor, row, column, id) {
 	heading.classList.toggle('sr-only', documentMode);
 	error.hidden = true;
 	discard.hidden = true;
-	saveStatus.textContent = '';
 	$('#resource-document').hidden = true;
 	form.elements.title.closest('label').hidden = !documentMode;
 	downloadButton.hidden = true;
@@ -220,20 +210,15 @@ async function openResource(anchor, row, column, id) {
 		placeholder.innerHTML = workspaceSkeleton(documentMode ? 'Opening note' : 'Opening file', 3, 1);
 	fields.disabled = Boolean(id) || documentMode;
 	dialog.showModal();
-	closeResourceDialog = close;
+	closeResourceDialog = () => close(false);
+	openedResource = id ? { row: row.id, column: column.id, id, inPeek } : null;
+	recordNavigation();
 	const closeButton = $('#resource-close');
 	// An open note or Markdown file saves as you type; Escape, Back or a click outside closes it.
 	closeButton.hidden = documentMode && Boolean(id);
 	closeButton.onclick = () => void close();
 	dialog.onclick = (event) => {
-		if (event.target !== dialog) return;
-		const box = dialog.getBoundingClientRect();
-		const inside =
-			event.clientX >= box.left &&
-			event.clientX <= box.right &&
-			event.clientY >= box.top &&
-			event.clientY <= box.bottom;
-		if (!inside) void close();
+		if (clickedOutside(dialog, event)) void close();
 	};
 	discard.onclick = () => dialog.close();
 	// The rich editor consumes Escape, which would otherwise leave no keyboard way out of the note.
@@ -244,9 +229,16 @@ async function openResource(anchor, row, column, id) {
 		event.preventDefault();
 		void close();
 	};
+	// The close event comes later, when a navigation may already have opened another note.
 	dialog.onclose = () => {
+		if (!dialog.open) finish();
+	};
+	function finish(track = true) {
+		if (lifetime.signal.aborted) return;
 		lifetime.abort();
 		closeResourceDialog = undefined;
+		openedResource = null;
+		if (track) recordNavigation();
 		clearTimeout(saveTimer);
 		destroyEditor?.();
 		form.onsubmit = null;
@@ -258,9 +250,9 @@ async function openResource(anchor, row, column, id) {
 		form.elements.title.onkeydown = null;
 		downloadButton.onclick = null;
 		remove.onclick = null;
-		if (anchor.isConnected) anchor.focus({ preventScroll: true });
+		if (anchor?.isConnected) anchor.focus({ preventScroll: true });
 		setTimeout(flushDeferredRefresh, 0);
-	};
+	}
 	let requestVersion = 0;
 	try {
 		if (id) {

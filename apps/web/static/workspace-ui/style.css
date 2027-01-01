@@ -3523,10 +3523,8 @@ button,
 #resource-form .add-property-actions button:enabled:hover {
 	background: var(--hover);
 }
-#resource-save-status {
-	margin-inline-end: auto;
-	color: var(--muted);
-	font-size: 0.8rem;
+#resource-form .add-property-actions:not(:has(button:not([hidden]))) {
+	display: none;
 }
 #resource-save {
 	background: var(--blue);

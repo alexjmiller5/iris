@@ -58,6 +58,20 @@ const peekRecord = () => linkedPage?.row ?? findRecord(peekId);
 const pageTable = (inPeek) => (inPeek && linkedPage ? linkedPage.table : activeTableId);
 const pageColumns = (inPeek) => (inPeek && linkedPage ? linkedPage.columns : columns);
 const pageWritable = (inPeek) => (inPeek && linkedPage ? !linkedPage.readOnly : writable);
+let lastPress;
+document.addEventListener('pointerdown', (event) => (lastPress = event), { capture: true });
+/** A click outside an open dialog. A drag, such as a text selection, that only ends outside is not one. */
+function clickedOutside(dialog, event) {
+	const box = dialog.getBoundingClientRect();
+	return [lastPress, event].every(
+		(point) =>
+			point?.target === dialog &&
+			(point.clientX < box.left ||
+				point.clientX > box.right ||
+				point.clientY < box.top ||
+				point.clientY > box.bottom)
+	);
+}
 const columnOptions = (col) => col.choices ?? options[col.id];
 const findRecord = (id) =>
 	newRecord?.id === id
