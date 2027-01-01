@@ -116,7 +116,7 @@ if (process.argv.includes('--serve')) {
 }
 
 // --- a disposable headless Chrome -------------------------------------------
-const chrome = Bun.spawn(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '--headless=new', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${join(scratch, 'chrome')}`, '--no-first-run', '--window-size=1280,900', 'about:blank'], { stdout: 'ignore', stderr: 'ignore' });
+const chrome = Bun.spawn(['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '--headless=new', `--remote-debugging-port=${cdpPort}`, `--user-data-dir=${join(scratch, 'chrome')}`, '--no-first-run', '--disable-extensions', '--window-size=1280,900', 'about:blank'], { stdout: 'ignore', stderr: 'ignore' });
 let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
 for (let i = 0; i < 50 && !browser; i++) browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`).catch(async () => (await Bun.sleep(200), undefined));
 if (!browser) throw new Error('Chrome did not start');
