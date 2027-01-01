@@ -340,7 +340,7 @@ try {
         "aria-current",
         "page",
       );
-      await expect(recent("Default view")).toHaveCount(0);
+      await expect(recent("Default View")).toHaveCount(0);
       // A record opened there carries no view in its identity or context.
       await page
         .getByRole("main")

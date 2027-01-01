@@ -174,7 +174,7 @@ test('a plain table link is a table visit even though it opens the default view'
 	const opened = {
 		table: 'things',
 		catalog: { tables: [{ id: 'things', display: 'heading' }], properties: [], rules: [] },
-		view: { id: 'default-view', name: 'Default view' },
+		view: { id: 'default-view', name: 'Default View' },
 		row: null
 	};
 	expect(describeRecent(table, opened as never)).toMatchObject({
@@ -183,7 +183,7 @@ test('a plain table link is a table visit even though it opens the default view'
 	});
 	// Only a chosen view names itself, and only a chosen view joins a record's context.
 	expect(describeRecent({ ...table, view: 'default-view' }, opened as never)).toMatchObject({
-		label: 'Default view',
+		label: 'Default View',
 		context: 'View · things'
 	});
 	const record = { ...table, row: 'r' };
