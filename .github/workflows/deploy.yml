@@ -27,7 +27,7 @@ jobs:
       # op:// refs are BY NAME on purpose: op-project-bootstrap parses this file
       # to provision and verify the vault and items. Do not convert them to IDs.
       - if: env.OP_SERVICE_ACCOUNT_TOKEN != ''
-        uses: 1password/load-secrets-action@v2
+        uses: 1password/load-secrets-action@v5
         with:
           export-env: true
         env:
