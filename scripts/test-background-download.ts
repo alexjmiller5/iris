@@ -9,11 +9,13 @@ const source = process.argv[2];
 if (!source || !['localhost', '127.0.0.1'].includes(new URL(origin).hostname))
 	throw new Error('Provide a Soma checkout and a loopback Iris origin.');
 const pulls: { table: string; since: string; rows: number }[] = [];
+const offers: string[] = [];
 const held = new Map<string, Promise<void>>();
 const hub = await enrollmentHub(
 	source,
 	origin,
 	async (request) => {
+		offers.push(request.headers.get('Sec-WebSocket-Protocol') ?? '');
 		if (request.method !== 'POST' || new URL(request.url).pathname !== '/v1/rows/pull') return;
 		await held.get((await request.clone().json()).table);
 	},
@@ -69,6 +71,10 @@ const shot = async (name: string) => {
 	if (process.env.IRIS_TEST_SHOTS) await page.screenshot({ path: `${process.env.IRIS_TEST_SHOTS}/${name}.png` });
 };
 const page = await context.newPage();
+let wakes = 0;
+page.on('websocket', (socket) =>
+	socket.on('framereceived', ({ payload }) => void (String(payload).includes('"seq"') && wakes++))
+);
 page.setDefaultTimeout(15_000);
 try {
 	await page.goto(origin + '/workspace');
@@ -156,6 +162,11 @@ try {
 	await page.evaluate(() => (window as any).openLocalTable('provenance'));
 	await expect(page.locator('#database')).toContainText('fresh log row');
 	expect(pulls.some((p) => p.table === 'provenance' && p.since !== '')).toBe(true);
+	// The hub's wake socket worked throughout, and never carried the device token.
+	expect(wakes).toBeGreaterThan(0);
+	const sockets = offers.filter(Boolean);
+	expect(sockets.length).toBeGreaterThan(0);
+	expect(sockets.every((offer) => /^soma-changes-v1, ?soma-ticket\.[0-9a-f.]+$/.test(offer))).toBe(true);
 	console.log('Verified background download, early edits, column changes and on-demand logs.');
 } catch (error) {
 	await shot('failed');

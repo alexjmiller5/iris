@@ -77,11 +77,13 @@ export type Liveness = 'live' | 'reconnecting' | 'minute';
 
 /** The hub's WebSocket wake signal. Any change message starts a round; opening (or
  * reopening) the socket starts one too, which covers messages missed while down.
- * Browsers cannot set headers on a WebSocket, so the token rides as a subprotocol. */
+ * Browsers cannot set headers on a WebSocket and request logs keep its subprotocols, so
+ * each connection offers a one-minute ticket instead of the token. */
 export class ChangeSocket {
 	private ws: WebSocket | null = null;
 	private wanted = false;
 	private attempt = 0;
+	private opening = 0;
 	private downSince = 0;
 	private retry: ReturnType<typeof setTimeout> | undefined;
 	private ping: ReturnType<typeof setInterval> | undefined;
@@ -89,9 +91,18 @@ export class ChangeSocket {
 
 	constructor(
 		private readonly hub: string,
-		private readonly token: string,
+		token: string,
 		private readonly on: { wake(): void; state(liveness: Liveness): void },
 		private readonly connect = (url: string, protocols: string[]) => new WebSocket(url, protocols),
+		private readonly ticket = async () => {
+			const reply = await fetch(new URL('/v1/changes', hub), {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${token}` },
+				signal: AbortSignal.timeout(10_000)
+			});
+			if (!reply.ok) throw new Error(`hub HTTP ${reply.status}`);
+			return ((await reply.json()) as { ticket: string }).ticket;
+		},
 		private readonly timing = { ping: 30_000, pong: 10_000, maxRetry: 30_000, minute: 120_000 }
 	) {}
 
@@ -104,13 +115,17 @@ export class ChangeSocket {
 		} else this.teardown();
 	}
 
-	private open() {
+	private async open() {
+		const opening = ++this.opening;
 		const url = new URL('/v1/changes', this.hub);
 		url.protocol = url.protocol === 'http:' ? 'ws:' : 'wss:';
 		try {
-			this.ws = this.connect(url.href, ['soma-changes-v1', `soma-token.${this.token}`]);
+			const ticket = await this.ticket();
+			if (opening !== this.opening) return;
+			this.ws = this.connect(url.href, ['soma-changes-v1', `soma-ticket.${ticket}`]);
 		} catch {
-			return this.dropped();
+			if (opening === this.opening) this.dropped();
+			return;
 		}
 		const ws = this.ws;
 		ws.onopen = () => {
@@ -155,6 +170,7 @@ export class ChangeSocket {
 	}
 
 	private teardown() {
+		this.opening++;
 		clearTimeout(this.retry);
 		clearInterval(this.ping);
 		clearTimeout(this.pong);

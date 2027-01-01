@@ -6,7 +6,7 @@ import type { Server, ServerWebSocket } from 'bun';
  * WebSocketPair to hand back with the 101. */
 export async function fixtureChanges(source: string) {
 	const { ChangeSignal } = await import(resolve(source, 'worker/src/changes.js'));
-	(globalThis as any).WebSocketPair ??= class { 0 = {}; 1 = {}; };
+	(globalThis as any).WebSocketPair ??= class { 0 = {}; 1 = { serializeAttachment() {} }; };
 	const sockets = new Set<ServerWebSocket<unknown>>();
 	const kept = new Map<string, unknown>();
 	const signal = new ChangeSignal({

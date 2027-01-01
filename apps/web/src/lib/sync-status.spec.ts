@@ -351,21 +351,31 @@ function socketFixture() {
 	FakeSocket.all = [];
 	const wakes: number[] = [];
 	const states: Liveness[] = [];
+	let tickets = 0;
+	const hub = { down: false };
 	const socket = new ChangeSocket(
 		'https://hub.example/',
 		'lt_abc',
 		{ wake: () => wakes.push(Date.now()), state: (s) => states.push(s) },
-		(url, protocols) => new FakeSocket(url, protocols) as unknown as WebSocket
+		(url, protocols) => new FakeSocket(url, protocols) as unknown as WebSocket,
+		async () => {
+			if (hub.down) throw new Error('offline');
+			return `ticket-${++tickets}`;
+		}
 	);
 	const last = () => FakeSocket.all.at(-1)!;
-	return { socket, wakes, states, last };
+	const want = (on: boolean) => {
+		socket.want(on);
+		return vi.advanceTimersByTimeAsync(0);
+	};
+	return { socket, want, wakes, states, last, hub };
 }
 
-test('the wake socket authenticates with the token subprotocol and wakes a round on open and on each change', async () => {
-	const { socket, wakes, states, last } = socketFixture();
-	socket.want(true);
+test('the wake socket offers a ticket, never the token, and wakes a round on open and on each change', async () => {
+	const { socket, want, wakes, states, last } = socketFixture();
+	await want(true);
 	expect(last().url).toBe('wss://hub.example/v1/changes');
-	expect(last().protocols).toEqual(['soma-changes-v1', 'soma-token.lt_abc']);
+	expect(last().protocols).toEqual(['soma-changes-v1', 'soma-ticket.ticket-1']);
 	expect(wakes).toHaveLength(0);
 	last().open();
 	expect(states.at(-1)).toBe('live');
@@ -382,8 +392,8 @@ test('the wake socket authenticates with the token subprotocol and wakes a round
 });
 
 test('a dropped socket reconnects with backoff and a silent one is closed after a missed pong', async () => {
-	const { socket, states, last } = socketFixture();
-	socket.want(true);
+	const { socket, want, states, last } = socketFixture();
+	await want(true);
 	last().open();
 	last().drop();
 	expect(states.at(-1)).toBe('reconnecting');
@@ -413,8 +423,8 @@ test('a dropped socket reconnects with backoff and a silent one is closed after 
 });
 
 test('a socket down for two minutes falls back to checking every minute', async () => {
-	const { socket, states, last } = socketFixture();
-	socket.want(true);
+	const { socket, want, states, last } = socketFixture();
+	await want(true);
 	// Never opens: every attempt fails for three minutes.
 	for (let i = 0; i < 6; i++) {
 		last().drop();
@@ -433,8 +443,8 @@ test('a socket down for two minutes falls back to checking every minute', async 
 });
 
 test('a socket that drops after a long healthy life reconnects at once, not once a minute', async () => {
-	const { socket, states, last } = socketFixture();
-	socket.want(true);
+	const { socket, want, states, last } = socketFixture();
+	await want(true);
 	last().open();
 	for (let i = 0; i < 10; i++) {
 		await vi.advanceTimersByTimeAsync(30_000);
@@ -444,6 +454,26 @@ test('a socket that drops after a long healthy life reconnects at once, not once
 	expect(states.at(-1)).toBe('reconnecting');
 	await vi.advanceTimersByTimeAsync(1000);
 	expect(FakeSocket.all).toHaveLength(2);
+	socket.want(false);
+});
+
+test('each connection gets its own ticket, and one that arrives too late opens nothing', async () => {
+	const { socket, want, states, last, hub } = socketFixture();
+	socket.want(true);
+	socket.want(false);
+	await vi.advanceTimersByTimeAsync(60_000);
+	expect(FakeSocket.all).toHaveLength(0);
+	hub.down = true;
+	await want(true);
+	expect(FakeSocket.all).toHaveLength(0);
+	expect(states.at(-1)).toBe('reconnecting');
+	hub.down = false;
+	await vi.advanceTimersByTimeAsync(1000);
+	expect(last().protocols[1]).toBe('soma-ticket.ticket-2');
+	last().open();
+	last().drop();
+	await vi.advanceTimersByTimeAsync(1000);
+	expect(last().protocols[1]).toBe('soma-ticket.ticket-3');
 	socket.want(false);
 });
 
