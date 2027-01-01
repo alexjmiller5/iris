@@ -25,6 +25,7 @@ let activeWorkspaceTab;
 let workspaceTabAnchor;
 let workspaceTabRange = new Set();
 let workspaceTabDrag;
+let workspaceTabTouched = false;
 let renderedWorkspaceTabs;
 
 function workspaceTabsKey() {
@@ -77,7 +78,8 @@ function tabTitle(tab) {
 }
 
 function renderWorkspaceTabs(focus = false) {
-	if (workspaceTabDrag) return;
+	// Replacing the tab under a finger would end its touch.
+	if (workspaceTabDrag || workspaceTabTouched) return;
 	const list = $('#workspace-tabs');
 	focus ||= list.contains(document.activeElement);
 	const markup = workspaceTabs
@@ -100,7 +102,7 @@ function renderWorkspaceTabs(focus = false) {
 					'<span>' + esc(label) + '</span>' + viewMark(table) + tableMark(table),
 					'workspace-tab-label',
 					attrs +
-						' draggable="true" role="tab" aria-controls="workspace" aria-selected="' +
+						' role="tab" aria-controls="workspace" aria-selected="' +
 						selected +
 						'" tabindex="' +
 						(selected ? '0' : '-1') +
@@ -175,61 +177,185 @@ function moveWorkspaceTab(tab, direction) {
 	reorderWorkspaceTabs(group, direction < 0 ? Math.max(0, first - 1) : last + 2);
 }
 
+/** The tab itself follows the pointer along the bar while the others slide out of its way. */
 function installWorkspaceTabDrag() {
 	const list = $('#workspace-tabs');
-	const marker = () => list.querySelector('[data-drop-side]');
-	function clearMarker() {
-		marker()?.removeAttribute('data-drop-side');
+	let press = null;
+
+	function begin() {
+		// A touched tab is not redrawn, so touch selects on drop.
+		if (!press.touch && !workspaceTabRange.has(press.tab)) selectWorkspaceTab(press.tab, false);
+		const origin = list.getBoundingClientRect().left - list.scrollLeft;
+		const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
+		const group = workspaceTabRange.has(press.tab) ? workspaceTabGroup(press.tab) : [press.tab];
+		const items = [...list.children].map((element, index) => {
+			const { left, width } = element.getBoundingClientRect();
+			return { element, tab: workspaceTabs[index], left: left - origin, width: width + gap };
+		});
+		const held = items.filter(({ tab }) => group.includes(tab));
+		const rest = items.filter(({ tab }) => !group.includes(tab));
+		const grabbed = held.findIndex(({ tab }) => tab === press.tab);
+		const width = (some) => some.reduce((sum, item) => sum + item.width, 0);
+		workspaceTabDrag = {
+			group,
+			items,
+			held,
+			rest,
+			slot: null,
+			size: width(held),
+			start: held[grabbed].left - width(held.slice(0, grabbed)),
+			min: items[0].left,
+			max: items[0].left + width(rest)
+		};
+		for (const { element } of held) element.dataset.dragging = 'true';
+		list.dataset.dragging = 'true';
+		list.setPointerCapture(press.id);
+		follow();
 	}
-	list.addEventListener('dragstart', (event) => {
-		const tab = workspaceTabs.find(({ id }) => id === event.target.dataset.workspaceTab);
-		if (!tab || !event.dataTransfer) return;
-		const group = workspaceTabGroup(tab);
-		workspaceTabDrag = { group, boundary: null };
-		event.dataTransfer.effectAllowed = 'move';
-		event.dataTransfer.setData('application/x-iris-workspace-tab', 'move');
-		if (group.length > 1) {
-			const ghost = document.createElement('span');
-			ghost.className = 'workspace-tab-drag-label';
-			ghost.textContent = group.length + ' tabs';
-			document.body.append(ghost);
-			workspaceTabDrag.ghost = ghost;
-			event.dataTransfer.setDragImage(ghost, 20, 14);
+
+	function place() {
+		const drag = workspaceTabDrag;
+		const shift = (item, left) => (item.element.style.translate = left - item.left + 'px');
+		const moved = press.x - press.startX + list.scrollLeft - press.scroll;
+		const block = Math.min(drag.max, Math.max(drag.min, drag.start + moved));
+		let left = block;
+		for (const item of drag.held) {
+			shift(item, left);
+			left += item.width;
 		}
-	});
-	list.addEventListener('dragover', (event) => {
+		// The slot whose resting place is nearest to the held tabs.
+		let slot = 0;
+		let edge = drag.min;
+		for (const [index, item] of drag.rest.entries()) {
+			if (block - edge <= item.width / 2) break;
+			edge += item.width;
+			slot = index + 1;
+		}
+		if (slot === drag.slot) return;
+		drag.slot = slot;
+		left = drag.min;
+		drag.rest.forEach((item, index) => {
+			if (index === slot) left += drag.size;
+			shift(item, left);
+			left += item.width;
+		});
+	}
+
+	function follow() {
 		if (!workspaceTabDrag) return;
-		const target = event.target.closest('[data-tab-item]');
-		if (!target) return;
-		event.preventDefault();
-		event.dataTransfer.dropEffect = 'move';
-		const bounds = target.getBoundingClientRect();
-		const after = event.clientX >= bounds.left + bounds.width / 2;
-		clearMarker();
-		target.dataset.dropSide = after ? 'after' : 'before';
-		workspaceTabDrag.boundary =
-			workspaceTabs.findIndex(({ id }) => id === target.dataset.tabItem) + Number(after);
-	});
-	list.addEventListener('dragleave', (event) => {
-		if (!workspaceTabDrag || list.contains(event.relatedTarget)) return;
-		clearMarker();
-		workspaceTabDrag.boundary = null;
-	});
-	list.addEventListener('drop', (event) => {
-		if (workspaceTabDrag?.boundary == null) return;
-		event.preventDefault();
-		const { group, boundary, ghost } = workspaceTabDrag;
+		const box = list.getBoundingClientRect();
+		if (press.x < box.left + 28) list.scrollLeft -= 8;
+		else if (press.x > box.right - 28) list.scrollLeft += 8;
+		place();
+		press.frame = requestAnimationFrame(follow);
+	}
+
+	function end(commit) {
+		if (!press) return;
+		const { tab, touch, timer, frame } = press;
+		clearTimeout(timer);
+		cancelAnimationFrame(frame);
+		workspaceTabTouched = false;
+		const drag = workspaceTabDrag;
+		if (!drag) {
+			press = null;
+			// After the click that follows a tap.
+			if (touch) setTimeout(renderWorkspaceTabs, 0);
+			return;
+		}
+		if (commit) place();
+		press = null;
 		workspaceTabDrag = null;
-		ghost?.remove();
-		clearMarker();
-		reorderWorkspaceTabs(group, boundary);
-	});
-	document.addEventListener('dragend', () => {
-		if (!workspaceTabDrag) return;
-		workspaceTabDrag.ghost?.remove();
-		workspaceTabDrag = null;
-		clearMarker();
+		const before = new Map(
+			drag.items.map(({ element }) => [
+				element.dataset.tabItem,
+				element.getBoundingClientRect().left
+			])
+		);
+		delete list.dataset.dragging;
+		for (const { element } of drag.items) {
+			delete element.dataset.dragging;
+			element.style.translate = '';
+		}
+		if (commit) {
+			const next = drag.rest[drag.slot];
+			reorderWorkspaceTabs(
+				drag.group,
+				next ? workspaceTabs.indexOf(next.tab) : workspaceTabs.length
+			);
+			if (touch && !workspaceTabRange.has(tab)) selectWorkspaceTab(tab, false);
+		}
 		renderWorkspaceTabs();
+		for (const element of list.children) {
+			const distance = before.get(element.dataset.tabItem) - element.getBoundingClientRect().left;
+			if (distance)
+				animateSurface(element, [{ translate: distance + 'px' }, { translate: '0px' }], 180);
+		}
+		// The release must not also count as a click.
+		const swallow = (event) => event.stopPropagation();
+		window.addEventListener('click', swallow, { capture: true, once: true });
+		setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+	}
+
+	list.addEventListener('pointerdown', (event) => {
+		const item = event.target.closest('[data-tab-item]');
+		if (!item || event.button !== 0 || !event.isPrimary || press) return;
+		if (event.target.closest('[data-action="close-workspace-tab"]')) return;
+		const touch = (workspaceTabTouched = event.pointerType === 'touch');
+		press = {
+			id: event.pointerId,
+			tab: workspaceTabs.find(({ id }) => id === item.dataset.tabItem),
+			touch,
+			startX: event.clientX,
+			startY: event.clientY,
+			x: event.clientX,
+			scroll: list.scrollLeft,
+			frame: 0,
+			// A finger scrolls the bar, so it picks a tab up by holding it.
+			timer: touch ? setTimeout(begin, 350) : 0
+		};
+	});
+	document.addEventListener('pointermove', (event) => {
+		if (event.pointerId !== press?.id) return;
+		press.x = event.clientX;
+		if (workspaceTabDrag) return;
+		if (Math.hypot(event.clientX - press.startX, event.clientY - press.startY) < 5) return;
+		if (press.touch) end(false);
+		else if (workspaceTabs.length > 1) begin();
+	});
+	document.addEventListener('pointerup', (event) => {
+		if (event.pointerId !== press?.id) return;
+		press.x = event.clientX;
+		end(true);
+	});
+	document.addEventListener('pointercancel', (event) => {
+		if (event.pointerId === press?.id) end(false);
+	});
+	// Taking a finger over from the tab it pressed also reports a lost capture, on that tab.
+	list.addEventListener('lostpointercapture', (event) => {
+		if (event.target === list && event.pointerId === press?.id) end(false);
+	});
+	window.addEventListener('blur', () => end(false));
+	window.addEventListener(
+		'keydown',
+		(event) => {
+			if (!workspaceTabDrag) return;
+			end(false);
+			if (event.key !== 'Escape') return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		},
+		true
+	);
+	list.addEventListener(
+		'touchmove',
+		(event) => {
+			if (workspaceTabDrag) event.preventDefault();
+		},
+		{ passive: false }
+	);
+	list.addEventListener('contextmenu', (event) => {
+		if (press?.touch) event.preventDefault();
 	});
 }
 

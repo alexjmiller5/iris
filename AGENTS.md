@@ -32,6 +32,8 @@ The project title is Iris and the slug is `iris`.
   current window. New tabs open through workspace search, and canceling the
   picker leaves the tab strip unchanged. The browser stores the ordered tab
   destinations per hub. Other browser key-value preferences are legacy imports.
+  A dragged tab moves itself along the bar and the others slide aside (`installWorkspaceTabDrag`);
+  never mark a drop with a line or a browser drag image. `scripts/test-workspace-tabs.ts` covers this.
   An open note or file is a stop in that history (`openedResource` in `resources.js`): closing it
   adds the next stop, so Back reopens it. `scripts/test-resource-columns.ts` covers this.
   Opening a table or tab never waits: `outline()` in `cutout-workspace.ts` returns its

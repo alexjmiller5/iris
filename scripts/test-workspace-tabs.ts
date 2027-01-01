@@ -166,6 +166,93 @@ try {
 	await page.keyboard.press('Alt+ArrowLeft');
 	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
 
+	// A held tab follows the pointer, stays in the bar, and the others make room before the drop.
+	const lefts = () =>
+		tabs.locator('[data-tab-item]').evaluateAll((items) =>
+			Object.fromEntries(items.map((item) => [item.textContent, item.getBoundingClientRect().left]))
+		);
+	const settled = async (expected: Record<string, number>) =>
+		expect(async () => {
+			const now = await lefts();
+			for (const [name, left] of Object.entries(expected)) expect(now[name]).toBeCloseTo(left, 0);
+		}).toPass({ timeout: 2000 });
+	await projectTab.click();
+	await expect(heading).toHaveText('Projects fixture');
+	const rest = await lefts();
+	const width = rest['Notes fixture'] - rest['Projects fixture'];
+	const widgetBox = (await widgetTab.boundingBox())!;
+	const grab = { x: widgetBox.x + 40, y: widgetBox.y + 10 };
+	const hold = async (dx: number, dy = 0) => {
+		await page.mouse.move(grab.x, grab.y);
+		await page.mouse.down();
+		await page.mouse.move(grab.x + dx, grab.y + dy, { steps: 8 });
+	};
+	await hold(-width * 0.4);
+	await expect(active(), 'picking a tab up selects it').toHaveText('Widgets');
+	await settled({ ...rest, Widgets: rest['Widgets'] - width * 0.4 });
+	await page.mouse.move(grab.x - width * 0.7, grab.y + 60, { steps: 4 });
+	await settled({
+		'Projects fixture': rest['Projects fixture'],
+		Widgets: rest['Widgets'] - width * 0.7,
+		'Notes fixture': rest['Widgets']
+	});
+	await expect(tabs.getByRole('tab'), 'nothing is saved before the drop').toHaveText([
+		'Projects fixture',
+		'Notes fixture',
+		'Widgets'
+	]);
+	await page.keyboard.press('Escape');
+	await page.mouse.up();
+	await settled(rest);
+	await hold(-2000);
+	await settled({ Widgets: rest['Projects fixture'], 'Projects fixture': rest['Notes fixture'] });
+	await page.mouse.up();
+	await expect(tabs.getByRole('tab')).toHaveText(['Widgets', 'Projects fixture', 'Notes fixture']);
+	await settled({ Widgets: rest['Projects fixture'], 'Notes fixture': rest['Widgets'] });
+	await expect(active()).toHaveText('Widgets');
+	await expect(heading).toHaveText('Widgets');
+	await projectTab.click();
+	await expect(heading, 'a click after a drag still switches').toHaveText('Projects fixture');
+	await widgetTab.click();
+	await page.keyboard.press('Alt+ArrowRight');
+	await page.keyboard.press('Alt+ArrowRight');
+	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
+
+	// A finger scrolls the bar with a swipe and picks a tab up by holding it.
+	const touch = await page.context().newCDPSession(page);
+	const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0) =>
+		touch.send('Input.dispatchTouchEvent', {
+			type,
+			touchPoints: type === 'touchEnd' ? [] : [{ x, y: grab.y }]
+		});
+	const swipe = async (wait: number) => {
+		await finger('touchStart', grab.x);
+		await page.waitForTimeout(wait);
+		for (let step = 1; step <= 8; step++) await finger('touchMove', grab.x - (width * step) / 8);
+		await finger('touchEnd');
+	};
+	await projectTab.click();
+	await swipe(100);
+	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
+	await expect(active()).toHaveText('Projects fixture');
+	// Chrome cancels a touch whose first move waits too long on a busy machine, so try again then.
+	await expect(async () => {
+		await swipe(500);
+		await expect(tabs.getByRole('tab')).toHaveText(
+			['Projects fixture', 'Widgets', 'Notes fixture'],
+			{ timeout: 500 }
+		);
+	}).toPass({ timeout: 15_000 });
+	await expect(active(), 'a tab moved by touch is selected').toHaveText('Widgets');
+	await page.keyboard.press('Alt+ArrowRight');
+	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
+	await tabs.getByRole('tab', { name: 'Notes fixture', exact: true }).click();
+	await expect(heading).toHaveText('Notes fixture');
+	const close = page.getByRole('button', { name: 'Close tab: Widgets', exact: true });
+	await expect(close).toHaveCSS('opacity', '0');
+	await widgetTab.hover();
+	await expect(close).toHaveCSS('opacity', '1');
+
 	await page.goto(origin + '/workspace');
 	await expect(tabs.getByRole('tab')).toHaveText(['Projects fixture', 'Notes fixture', 'Widgets']);
 	await expect(active()).toHaveText('Notes fixture');
