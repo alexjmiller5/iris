@@ -3971,7 +3971,14 @@ button,
 	min-height: 30px;
 }
 .chart-options button:disabled {
-	opacity: 0.45;
+	opacity: 0.6;
+}
+.chart-options .date-option:has(small) {
+	padding-block: 4px;
+}
+.chart-options .date-option small {
+	display: block;
+	font-size: 12px;
 }
 #database .group-row > td:not(.selection-cell) {
 	background: light-dark(#f7f7f5, #242424);

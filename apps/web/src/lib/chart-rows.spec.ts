@@ -119,6 +119,77 @@ describe('chartRows', () => {
 		]);
 	});
 
+	it('shows a level as its change per bucket when its running total is off', () => {
+		const levels = [
+			{ day: '2026-01-10', amount: 5, kind: 'A' },
+			{ day: '2026-01-31', amount: 6, kind: 'A' },
+			{ day: '2026-01-31', amount: 1, kind: 'B' },
+			{ day: '2026-03-01', amount: 9, kind: 'A' }
+		];
+		const change = (extra = {}) =>
+			chartRows(levels, { ...base, measure: 'closing', series: 'kind', running: false, ...extra })
+				.series;
+		// Nothing is recorded before the first bucket, so its change is unknown, never the whole level.
+		expect(change()).toEqual([
+			{ name: 'A', values: [null, null, 3] },
+			{ name: 'B', values: [null, null, -1] }
+		]);
+		// A later range starts from the level recorded before it.
+		expect(change({ start: '2026-02-01', end: '2026-03-01' })).toEqual([
+			{ name: 'A', values: [null, 3] },
+			{ name: 'B', values: [null, -1] }
+		]);
+		expect(change({ running: true })).toEqual(change({ running: undefined }));
+		expect(change({ running: true })[0].values).toEqual([6, null, 9]);
+	});
+
+	it("averages a level's daily change, a running total and an average over 14 days", () => {
+		const daily = Array.from({ length: 28 }, (_, i) => ({
+			day: `2026-02-${String(i + 1).padStart(2, '0')}`,
+			amount: 2 * (i + 1)
+		}));
+		const average = (extra: object) =>
+			chartRows(daily, { ...base, trailing: true, ...extra }).average;
+		// The level rises 2 a day: 28 days of it.
+		expect(average({ measure: 'closing', running: false })).toEqual([56]);
+		// The running total's own level over its last 14 days, counted from the range start.
+		const flat = daily.map((row) => ({ ...row, amount: 1 }));
+		expect(chartRows(flat, { ...base, trailing: true, running: true }).average).toEqual([21.5]);
+		expect(
+			chartRows(flat, {
+				...base,
+				trailing: true,
+				running: true,
+				start: '2026-02-15',
+				end: '2026-02-28'
+			}).average
+		).toEqual([7.5]);
+		expect(
+			chartRows(flat, {
+				...base,
+				trailing: true,
+				running: true,
+				fromFirst: true,
+				start: '2026-02-15',
+				end: '2026-02-28'
+			}).average
+		).toEqual([21.5]);
+		// An average of the last 14 days' rows: 30 to 56, with the hub's counts respected.
+		expect(average({ measure: 'average' })).toEqual([43]);
+		expect(
+			chartRows([...daily, { day: '2026-02-28', amount: 100 }], {
+				...base,
+				trailing: true,
+				measure: 'average'
+			}).average
+		).toEqual([46.8]);
+		// A curve: only the last 14 days count, and one record alone has no change.
+		const curve = daily.map((row, i) => ({ ...row, amount: (i + 1) ** 2 }));
+		const moving = { ...base, trailing: true, measure: 'closing', running: false } as const;
+		expect(chartRows(curve, moving).average).toEqual([1176]);
+		expect(chartRows([curve[0], { day: '2026-03-20', amount: 5 }], moving).average?.[0]).toBeNull();
+	});
+
 	it('averages the visible series over 14 days, scaled to the bucket', () => {
 		const daily = Array.from({ length: 28 }, (_, i) => ({
 			day: `2026-02-${String(i + 1).padStart(2, '0')}`,
@@ -163,6 +234,11 @@ describe('chartRows', () => {
 			{ name: 'B', values: [0, 1, 1, 1] }
 		]);
 		expect(open({ bucket: 'month' }).series[0].values).toEqual([1]);
+		// Off, an open count is how many more or fewer rows were open than the day before.
+		expect(open({ running: false }).series[0].values).toEqual([1, 1, -1, 0]);
+		expect(
+			open({ running: false, start: '2026-01-06', end: '2026-01-08' }).series[0].values
+		).toEqual([1, -1, 0]);
 	});
 
 	it('puts a time before the day boundary on the day before, in the chosen zone', () => {

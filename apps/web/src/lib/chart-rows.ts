@@ -15,6 +15,7 @@ export type ChartConfig = {
 	range?: ChartRange;
 	start?: string;
 	end?: string;
+	/** Adds a count or sum up over time. A level is one already: false draws its change per bucket. */
 	running?: boolean;
 	/** A running total counts from the first record, not from the range start. */
 	fromFirst?: boolean;
@@ -353,37 +354,90 @@ export function chartRows(
 				earlier.set(name, (earlier.get(name) ?? 0) + number);
 				seriesNames.add(name);
 			}
+	// A level with its running total off draws how far it moved since the bucket before.
+	const change = closing && config.running === false;
+	const before = new Map<string, number>();
+	let known = measure === 'open';
+	if (change && days) {
+		let last = '';
+		for (const { x } of points) if (x < days.start && x > last) last = x;
+		known ||= last !== '';
+		for (const { x, name, number } of points)
+			if (x === last) {
+				before.set(name, (before.get(name) ?? 0) + (number ?? 0));
+				seriesNames.add(name);
+			}
+	}
 	const series = [...seriesNames].sort(named).map((name) => {
 		const values = keys.map((at) => value(at, name));
 		let total = earlier.get(name) ?? 0;
+		// Nothing recorded before the first bucket leaves its change unknown, never the whole level.
+		let level = known ? (before.get(name) ?? 0) : null;
 		return {
 			name,
-			values: config.running && adds ? values.map((n) => (total += n ?? 0)) : values
+			values: change
+				? values.map((n) => {
+						if (n === null) return null;
+						const moved = level === null ? null : n - level;
+						level = n;
+						return moved;
+					})
+				: config.running && adds
+					? values.map((n) => (total += n ?? 0))
+					: values
 		};
 	});
 
 	let average: ChartRows['average'];
-	if (config.trailing && bucket && days && measure !== 'average') {
+	if (config.trailing && bucket && days) {
 		const shown = days;
 		const hidden = new Set(config.hidden);
-		const daily = new Map<string, number>();
-		for (const { x, name, number } of points)
-			if (!hidden.has(name) && number !== null) daily.set(x, (daily.get(x) ?? 0) + number);
+		let daily = new Map<string, number>();
+		const counts = new Map<string, number>();
+		for (const { x, name, number, n = 1 } of points)
+			if (!hidden.has(name) && number !== null) {
+				daily.set(x, (daily.get(x) ?? 0) + number);
+				counts.set(x, (counts.get(x) ?? 0) + n);
+			}
+		const running = Boolean(config.running && adds);
+		if (running) {
+			// A running total is a level on every day drawn, recorded or not.
+			let total = 0;
+			if (config.fromFirst) for (const [x, amount] of daily) if (x < shown.start) total += amount;
+			const levels = new Map<string, number>();
+			for (let day = shown.start; day <= shown.end; day = addDays(day, 1))
+				levels.set(day, (total += daily.get(day) ?? 0));
+			daily = levels;
+		}
+		const recordedDays = change ? [...daily.keys()].sort() : [];
+		const span = (from: string, to: string) =>
+			Math.round((+midnight(to) - +midnight(from)) / 864e5);
 		average = keys.map((at) => {
 			const next = addDays(key(nextBucket(midnight(at), bucket)), -1);
 			const end = next < shown.end ? next : shown.end;
+			const first = at > shown.start ? at : shown.start;
+			if (change) {
+				// The level's daily change between its last record and the one 14 days before it.
+				const to = recordedDays.findLast((day) => day <= end);
+				const from = recordedDays.findLast((day) => day <= addDays(end, -14));
+				if (!to || !from || from === to) return null;
+				return ((daily.get(to)! - daily.get(from)!) / span(from, to)) * (span(first, end) + 1);
+			}
 			let sum = 0,
-				recorded = 0;
+				recorded = 0,
+				rows = 0;
 			for (let i = 0; i < 14; i++) {
-				const amount = daily.get(addDays(end, -i));
+				const day = addDays(end, -i);
+				const amount = daily.get(day);
 				if (amount !== undefined) {
 					sum += amount;
 					recorded++;
+					rows += counts.get(day) ?? 0;
 				}
 			}
-			if (closing) return recorded ? sum / recorded : null;
-			const first = at > shown.start ? at : shown.start;
-			return (sum / 14) * (Math.round((+midnight(end) - +midnight(first)) / 864e5) + 1);
+			if (measure === 'average') return rows ? sum / rows : null;
+			if (closing || running) return recorded ? sum / recorded : null;
+			return (sum / 14) * (span(first, end) + 1);
 		});
 	}
 	return {

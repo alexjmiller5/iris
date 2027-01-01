@@ -63,7 +63,9 @@ The project title is Iris and the slug is `iris`.
 - A chart is a saved view layout beside table, calendar, gallery and board. Its
   presentation holds every setting: axis, date bucket, measure, series, bars, area or
   line, date range, hidden values and the percent, running total, average and hidden
-  amounts toggles. The view's own `timeZone` and `dayStartMinutes` decide which day a
+  amounts toggles. A level (`closing`, `open`) is a running total already: its switch is on
+  unless `runningTotal` is `false`, which draws the change per bucket. A switch that cannot
+  apply stays in place, disabled, with its reason under its name. The view's own `timeZone` and `dayStartMinutes` decide which day a
   timed value falls on. Each change in Chart options (`static/workspace-ui/charts.js`)
   draws at once and saves to the view. The view reads all its rows in one query,
   `chart-rows.ts` aggregates them, and `chart-view.ts` draws with Chart.js using the

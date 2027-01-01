@@ -30,11 +30,16 @@ const chartTimeline = (chart) => chart.kind === 'timeline';
 const chartTimes = () =>
 	columns.filter(({ type }) => ['datetime', 'date_or_datetime'].includes(type));
 const chartAdds = (chart) => chart.measure === 'count' || chart.measure === 'sum';
+const chartLevel = (chart) => chart.measure === 'closing' || chart.measure === 'open';
+// A level is a running total already, so its switch is on until it is turned off.
+const chartRunning = (chart) =>
+	chartLevel(chart) ? chart.running !== false : Boolean(chart.running);
 function chartMeasureLabel(chart) {
 	if (chartTimeline(chart)) return 'Time';
 	if (chart.measure === 'count') return 'Rows';
-	if (chart.measure === 'open') return 'Open rows';
-	if (chart.measure === 'closing') return chartLabel(chart.value);
+	if (chart.measure === 'open') return chartRunning(chart) ? 'Open rows' : 'Change in open rows';
+	if (chart.measure === 'closing')
+		return (chartRunning(chart) ? '' : 'Change in ') + chartLabel(chart.value);
 	return chartMeasures[chart.measure] + ' of ' + chartLabel(chart.value);
 }
 const chartTimed = (chart) =>
@@ -141,10 +146,10 @@ async function drawChart(data = visibleRows()) {
 		measure + ' by ' + chartLabel(chart.x),
 		chart.measure === 'average'
 			? ''
-			: ['closing', 'open'].includes(chart.measure) || chart.running
+			: chartRunning(chart)
 				? 'Now ' + result.amount(last)
 				: 'Total ' + result.amount(sum),
-		chart.bucket && chartAdds(chart) && !chart.running && result.labels.length > 1
+		chart.bucket && chart.measure !== 'average' && !chartRunning(chart) && result.labels.length > 1
 			? result.amount(sum / result.labels.length) +
 				' per ' +
 				(chartTimeline(chart) ? 'day' : chart.bucket)
@@ -379,16 +384,20 @@ function chartOptionRows() {
 		'</span>' +
 		icon('right') +
 		'</button>';
-	const toggle = (key, label, enabled = true) =>
+	// A switch that cannot apply stays in place and says why.
+	const toggle = (key, label, why = '', on = chart[key]) =>
 		'<button type="button" class="date-option" data-chart-toggle="' +
 		key +
 		'" role="switch" aria-checked="' +
-		Boolean(enabled && chart[key]) +
+		Boolean(!why && on) +
 		'"' +
-		(enabled ? '' : ' disabled') +
-		'>' +
+		(why ? ' disabled' : '') +
+		'><span>' +
 		label +
-		'<span class="switch"></span></button>';
+		(why ? '<small>' + why + '</small>' : '') +
+		'</span><span class="switch"></span></button>';
+	const undated = dated ? '' : 'Needs a date on the horizontal axis';
+	const clock = timeline ? 'A timeline shows hours, not amounts' : '';
 	const hidden = result.series.filter(({ name }) => chart.hidden?.includes(name)).length;
 	return (
 		'<div class="chart-options">' +
@@ -431,16 +440,21 @@ function chartOptionRows() {
 				)
 			: '') +
 		'<div class="divider"></div>' +
-		toggle('percent', 'Percent of total', chart.measure !== 'average' && !timeline) +
-		toggle('running', 'Running total', dated && chartAdds(chart) && !timeline) +
+		toggle(
+			'percent',
+			'Percent of total',
+			clock || (chart.measure === 'average' ? 'Averages have no total to share' : '')
+		) +
+		toggle(
+			'running',
+			'Running total',
+			clock || undated || (chart.measure === 'average' ? 'Averages cannot be added up' : ''),
+			chartRunning(chart)
+		) +
 		(dated && chartAdds(chart) && chart.running
 			? toggle('fromFirst', 'Count from the first record')
 			: '') +
-		toggle(
-			'trailing',
-			'14-day average',
-			dated && chart.measure !== 'average' && !chart.running && !timeline
-		) +
+		toggle('trailing', '14-day average', clock || undated) +
 		toggle('hideAmounts', 'Hide amounts') +
 		'</div>'
 	);
@@ -627,6 +641,8 @@ function chooseChartOption(section, value) {
 	if (section === 'measure')
 		return {
 			measure: value,
+			// Off means something else for a level, so the switch starts over between the two.
+			...(chartLevel({ measure: value }) === chartLevel(chart) ? {} : { running: undefined }),
 			ends:
 				value === 'open'
 					? (chart.ends ??
@@ -722,7 +738,10 @@ document.addEventListener('click', (event) => {
 				? topics.filter((topic) => topic !== chartTopic)
 				: [...topics, chartTopic]
 		});
-	} else if (chartToggle) drawing = changeChart({ [chartToggle]: !chart[chartToggle] });
+	} else if (chartToggle)
+		drawing = changeChart({
+			[chartToggle]: chartToggle === 'running' ? !chartRunning(chart) : !chart[chartToggle]
+		});
 	else if (chartChoice) drawing = changeChart(chooseChartOption(chartChoice, button.dataset.value));
 	if (!inMenu) return;
 	// The menu shows the new state once the chart has drawn it.

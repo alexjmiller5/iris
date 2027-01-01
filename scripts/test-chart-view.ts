@@ -325,6 +325,27 @@ try {
   await expect
     .poll(presentation, { timeout: 20_000 })
     .toMatchObject({ measure: "open", endColumn: "closed" });
+  // A level is a running total already: its switch is on, and off draws the change per bucket.
+  const running = menu.getByRole("switch", { name: "Running total" });
+  await expect(running).toBeEnabled();
+  await expect(running).toHaveAttribute("aria-checked", "true");
+  await running.click();
+  await expect(note).toContainText("Change in open rows by Made · Total 400");
+  await expect(running).toHaveAttribute("aria-checked", "false");
+  await expect
+    .poll(presentation, { timeout: 20_000 })
+    .toMatchObject({ measure: "open", runningTotal: false });
+  await running.click();
+  await expect(note).toHaveText("Open rows by Made · Now 400");
+  await expect
+    .poll(presentation, { timeout: 20_000 })
+    .not.toHaveProperty("runningTotal");
+  // A switch that cannot apply stays in place and says why.
+  await choose(/^Show/, "Average");
+  await expect(running).toBeDisabled();
+  await expect(running).toContainText("Averages cannot be added up");
+  await expect(menu.getByRole("switch", { name: "14-day average" })).toBeEnabled();
+  if (shots) await page.screenshot({ path: `${shots}/chart-options.png` });
   await choose(
     /^Show/,
     "Number of rows",

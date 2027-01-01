@@ -1398,6 +1398,12 @@ export class CutoutWorkspace {
 						...(chart.running && adds
 							? { runningTotal: true, ...(chart.fromFirst ? { runningFromFirst: true } : {}) }
 							: {}),
+						// A level is a running total unless it is switched off.
+						...(chart.running === false &&
+						!timeline &&
+						(measure === 'closing' || measure === 'open')
+							? { runningTotal: false }
+							: {}),
 						...(chart.topics?.length ? { markerTopics: chart.topics } : {}),
 						...(chart.trailing && !timeline ? { trailingAverage: true } : {})
 					}
