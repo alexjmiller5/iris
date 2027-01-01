@@ -1,4 +1,4 @@
-export declare const CORE_CONTRACT_HASH = "25da68c07c32c25031948c4e4d270649bf72ca6d315abe295960e0e74623b418";
+export declare const CORE_CONTRACT_HASH = "102011d3ae31724979611ddea147699a709347d81a3fd16e2594a66421622178";
 export type JSONValue = unknown;
 export type Row = Record<string, JSONValue>;
 export type Count = number;
@@ -172,6 +172,9 @@ export type NotificationReadSelector = {
 };
 export type NotificationReadResult = {
     unread_count: Count;
+};
+export type StatusArgs = {
+    table?: string;
 };
 export type EmptyArgs = {};
 export type EndpointArgs = {
@@ -1241,7 +1244,7 @@ export type CatalogRevision = {
 };
 export type WindowedTable = {
     table: string;
-    local: Count;
+    local: Count | null;
     total: Count | null;
 };
 export type WindowRowArgs = {
@@ -1340,7 +1343,7 @@ export interface CoreOperations {
         result: Row;
     };
     status: {
-        args: EmptyArgs;
+        args: StatusArgs;
         result: SyncStatus;
     };
     sync: {

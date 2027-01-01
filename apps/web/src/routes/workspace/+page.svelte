@@ -301,6 +301,7 @@
 		async function start() {
 			const opened = await worker.request('open', {});
 			if (disposed) return;
+			workspace.useCatalog(opened.catalog);
 			endpoint = boundEndpoint = opened.hubEndpoint ?? '';
 			syncSnapshot = opened.status;
 			surface.irisWorkspaceBackend = {

@@ -935,7 +935,7 @@ async function dispatch(request: DatabaseRequest, waitForHub?: WaitForHub) {
 		case 'undoStatus':
 			return local.undoStatus(args);
 		case 'status':
-			return syncStatus(db);
+			return syncStatus(db, args);
 		case 'writeability':
 			return local.writeability(args);
 		case 'sync': {

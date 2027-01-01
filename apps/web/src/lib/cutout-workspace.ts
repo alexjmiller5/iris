@@ -406,6 +406,12 @@ export class CutoutWorkspace {
 		this.catalog = undefined;
 	}
 
+	/** Opening the database already read the catalog; the first table uses that copy. */
+	useCatalog(catalog: WorkspaceSnapshot['catalog']) {
+		this.knownCatalog = catalog;
+		this.catalog = Promise.resolve(catalog);
+	}
+
 	private loadCatalog() {
 		if (!this.catalog) {
 			const pending = this.database
@@ -764,7 +770,7 @@ export class CutoutWorkspace {
 				this.database.request('getViewDefault', { table: id }).catch(() => null),
 				hasPreferences ? this.loadPreferences(id) : null,
 				this.database.request('writeability', { table: 'views' }),
-				this.database.request('status').catch(() => null),
+				this.database.request('status', { table: id }).catch(() => null),
 				table.sqlView ? this.database.request('hubView', { table: id }).catch(() => null) : null
 			]);
 		const downloading = permissions.reason?.rule === 'coverage' && Boolean(this.connection());
@@ -885,7 +891,7 @@ export class CutoutWorkspace {
 			// Local rows show now; matching hub rows arrive through the change refresh.
 			if (!offset && !this.hubMerges.has(key)) void this.mergeFromHub(id, key, hub);
 			hubWindow = {
-				label: windowLabel(windowed),
+				label: windowLabel({ ...windowed, local: windowed.local ?? 0 }),
 				more: Boolean(this.hubMerges.get(key)?.cursor),
 				unreachable: this.hubUnreachable || !this.connection()
 			};

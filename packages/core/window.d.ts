@@ -13,7 +13,8 @@ export declare function pinWindowRow(db: SqlDriver, args: {
 export declare function evictWindow(db: SqlDriver, table: string, budget: number): Promise<number>;
 /** The created_at a pulled row needs to enter the window: '' while the window has room. */
 export declare function windowFloor(db: SqlDriver, table: string, budget: number): Promise<string>;
-export declare function windowedTables(db: SqlDriver): Promise<WindowedTable[]>;
+/** Counting a window reads a whole index, so only the table named in `counted` is counted. */
+export declare function windowedTables(db: SqlDriver, counted?: string): Promise<WindowedTable[]>;
 export declare function fetchWindowRows(db: SqlDriver, hub: Hub, args: Omit<WindowRowsArgs, 'endpoint'>): Promise<WindowRowsPage>;
 export declare function fetchWindowRow(db: SqlDriver, hub: Hub, args: {
     table: string;

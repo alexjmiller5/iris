@@ -2,6 +2,7 @@ import { compileView, type View } from 'iris-core/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CutoutWorkspace } from './cutout-workspace';
 import type { WorkspaceDatabase } from './database';
+import type { WorkspaceSnapshot } from './database-contract';
 
 const revision = '2026-02-01T12:00:00.000Z';
 const viewRevision = '2026-02-01T10:00:00.000Z';
@@ -136,6 +137,24 @@ describe('replacement workspace database adapter', () => {
 		workspace.invalidateCatalog();
 		await workspace.load('widgets');
 		expect(calls.filter(([method]) => method === 'snapshot')).toHaveLength(2);
+	});
+	it('opens the first table from the catalog read while opening, until a database change', async () => {
+		const { calls, request, workspace } = fixture();
+		const { catalog } = (await request('snapshot', {})) as unknown as WorkspaceSnapshot;
+		calls.length = 0;
+		workspace.useCatalog(catalog);
+		await workspace.load('widgets');
+		expect(calls.filter(([method]) => method === 'snapshot')).toHaveLength(0);
+		workspace.invalidateCatalog();
+		await workspace.load('widgets');
+		expect(calls.filter(([method]) => method === 'snapshot')).toHaveLength(1);
+	});
+	it('counts the local rows of the table it opens and no other', async () => {
+		const { calls, workspace } = fixture();
+		await workspace.load('widgets');
+		expect(calls.filter(([method]) => method === 'status')).toEqual([
+			['status', { table: 'widgets' }]
+		]);
 	});
 	it('opens a table on its default view ahead of the tab order', async () => {
 		const { workspace } = fixture(false, true, revision, ['saved', 'alternate'], 'alternate');
